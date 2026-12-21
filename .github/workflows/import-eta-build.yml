@@ -3,6 +3,8 @@ name: CNAI Agent - Build and Release
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       refresh_upstream:
@@ -187,6 +189,26 @@ jobs:
           (root / "README_EN.md").write_text(readme + "\n", encoding="utf-8")
           PY
 
+            # Reapply the CNAI Ubuntu integration files after importing Eta so a
+            # deliberate upstream refresh does not remove the community additions.
+            for path in \
+              README.md \
+              README_EN.md \
+              app/src/main/AndroidManifest.xml \
+              app/src/main/res/values/strings.xml \
+              app/src/main/kotlin/io/github/mangi/eta/ui/navigation/AppRoute.kt \
+              app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppRoot.kt \
+              app/src/main/kotlin/io/github/mangi/eta/ui/screens/terminal/LinuxEnvironmentScreen.kt \
+              app/src/main/kotlin/io/github/mangi/eta/ui/screens/ubuntu/UbuntuEnvironmentScreen.kt \
+              app/src/main/kotlin/io/github/mangi/eta/ui/screens/ubuntu/UbuntuDesktopActivity.kt \
+              app/src/main/kotlin/io/github/mangi/eta/agent/terminal/linux/UbuntuEnvironmentPaths.kt \
+              app/src/main/kotlin/io/github/mangi/eta/agent/terminal/linux/UbuntuEnvironmentInstaller.kt \
+              app/src/main/kotlin/io/github/mangi/eta/agent/terminal/linux/UbuntuDesktopSessionManager.kt \
+              app/src/main/kotlin/io/github/mangi/eta/agent/terminal/linux/VerifiedArtifactDownloader.kt; do
+              mkdir -p "$RUNNER_TEMP/Eta/$(dirname "$path")"
+              cp "$GITHUB_WORKSPACE/$path" "$RUNNER_TEMP/Eta/$path"
+            done
+
             git checkout --orphan cnai-import
             git add --all
             git -c user.name="github-actions[bot]" \
@@ -315,8 +337,8 @@ jobs:
           test -n "$APKSIGNER"
           "$APKSIGNER" verify "$DEBUG_APK"
 
-          cp "$DEBUG_APK" "$RUNNER_TEMP/cnai-release/"
-          DEBUG_NAME="$(basename "$DEBUG_APK")"
+          DEBUG_NAME="$(basename "$DEBUG_APK" .apk)-debug.apk"
+          cp "$DEBUG_APK" "$RUNNER_TEMP/cnai-release/$DEBUG_NAME"
           (cd "$RUNNER_TEMP/cnai-release" && sha256sum "$DEBUG_NAME" > "$DEBUG_NAME.sha256")
 
           if [[ "$SIGNED_RELEASE_BUILD_SUCCESS" == "true" ]]; then
@@ -324,25 +346,83 @@ jobs:
             test -n "$RELEASE_APK"
             test -s "$RELEASE_APK"
             "$APKSIGNER" verify "$RELEASE_APK"
-            cp "$RELEASE_APK" "$RUNNER_TEMP/cnai-release/"
-            RELEASE_NAME="$(basename "$RELEASE_APK")"
+            RELEASE_NAME="$(basename "$RELEASE_APK" .apk)-release.apk"
+            cp "$RELEASE_APK" "$RUNNER_TEMP/cnai-release/$RELEASE_NAME"
             (cd "$RUNNER_TEMP/cnai-release" && sha256sum "$RELEASE_NAME" > "$RELEASE_NAME.sha256")
           fi
 
           echo "Built and signature-verified APK assets:"
           ls -lh "$RUNNER_TEMP/cnai-release"
 
-      - name: Upload APK build artifacts
+      - name: Package universal ARM64 XAPK files
+        if: steps.prepare.outputs.skip_build != 'true'
+        run: |
+          set -euo pipefail
+          VERSION_NAME="4.0.$GITHUB_RUN_NUMBER"
+          VERSION_CODE="$((2026121601 + GITHUB_RUN_NUMBER))"
+          export VERSION_NAME VERSION_CODE
+          python3 - "$RUNNER_TEMP/cnai-release" <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import sys
+          import zipfile
+
+          release_dir = pathlib.Path(sys.argv[1])
+          version_name = os.environ["VERSION_NAME"]
+          version_code = int(os.environ["VERSION_CODE"])
+
+          for apk in sorted(release_dir.glob("*.apk")):
+              if not (apk.name.endswith("-debug.apk") or apk.name.endswith("-release.apk")):
+                  continue
+              size = apk.stat().st_size
+              manifest = {
+                  "xapk_version": 1,
+                  "package_name": "io.github.mangi.eta",
+                  "name": "CNAI Agent",
+                  "version_code": version_code,
+                  "version_name": version_name,
+                  "min_sdk_version": 34,
+                  "target_sdk_version": 37,
+                  "architecture": "arm64-v8a",
+                  "total_size": size,
+                  "permissions": [],
+                  "split_apks": [],
+                  "expansions": [],
+              }
+              destination = release_dir / (apk.stem + ".xapk")
+              with zipfile.ZipFile(destination, "w") as bundle:
+                  bundle.write(apk, "base.apk", compress_type=zipfile.ZIP_STORED)
+                  bundle.writestr(
+                      "manifest.json",
+                      json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                      compress_type=zipfile.ZIP_DEFLATED,
+                  )
+                  bundle.writestr(
+                      "README-INSTALL.txt",
+                      "CNAI Agent universal ARM64 XAPK. Contains one base.apk and no split APKs. "
+                      "Install with an XAPK-compatible installer, or install base.apk directly.\n",
+                      compress_type=zipfile.ZIP_DEFLATED,
+                  )
+              digest = hashlib.sha256(destination.read_bytes()).hexdigest()
+              (release_dir / (destination.name + ".sha256")).write_text(
+                  f"{digest}  {destination.name}\n", encoding="utf-8"
+              )
+              print(f"Packaged {destination.name} ({destination.stat().st_size} bytes)")
+          PY
+
+      - name: Upload APK and XAPK build artifacts
         if: steps.prepare.outputs.skip_build != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: CNAI-Agent-APKs
+          name: CNAI-Agent-APK-XAPK
           path: ${{ runner.temp }}/cnai-release/*
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish APKs to repository Releases
-        if: steps.prepare.outputs.skip_build != 'true'
+      - name: Publish CNAI APK and XAPK release assets
+        if: steps.prepare.outputs.skip_build != 'true' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -355,8 +435,9 @@ jobs:
 
           - Version: $VERSION_NAME
           - Source commit: $CNAI_IMPORT_COMMIT
-          - APK files include SHA-256 checksum sidecars.
-          - A signed release APK is attached only when persistent release-signing secrets are configured; otherwise use the debug APK.
+          - APK and universal ARM64 XAPK files include SHA-256 checksum sidecars.
+          - XAPK bundles contain the verified base APK and installer manifest.
+          - A signed release APK/XAPK is attached only when persistent release-signing secrets are configured; otherwise use the debug build.
 
           Based on the Eta Android agent project by Mangi-11: https://github.com/Mangi-11/Eta
           EOF
@@ -374,5 +455,5 @@ jobs:
           fi
 
       - name: Report release location
-        if: steps.prepare.outputs.skip_build != 'true'
+        if: steps.prepare.outputs.skip_build != 'true' && github.event_name != 'pull_request'
         run: echo "CNAI Agent APKs published at https://github.com/$GITHUB_REPOSITORY/releases/tag/v4.0.$GITHUB_RUN_NUMBER"
