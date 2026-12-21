@@ -219,7 +219,7 @@ jobs:
         if: steps.prepare.outputs.skip_build != 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
-          cache-provider: basic
+          cache-read-only: false
 
       - name: Configure Android SDK
         if: steps.prepare.outputs.skip_build != 'true'
@@ -231,7 +231,7 @@ jobs:
         if: steps.prepare.outputs.skip_build != 'true'
         run: sdkmanager --channel=3 "platforms;android-37.2"
 
-      - name: Lint, test and build APKs
+      - name: Lint, test and build Debug APK
         if: steps.prepare.outputs.skip_build != 'true'
         env:
           ETA_RELEASE_KEYSTORE_BASE64: ${{ secrets.ETA_RELEASE_KEYSTORE_BASE64 }}
@@ -252,26 +252,54 @@ jobs:
             "-Pcnai.versionCode=$VERSION_CODE"
             "-Pcnai.buildMetadata=$BUILD_METADATA"
           )
-          TASKS=(
-            :app:lintDebug
-            :app:testDebugUnitTest
-            :app:assembleDebug
-          )
 
+          # A malformed optional release keystore must never block the Debug APK.
+          echo "SIGNED_RELEASE_ENABLED=false" >> "$GITHUB_ENV"
+          echo "SIGNED_RELEASE_BUILD_SUCCESS=false" >> "$GITHUB_ENV"
           if [[ -n "$ETA_RELEASE_KEYSTORE_BASE64" &&
                 -n "$ETA_RELEASE_STORE_PASSWORD" &&
                 -n "$ETA_RELEASE_KEY_ALIAS" &&
                 -n "$ETA_RELEASE_KEY_PASSWORD" ]]; then
-            printf '%s' "$ETA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/cnai-release.jks"
-            export ETA_RELEASE_STORE_FILE="$RUNNER_TEMP/cnai-release.jks"
-            TASKS+=(:app:assembleRelease)
-            echo "SIGNED_RELEASE_ENABLED=true" >> "$GITHUB_ENV"
+            if printf '%s' "$ETA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/cnai-release.jks" 2>/dev/null &&
+               [[ -s "$RUNNER_TEMP/cnai-release.jks" ]] &&
+               keytool -list -keystore "$RUNNER_TEMP/cnai-release.jks" \
+                 -storepass "$ETA_RELEASE_STORE_PASSWORD" \
+                 -alias "$ETA_RELEASE_KEY_ALIAS" >/dev/null 2>&1; then
+              echo "SIGNED_RELEASE_ENABLED=true" >> "$GITHUB_ENV"
+            else
+              rm -f "$RUNNER_TEMP/cnai-release.jks"
+              echo "::warning::Release signing secrets are present but the keystore could not be decoded or validated. Publishing the verified Debug APK instead."
+            fi
           else
-            echo "SIGNED_RELEASE_ENABLED=false" >> "$GITHUB_ENV"
-            echo "::notice::Release signing secrets are not configured; the installable debug APK will be published."
+            echo "::notice::Release signing secrets are not configured; the installable Debug APK will be published."
           fi
 
-          ./gradlew "${COMMON_ARGS[@]}" "${TASKS[@]}"
+          ./gradlew "${COMMON_ARGS[@]}" \
+            :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Build signed Release APK (optional)
+        if: steps.prepare.outputs.skip_build != 'true' && env.SIGNED_RELEASE_ENABLED == 'true'
+        env:
+          ETA_RELEASE_STORE_FILE: ${{ runner.temp }}/cnai-release.jks
+          ETA_RELEASE_STORE_PASSWORD: ${{ secrets.ETA_RELEASE_STORE_PASSWORD }}
+          ETA_RELEASE_KEY_ALIAS: ${{ secrets.ETA_RELEASE_KEY_ALIAS }}
+          ETA_RELEASE_KEY_PASSWORD: ${{ secrets.ETA_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR"
+          VERSION_NAME="4.0.$GITHUB_RUN_NUMBER"
+          VERSION_CODE="$((2026121601 + GITHUB_RUN_NUMBER))"
+          BUILD_METADATA="${CNAI_IMPORT_COMMIT:0:7}"
+          if ./gradlew --no-daemon --no-configuration-cache \
+            "-Pcnai.versionName=$VERSION_NAME" \
+            "-Pcnai.versionCode=$VERSION_CODE" \
+            "-Pcnai.buildMetadata=$BUILD_METADATA" \
+            :app:assembleRelease; then
+            echo "SIGNED_RELEASE_BUILD_SUCCESS=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Signed Release APK build failed. The verified Debug APK will still be published."
+            echo "SIGNED_RELEASE_BUILD_SUCCESS=false" >> "$GITHUB_ENV"
+          fi
 
       - name: Verify and stage APKs
         id: apk
@@ -291,7 +319,7 @@ jobs:
           DEBUG_NAME="$(basename "$DEBUG_APK")"
           (cd "$RUNNER_TEMP/cnai-release" && sha256sum "$DEBUG_NAME" > "$DEBUG_NAME.sha256")
 
-          if [[ "$SIGNED_RELEASE_ENABLED" == "true" ]]; then
+          if [[ "$SIGNED_RELEASE_BUILD_SUCCESS" == "true" ]]; then
             RELEASE_APK="$(find "$SOURCE_DIR/app/build/outputs/apk/release" -maxdepth 1 -type f -name 'CNAI-Agent-v*.apk' -print -quit)"
             test -n "$RELEASE_APK"
             test -s "$RELEASE_APK"
