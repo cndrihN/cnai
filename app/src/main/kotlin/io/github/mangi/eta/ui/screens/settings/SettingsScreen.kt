@@ -855,6 +855,7 @@ private fun AppRoute.settingsMasterEntry(): AppRoute? = when (this) {
     -> AppRoute.ImageGenSettings
 
     AppRoute.LinuxEnvironment,
+    AppRoute.UbuntuEnvironment,
     AppRoute.SharedFolders,
     is AppRoute.LinuxFiles,
     -> AppRoute.LinuxEnvironment

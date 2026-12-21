@@ -1772,4 +1772,28 @@
   <string name="compaction_sheet_summary_tokens">Summary %1$s tok</string>
   <string name="compaction_sheet_empty_legacy">Summary text was not stored for this older compaction record.</string>
   <string name="compaction_sheet_footer_note">This summary replaces earlier turns sent to the model. Full history remains stored locally and searchable on demand.</string>
+    <string name="ubuntu_environment_title" translatable="false">Ubuntu 26.04 ARM64</string>
+    <string name="ubuntu_environment_entry_title" translatable="false">Ubuntu 26.04 (ARM64)</string>
+    <string name="ubuntu_environment_entry_summary" translatable="false">Ubuntu 26.04.1 desktop is bundled in CNAI Agent and launches inside the app</string>
+    <string name="ubuntu_environment_description" translatable="false">Complete Ubuntu 26.04.1 ARM64 user space and XFCE desktop bundled in this app. First launch unpacks it locally; no OS download is required.</string>
+    <string name="ubuntu_installation_title" translatable="false">Bundled Ubuntu environment</string>
+    <string name="ubuntu_base_title" translatable="false">Embedded Ubuntu 26.04.1</string>
+    <string name="ubuntu_base_summary" translatable="false">The full Ubuntu ARM64 system, developer tools and XFCE desktop are included in the app package. First use only extracts the bundled files into private app storage.</string>
+    <string name="ubuntu_tools_title" translatable="false">Developer tools</string>
+    <string name="ubuntu_tools_summary" translatable="false">Git, Python, Node.js, shell utilities and the desktop stack are preinstalled in the bundled system.</string>
+    <string name="ubuntu_desktop_title" translatable="false">XFCE desktop</string>
+    <string name="ubuntu_desktop_summary" translatable="false">XFCE, TigerVNC and noVNC are preinstalled and ready to launch inside CNAI Agent.</string>
+    <string name="ubuntu_desktop_launch_title" translatable="false">Desktop session</string>
+    <string name="ubuntu_desktop_launch_summary" translatable="false">Start the local-only VNC server and open the Ubuntu desktop in an embedded WebView. The display service remains active until stopped.</string>
+    <string name="ubuntu_launch_desktop" translatable="false">Launch Ubuntu desktop</string>
+    <string name="ubuntu_stop_desktop" translatable="false">Stop desktop session</string>
+    <string name="ubuntu_desktop_starting" translatable="false">Ubuntu desktop session started.</string>
+    <string name="ubuntu_desktop_start_failed" translatable="false">Could not start the desktop. Check the installed desktop packages and try again.</string>
+    <string name="ubuntu_desktop_stopped" translatable="false">Ubuntu desktop session stopped.</string>
+    <string name="ubuntu_environment_notes" translatable="false">Ubuntu runs as an isolated ARM64 user-space environment under PRoot. Android continues to provide the device kernel and hardware drivers. The desktop is XFCE over a loopback-only VNC connection displayed inside the app; it is not a native boot of the Ubuntu PC operating system.</string>
+    <string name="ubuntu_base_installed" translatable="false">Bundled Ubuntu is unpacked and ready.</string>
+    <string name="ubuntu_tools_installed" translatable="false">Bundled Ubuntu developer tools are ready.</string>
+    <string name="ubuntu_desktop_installed" translatable="false">Bundled Ubuntu XFCE desktop is ready.</string>
+    <string name="ubuntu_install_failed" translatable="false">Ubuntu could not be unpacked. Check available device storage and retry.</string>
+    <string name="ubuntu_execution_unavailable" translatable="false">CNAI Agent could not start the foreground task service.</string>
 </resources>

@@ -53,6 +53,7 @@ class AppRouteSerializationTest {
             AppRoute.DataBackup,
             AppRoute.Memory,
             AppRoute.LinuxEnvironment,
+            AppRoute.UbuntuEnvironment,
             AppRoute.SharedFolders,
             AppRoute.Workspace,
             AppRoute.LinuxFiles("alpine"),

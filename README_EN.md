@@ -25,6 +25,18 @@ To publish a consistently upgradeable signed release APK, configure the reposito
 
 The Android application ID and internal namespace remain io.github.mangi.eta for compatibility with upstream Android/Xposed integrations. This means CNAI Agent is not installed side-by-side with an existing Eta installation. Debug builds use the CI debug signing key; moving between builds signed by different keys may require uninstalling the old build first.
 
+## Ubuntu ARM64 desktop
+
+CNAI Agent can install an isolated **Ubuntu 26.04.1 LTS ARM64** user-space environment from the official [Ubuntu Base archive](https://download.cdimage.ubuntu.com/ubuntu-base/releases/26.04.1/release/). The downloaded archive is SHA-256 verified before extraction and runs rootlessly with the app's existing PRoot runtime.
+
+Open **Terminal → Linux environment → Ubuntu 26.04 (ARM64)** and install Ubuntu Base, the command-line toolset, then the optional XFCE desktop. The desktop packages include TigerVNC and noVNC; the app starts the display bridge on loopback only and opens the session in an embedded Android WebView.
+
+This is an Android-hosted Linux user space, not a native boot of Ubuntu Desktop: it shares the Android kernel and device drivers. It uses a lightweight XFCE session rather than bundling the multi-gigabyte GNOME Desktop ISO. Keep sufficient free storage available for packages and updates.
+
+## XAPK packages
+
+GitHub Actions creates a universal ARM64 **.xapk** alongside the APK. Each XAPK contains a `manifest.json`, the verified app `base.apk`, and an install note; the matching SHA-256 sidecar is published with it. Devices without an XAPK installer can extract `base.apk` and install it as a normal APK.
+
 ## License and attribution
 
 The source is distributed under the upstream [GNU GPL v3.0 license](LICENSE). Original authorship and upstream notices are retained in the imported source tree. See [Eta upstream](https://github.com/Mangi-11/Eta) for the original project.
