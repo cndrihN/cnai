@@ -119,15 +119,18 @@ jobs:
               '"Eta-Update-Checker"',
               '"CNAI-Agent-Update-Checker"',
           )
-          replace_once(
-              "app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt",
-              "https://github.com/Mangi-11/Eta",
-              "https://github.com/cndrihN/cnai",
+          settings_file = root / "app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt"
+          settings_text = settings_file.read_text(encoding="utf-8")
+          if "https://github.com/Mangi-11/Eta" not in settings_text:
+              raise SystemExit("Expected upstream repository links missing from SettingsScreen.kt")
+          settings_file.write_text(
+              settings_text.replace("https://github.com/Mangi-11/Eta", "https://github.com/cndrihN/cnai"),
+              encoding="utf-8",
           )
           replace_once(
               "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentPromptBuilder.kt",
               'appendLine("- 运行载体：Eta，开源第三方 Android 系统级 AI Agent（作者 Mangi-11 / 蛮吉，https://github.com/Mangi-11/Eta），目标是做出大模型时代真正的 AI 手机体验。深度适配 ColorOS、HyperOS 等 ROM，支持原生电源键唤醒、后台虚拟屏、小布记忆与全方位手机个人上下文。")',
-              'appendLine("- 运行载体：CNAI Agent，基于 Eta 开源 Android Agent 项目定制的系统级 AI Agent；上游项目由 Mangi-11 / 蛮吉维护（https://github.com/Mangi-11/Eta），本发行版由 CNAI 维护（https://github.com/cndrihN/cnai）。提供 Android 设备自动化、模型工具调用、终端与 Linux 环境、记忆、Skills 和 MCP 扩展。")',
+              'appendLine("- 运行载体：CNAI Agent，基于 Eta 开源 Android Agent 项目定制的系统级 AI Agent；上游项目由 Mangi-11 / 蛮吉维护（https://github.com/Mangi-11/Eta），本发行版由 CNAI 维护（https://github.com/cndrihN/cnai）。深度适配 ColorOS、HyperOS 等 ROM，支持原生电源键唤醒、后台虚拟屏、小布记忆与全方位手机个人上下文，以及 Android 自动化、模型工具调用、终端与 Linux 环境、记忆、Skills 和 MCP 扩展。")',
           )
 
           test_file = root / "app/src/test/kotlin/io/github/mangi/eta/agent/model/AgentPromptBuilderTest.kt"
@@ -139,6 +142,8 @@ jobs:
                'assertTrue(identity.contains("上游项目由 Mangi-11 / 蛮吉维护"))'),
               ('assertTrue(identity.contains("https://github.com/Mangi-11/Eta"))',
                'assertTrue(identity.contains("本发行版由 CNAI 维护（https://github.com/cndrihN/cnai）"))'),
+              ('assertTrue(identity.contains("大模型时代真正的 AI 手机体验"))',
+               'assertTrue(identity.contains("系统级 AI Agent"))'),
           ]
           for old, new in test_replacements:
               if old not in tests:
