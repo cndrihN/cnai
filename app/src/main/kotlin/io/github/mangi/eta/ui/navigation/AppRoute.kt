@@ -100,6 +100,9 @@ sealed interface AppRoute : NavKey {
     data object LinuxEnvironment : AppRoute
 
     @Serializable
+    data object UbuntuEnvironment : AppRoute
+
+    @Serializable
     data object SharedFolders : AppRoute
 
     @Serializable
