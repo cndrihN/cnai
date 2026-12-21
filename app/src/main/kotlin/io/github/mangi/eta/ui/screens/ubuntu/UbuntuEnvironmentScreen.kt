@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,6 +112,11 @@ internal fun UbuntuEnvironmentScreen(
             else context.getString(R.string.ubuntu_install_failed)
             updateStatus()
         }
+    }
+
+    // The complete OS image is inside the APK. First visit only unpacks it locally.
+    LaunchedEffect(installer) {
+        if (!installer.status().baseReady) runBaseInstall()
     }
 
     ScaffoldPage(
