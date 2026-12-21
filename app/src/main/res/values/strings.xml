@@ -991,7 +991,7 @@
   <string name="linux_distribution_alpine_summary">Lightweight musl environment</string>
   <string name="linux_distribution_debian">Debian</string>
   <string name="linux_distribution_debian_summary">glibc environment with broader software compatibility</string>
-  <string name="linux_distribution_ubuntu">Ubuntu 26.04.1</string>
+  <string name="linux_distribution_ubuntu" translatable="false">Ubuntu 26.04.1</string>
   <string name="linux_distribution_ubuntu_summary">Full embedded ARM64 Ubuntu environment with APT, developer tools and the in-app desktop</string>
   <string name="linux_install_base">Install base</string>
   <string name="linux_install_base_tools">Install base tools</string>
