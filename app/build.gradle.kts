@@ -41,7 +41,7 @@ android {
     defaultConfig {
         applicationId = "com.cndrih.cnai"
         minSdk = 34
-        targetSdk = 37
+        targetSdk = 36
         // versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
         versionCode = providers.gradleProperty("cnai.versionCode").orNull?.toIntOrNull() ?: 2026121601
         versionName = providers.gradleProperty("cnai.versionName").orNull ?: "4.0.2"
