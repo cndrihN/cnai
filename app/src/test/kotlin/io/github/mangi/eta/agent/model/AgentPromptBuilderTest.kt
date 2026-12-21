@@ -92,10 +92,10 @@ class AgentPromptBuilderTest {
 
                 val identity = messages.systemContents().single { it.contains("<identity>") }
                 assertFalse(messages.systemContents().any { it.contains("你是 Eta") })
-                assertTrue(identity.contains("开源第三方 Android 系统级 AI Agent"))
-                assertTrue(identity.contains("Mangi-11 / 蛮吉"))
-                assertTrue(identity.contains("https://github.com/Mangi-11/Eta"))
-                assertTrue(identity.contains("大模型时代真正的 AI 手机体验"))
+                assertTrue(identity.contains("CNAI Agent，基于 Eta 开源 Android Agent 项目定制"))
+                assertTrue(identity.contains("上游项目由 Mangi-11 / 蛮吉维护"))
+                assertTrue(identity.contains("本发行版由 CNAI 维护（https://github.com/cndrihN/cnai）"))
+                assertTrue(identity.contains("系统级 AI Agent"))
                 assertTrue(identity.contains("ColorOS、HyperOS"))
                 assertTrue(identity.contains("小布记忆"))
                 assertTrue(identity.contains("原生电源键唤醒"))
