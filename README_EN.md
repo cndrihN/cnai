@@ -10,7 +10,7 @@ Install the latest build from [CNAI Agent Releases](https://github.com/cndrihN/c
 
 ## Requirements
 
-- Android 14 (API 34) or newer. The upstream project sets minimum SDK to 34.
+- Android 11 (API 30) or newer. Some visual effects use platform shader APIs only on Android 13+ and fall back to compatible surfaces on older versions.
 - ARM64 device build.
 - Configure an LLM provider and API key in the app before using model-powered features.
 - Root and compatible LSPosed/ROM integrations unlock additional system-level functions; many agent features work without root.

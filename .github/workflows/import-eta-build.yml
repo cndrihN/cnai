@@ -109,6 +109,15 @@ jobs:
               if old not in gradle:
                   raise SystemExit(f"Expected Gradle branding anchor missing: {old}")
               gradle = gradle.replace(old, new, 1)
+          # Preserve CNAI's Android 11 (API 30) minimum after upstream refreshes.
+          gradle, min_sdk_updates = re.subn(
+              r"(?m)^(\s*minSdk\s*=\s*)\d+\s*$",
+              r"\g<1>30",
+              gradle,
+              count=1,
+          )
+          if min_sdk_updates != 1:
+              raise SystemExit("Could not enforce CNAI minSdk = 30 after upstream import")
           gradle_file.write_text(gradle, encoding="utf-8")
 
           replace_once(
@@ -453,7 +462,7 @@ jobs:
                   "name": "CNAI Agent",
                   "version_code": version_code,
                   "version_name": version_name,
-                  "min_sdk_version": 26,
+                  "min_sdk_version": 30,
                   "target_sdk_version": 37,
                   "architecture": "arm64-v8a",
                   "total_size": size,
