@@ -23,9 +23,9 @@ java {
 }
 
 // CI 对非发版构建传入提交号，按 SemVer 构建元数据追加为 +<sha>，不影响版本先后；本地与发版构建不传
-val buildMetadata = providers.gradleProperty("eta.buildMetadata").orNull?.takeIf { it.isNotBlank() }
+val buildMetadata = providers.gradleProperty("cnai.buildMetadata").orNull?.takeIf { it.isNotBlank() }
 require(buildMetadata == null || buildMetadata.matches(Regex("[0-9A-Za-z.-]+"))) {
-    "eta.buildMetadata 只能包含字母、数字、点和连字符"
+    "cnai.buildMetadata must contain only letters, digits, dots and hyphens"
 }
 val buildMetadataSuffix = buildMetadata?.let { "+$it" }.orEmpty()
 
@@ -43,8 +43,8 @@ android {
         minSdk = 34
         targetSdk = 37
         // versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
-        versionCode = 2026121601
-        versionName = "4.0.2"
+        versionCode = providers.gradleProperty("cnai.versionCode").orNull?.toIntOrNull() ?: 2026121601
+        versionName = providers.gradleProperty("cnai.versionName").orNull ?: "4.0.2"
 
         ndk {
             // 同时过滤本地与依赖 AAR 的原生库，确保 APK 仅包含 ARM64。
@@ -146,7 +146,7 @@ androidComponents {
     onVariants { variant ->
         // 文件名只取 versionName：构建类型标记与 CI 构建元数据都由 versionNameSuffix 带出
         variant.outputs.forEach { output ->
-            output.outputFileName.set(output.versionName.map { "Eta-v$it.apk" })
+            output.outputFileName.set(output.versionName.map { "CNAI-Agent-v$it.apk" })
         }
     }
 }
