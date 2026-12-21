@@ -87,7 +87,7 @@ class LinuxEnvironmentSettingsRepositoryTest {
     }
 
     @Test
-    fun ubuntuIsAlwaysProotAndUsesItsBundledRootfsPath() {
+    fun ubuntuIsAlwaysProotAndUsesItsBundledRootfsPath() = runBlocking {
         val context = RuntimeEnvironment.getApplication().applicationContext as Context
         assertEquals(
             LinuxExecutionBackend.PROOT,
