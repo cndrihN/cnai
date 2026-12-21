@@ -316,6 +316,11 @@ internal fun LinuxEnvironmentScreen(
                     .padding(bottom = 12.dp),
             ) {
                 ArrowPreference(
+                    title = stringResource(R.string.ubuntu_environment_entry_title),
+                    summary = stringResource(R.string.ubuntu_environment_entry_summary),
+                    onClick = { onNavigate(AppRoute.UbuntuEnvironment) },
+                )
+                ArrowPreference(
                     title = stringResource(R.string.capability_workspace),
                     summary = stringResource(R.string.capability_workspace_summary),
                     onClick = { onNavigate(AppRoute.Workspace) },
