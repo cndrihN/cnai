@@ -32,8 +32,8 @@ jobs:
       - name: Prepare CNAI source
         id: prepare
         env:
-          REFRESH_UPSTREAM: \${{ inputs.refresh_upstream || false }}
-          GITHUB_TOKEN: \${{ github.token }}
+          REFRESH_UPSTREAM: ${{ inputs.refresh_upstream || false }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -229,17 +229,17 @@ jobs:
       - name: Lint, test and build APKs
         if: steps.prepare.outputs.skip_build != 'true'
         env:
-          ETA_RELEASE_KEYSTORE_BASE64: \${{ secrets.ETA_RELEASE_KEYSTORE_BASE64 }}
-          ETA_RELEASE_STORE_PASSWORD: \${{ secrets.ETA_RELEASE_STORE_PASSWORD }}
-          ETA_RELEASE_KEY_ALIAS: \${{ secrets.ETA_RELEASE_KEY_ALIAS }}
-          ETA_RELEASE_KEY_PASSWORD: \${{ secrets.ETA_RELEASE_KEY_PASSWORD }}
+          ETA_RELEASE_KEYSTORE_BASE64: ${{ secrets.ETA_RELEASE_KEYSTORE_BASE64 }}
+          ETA_RELEASE_STORE_PASSWORD: ${{ secrets.ETA_RELEASE_STORE_PASSWORD }}
+          ETA_RELEASE_KEY_ALIAS: ${{ secrets.ETA_RELEASE_KEY_ALIAS }}
+          ETA_RELEASE_KEY_PASSWORD: ${{ secrets.ETA_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           cd "$SOURCE_DIR"
 
           VERSION_NAME="4.0.$GITHUB_RUN_NUMBER"
           VERSION_CODE="$((2026121601 + GITHUB_RUN_NUMBER))"
-          BUILD_METADATA="\${CNAI_IMPORT_COMMIT:0:7}"
+          BUILD_METADATA="${CNAI_IMPORT_COMMIT:0:7}"
           COMMON_ARGS=(
             --no-daemon
             --no-configuration-cache
@@ -266,7 +266,7 @@ jobs:
             echo "::notice::Release signing secrets are not configured; the installable debug APK will be published."
           fi
 
-          ./gradlew "\${COMMON_ARGS[@]}" "\${TASKS[@]}"
+          ./gradlew "${COMMON_ARGS[@]}" "${TASKS[@]}"
 
       - name: Verify and stage APKs
         id: apk
@@ -304,14 +304,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CNAI-Agent-APKs
-          path: \${{ runner.temp }}/cnai-release/*
+          path: ${{ runner.temp }}/cnai-release/*
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish APKs to repository Releases
         if: steps.prepare.outputs.skip_build != 'true'
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           VERSION_NAME="4.0.$GITHUB_RUN_NUMBER"
