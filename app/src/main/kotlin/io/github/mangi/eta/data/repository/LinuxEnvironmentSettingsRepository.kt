@@ -8,8 +8,10 @@ import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import io.github.mangi.eta.agent.terminal.linux.UbuntuEnvironmentPaths
 
 /** Linux 发行版选择的单一持久化入口。 */
 internal object LinuxEnvironmentSettingsRepository {
@@ -18,25 +20,37 @@ internal object LinuxEnvironmentSettingsRepository {
     private val cachedBackends = java.util.concurrent.ConcurrentHashMap<LinuxDistribution, LinuxExecutionBackend>()
 
     fun backend(context: Context, distribution: LinuxDistribution): LinuxExecutionBackend =
-        cachedBackends[distribution] ?: defaultBackend(context, distribution)
+        if (distribution == LinuxDistribution.UBUNTU) LinuxExecutionBackend.PROOT
+        else cachedBackends[distribution] ?: defaultBackend(context, distribution)
 
-    fun backendFlow(context: Context, distribution: LinuxDistribution): Flow<LinuxExecutionBackend> =
-        SettingsDataStore.linuxBackendFlow(distribution.wireName).map { value ->
+    fun backendFlow(context: Context, distribution: LinuxDistribution): Flow<LinuxExecutionBackend> {
+        if (distribution == LinuxDistribution.UBUNTU) return flowOf(LinuxExecutionBackend.PROOT)
+        return SettingsDataStore.linuxBackendFlow(distribution.wireName).map { value ->
             LinuxExecutionBackend.entries.firstOrNull { it.wireName == value }
                 ?.also { cachedBackends[distribution] = it }
                 ?: defaultBackend(context, distribution)
         }
+    }
 
     suspend fun selectBackend(distribution: LinuxDistribution, backend: LinuxExecutionBackend) {
+        if (distribution == LinuxDistribution.UBUNTU) {
+            require(backend == LinuxExecutionBackend.PROOT) { "Ubuntu only supports the PRoot backend" }
+            cachedBackends[distribution] = LinuxExecutionBackend.PROOT
+            SettingsDataStore.setLinuxBackend(distribution.wireName, LinuxExecutionBackend.PROOT.wireName)
+            return
+        }
         SettingsDataStore.setLinuxBackend(distribution.wireName, backend.wireName)
         cachedBackends[distribution] = backend
     }
 
-    private fun defaultBackend(context: Context, distribution: LinuxDistribution): LinuxExecutionBackend = resolveBackend(
-        legacyReady = LinuxEnvironmentPaths.rootfsReady(LinuxEnvironmentPaths.legacyRootfsDir(context, distribution).absolutePath),
-        prootReady = LinuxEnvironmentPaths.rootfsReady(LinuxEnvironmentPaths.rootfsDir(context, distribution, LinuxExecutionBackend.PROOT).absolutePath),
-        rootAvailable = TerminalRuntime.rootAvailable,
-    )
+    private fun defaultBackend(context: Context, distribution: LinuxDistribution): LinuxExecutionBackend {
+        if (distribution == LinuxDistribution.UBUNTU) return LinuxExecutionBackend.PROOT
+        return resolveBackend(
+            legacyReady = LinuxEnvironmentPaths.rootfsReady(LinuxEnvironmentPaths.legacyRootfsDir(context, distribution).absolutePath),
+            prootReady = LinuxEnvironmentPaths.rootfsReady(LinuxEnvironmentPaths.rootfsDir(context, distribution, LinuxExecutionBackend.PROOT).absolutePath),
+            rootAvailable = TerminalRuntime.rootAvailable,
+        )
+    }
 
     internal fun resolveBackend(legacyReady: Boolean, prootReady: Boolean, rootAvailable: Boolean): LinuxExecutionBackend = when {
         legacyReady -> LinuxExecutionBackend.CHROOT
@@ -57,6 +71,10 @@ internal object LinuxEnvironmentSettingsRepository {
 
     suspend fun initialize(context: Context) {
         LinuxDistribution.entries.forEach { distribution ->
+            if (distribution == LinuxDistribution.UBUNTU) {
+                cachedBackends[distribution] = LinuxExecutionBackend.PROOT
+                return@forEach
+            }
             val value = SettingsDataStore.linuxBackendFlow(distribution.wireName).first()
             val selected = LinuxExecutionBackend.entries.firstOrNull { it.wireName == value }
             if (selected != null) cachedBackends[distribution] = selected else cachedBackends.remove(distribution)
@@ -73,6 +91,9 @@ internal object LinuxEnvironmentSettingsRepository {
         LinuxDistribution.entries.firstOrNull { distribution -> distribution.wireName == value }
 
     private fun defaultSelection(context: Context): LinuxDistribution {
+        val ubuntuReady = LinuxEnvironmentPaths.rootfsReady(
+            UbuntuEnvironmentPaths.rootfsDir(context).absolutePath,
+        )
         val alpineReady = LinuxEnvironmentPaths.rootfsReady(
             LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.ALPINE).absolutePath,
         )

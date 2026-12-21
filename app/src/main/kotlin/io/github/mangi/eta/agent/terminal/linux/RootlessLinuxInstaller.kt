@@ -135,6 +135,10 @@ internal object RootlessLinuxInstaller {
                     File(staging, "usr/sbin/policy-rc.d").apply { writeText("#!/bin/sh\nexit 101\n"); setExecutable(true, false) }
                     "eta-apt" to DebianEnvironmentInstaller.aptMirrorScript()
                 }
+                LinuxDistribution.UBUNTU -> throw RootlessInstallFailure(
+                    "BUNDLED_UBUNTU_REQUIRED",
+                    "Ubuntu 26.04.1 is bundled with CNAI Agent; use the bundled Ubuntu environment installer.",
+                )
             }
             File(staging, "usr/local/bin/${helper.first}").apply { writeText(helper.second + "\n"); setExecutable(true, false) }
             val result = InstallerShellRunner.run("/bin/sh -c ':'", 20, distribution.terminalEnvironment, staging.absolutePath)

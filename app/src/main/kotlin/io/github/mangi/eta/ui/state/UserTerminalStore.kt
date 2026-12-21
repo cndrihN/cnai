@@ -618,8 +618,9 @@ internal class UserTerminalStore(
 internal val TerminalEnvironment.displayName: String
     get() = when (this) {
         TerminalEnvironment.ANDROID -> "Android"
-        TerminalEnvironment.ALPINE -> "Alpine"
+        TerminalEnvironment.UBUNTU -> "Ubuntu 26.04.1"
         TerminalEnvironment.DEBIAN -> "Debian"
+        TerminalEnvironment.ALPINE -> "Alpine"
     }
 
 /**
