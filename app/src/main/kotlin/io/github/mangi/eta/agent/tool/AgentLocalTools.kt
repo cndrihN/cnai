@@ -28,7 +28,9 @@ import io.github.mangi.eta.agent.skill.SkillResourceReader
 import io.github.mangi.eta.agent.terminal.DetachedTaskSupervisor
 import io.github.mangi.eta.agent.terminal.RootShellTerminalController
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
+import io.github.mangi.eta.agent.terminal.TerminalEnvironment
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
+import io.github.mangi.eta.agent.terminal.linux.UbuntuEnvironmentInstaller
 import io.github.mangi.eta.agent.terminal.linux.SharedFolderMounts
 import io.github.mangi.eta.agent.tool.chat.AgentImageTools
 import io.github.mangi.eta.agent.tool.device.ActiveDisplayUnavailableException
@@ -48,6 +50,7 @@ import io.github.mangi.eta.data.repository.AgentMemoryWriteResult
 import io.github.mangi.eta.data.repository.WebToolsSettingsRepository
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.json.JSONException
@@ -134,7 +137,18 @@ internal class AgentLocalTools(
         localNetworkAccess = { LocalNetworkPermission.accessState(context).name.lowercase(Locale.ROOT) },
         runtimeConfig = { runBlocking { WebToolsSettingsRepository.resolveRuntimeConfig(context) } },
     )
-    val terminalExecutionContext = terminalExecutionContextOverride ?: TerminalExecutionContext.capture(context)
+    val terminalExecutionContext = (terminalExecutionContextOverride ?: TerminalExecutionContext.capture(context)).also { execution ->
+        // Ubuntu is bundled in the APK; unpack it on the first enabled agent run so a model can
+        // immediately invoke the existing linux terminal/file tools without opening a setup screen.
+        if (terminalToolsEnabled() && execution.linuxEnvironment == TerminalEnvironment.UBUNTU && !execution.linuxReady) {
+            val ready = runCatching {
+                runBlocking(Dispatchers.IO) { UbuntuEnvironmentInstaller(context).installBase() }
+            }.getOrDefault(false)
+            if (!ready) {
+                logger.warn("Embedded Ubuntu bootstrap failed; the Linux terminal will report the environment as unavailable")
+            }
+        }
+    }
     private val terminalController = RootShellTerminalController(
         logger = logger,
         rootAvailable = rootAvailable,

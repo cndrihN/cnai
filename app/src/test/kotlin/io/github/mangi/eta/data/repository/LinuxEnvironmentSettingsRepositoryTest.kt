@@ -50,6 +50,58 @@ class LinuxEnvironmentSettingsRepositoryTest {
     }
 
     @Test
+    fun freshInstallDefaultsToUbuntuAndExistingDistroInstallsArePreserved() {
+        assertEquals(
+            LinuxDistribution.UBUNTU,
+            LinuxEnvironmentSettingsRepository.resolveDefaultSelection(
+                ubuntuReady = false,
+                alpineReady = false,
+                debianReady = false,
+            ),
+        )
+        assertEquals(
+            LinuxDistribution.ALPINE,
+            LinuxEnvironmentSettingsRepository.resolveDefaultSelection(
+                ubuntuReady = false,
+                alpineReady = true,
+                debianReady = false,
+            ),
+        )
+        assertEquals(
+            LinuxDistribution.DEBIAN,
+            LinuxEnvironmentSettingsRepository.resolveDefaultSelection(
+                ubuntuReady = false,
+                alpineReady = true,
+                debianReady = true,
+            ),
+        )
+        assertEquals(
+            LinuxDistribution.UBUNTU,
+            LinuxEnvironmentSettingsRepository.resolveDefaultSelection(
+                ubuntuReady = true,
+                alpineReady = true,
+                debianReady = true,
+            ),
+        )
+    }
+
+    @Test
+    fun ubuntuIsAlwaysProotAndUsesItsBundledRootfsPath() {
+        val context = RuntimeEnvironment.getApplication().applicationContext as Context
+        assertEquals(
+            LinuxExecutionBackend.PROOT,
+            LinuxEnvironmentSettingsRepository.backend(context, LinuxDistribution.UBUNTU),
+        )
+        assertEquals(
+            LinuxExecutionBackend.PROOT,
+            LinuxEnvironmentSettingsRepository.backendFlow(context, LinuxDistribution.UBUNTU).first(),
+        )
+        assertTrue(
+            LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.UBUNTU).path.contains("proot"),
+        )
+    }
+
+    @Test
     fun selectionRoundTripsThroughDataStore() = runBlocking {
         val context = RuntimeEnvironment.getApplication().applicationContext as Context
         val before = SettingsDataStore.linuxDistributionFlow().first()
@@ -60,6 +112,10 @@ class LinuxEnvironmentSettingsRepositoryTest {
             LinuxEnvironmentSettingsRepository.select(LinuxDistribution.DEBIAN)
             assertEquals(LinuxDistribution.DEBIAN, LinuxEnvironmentSettingsRepository.selectedFlow(context).first())
             assertEquals(LinuxDistribution.DEBIAN, LinuxEnvironmentSettingsRepository.current(context))
+
+            LinuxEnvironmentSettingsRepository.select(LinuxDistribution.UBUNTU)
+            assertEquals(LinuxDistribution.UBUNTU, LinuxEnvironmentSettingsRepository.selectedFlow(context).first())
+            assertEquals(LinuxDistribution.UBUNTU, LinuxEnvironmentSettingsRepository.current(context))
         } finally {
             SettingsDataStore.setLinuxDistribution(before)
             LinuxEnvironmentSettingsRepository.initialize(context)

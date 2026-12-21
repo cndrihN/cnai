@@ -38,6 +38,8 @@ import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfiles
 import io.github.mangi.eta.agent.terminal.linux.PackageProfileInstallProgress
 import io.github.mangi.eta.agent.terminal.linux.PackageProfileInstallResult
 import io.github.mangi.eta.agent.terminal.linux.PackageProfileInstallStage
+import io.github.mangi.eta.agent.terminal.linux.UbuntuEnvironmentInstaller
+import io.github.mangi.eta.agent.terminal.linux.UbuntuInstallProgress
 import io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.mangi.eta.ui.app.launchForegroundExecution
 import io.github.mangi.eta.ui.state.rememberDeviceCapabilities
@@ -121,6 +123,7 @@ internal fun LinuxEnvironmentScreen(
     val requiresRoot = backend == LinuxExecutionBackend.CHROOT && !capabilities.root.isGranted
     val installer = remember(appContext, backend) { AlpineEnvironmentInstaller(appContext) }
     val debianInstaller = remember(appContext, backend) { DebianEnvironmentInstaller(appContext) }
+    val ubuntuInstaller = remember(appContext) { UbuntuEnvironmentInstaller(appContext) }
     val apkAnalysisInstaller = remember(appContext, selectedDistribution, backend) {
         LinuxApkAnalysisInstaller(appContext, selectedDistribution)
     }
@@ -135,9 +138,11 @@ internal fun LinuxEnvironmentScreen(
     }
     var status by remember(installer) { mutableStateOf(installer.status()) }
     var debianStatus by remember(debianInstaller) { mutableStateOf(debianInstaller.status()) }
+    var ubuntuStatus by remember(ubuntuInstaller) { mutableStateOf(ubuntuInstaller.status()) }
     var busyTarget by remember { mutableStateOf<InstallTarget?>(null) }
     var progress by remember { mutableStateOf<AlpineInstallProgress?>(null) }
     var debianProgress by remember { mutableStateOf<DebianInstallProgress?>(null) }
+    var ubuntuProgress by remember { mutableStateOf<UbuntuInstallProgress?>(null) }
     var profileProgressSummary by remember { mutableStateOf<String?>(null) }
     var resultMessage by remember { mutableStateOf<String?>(null) }
     var profileReady by remember(selectedDistribution, backend) {
@@ -150,10 +155,12 @@ internal fun LinuxEnvironmentScreen(
     val selectedBaseReady = when (selectedDistribution) {
         LinuxDistribution.ALPINE -> status.state != AlpineEnvironmentState.NOT_INSTALLED
         LinuxDistribution.DEBIAN -> debianStatus.state != DebianEnvironmentState.NOT_INSTALLED
+        LinuxDistribution.UBUNTU -> ubuntuStatus.baseReady
     }
     val selectedToolsReady = when (selectedDistribution) {
         LinuxDistribution.ALPINE -> status.state == AlpineEnvironmentState.READY
         LinuxDistribution.DEBIAN -> debianStatus.state == DebianEnvironmentState.READY
+        LinuxDistribution.UBUNTU -> ubuntuStatus.toolsReady
     }
 
     fun launchInstallation(block: suspend () -> Unit) {
@@ -163,6 +170,7 @@ internal fun LinuxEnvironmentScreen(
             } finally {
                 progress = null
                 debianProgress = null
+                ubuntuProgress = null
                 profileProgressSummary = null
                 apkAnalysisProgress = null
                 busyTarget = null
@@ -195,11 +203,20 @@ internal fun LinuxEnvironmentScreen(
                 LinuxDistribution.DEBIAN -> debianInstaller.installBase { update ->
                     withContext(Dispatchers.Main.immediate) { debianProgress = update }
                 }.toMessage(context)
+                LinuxDistribution.UBUNTU -> {
+                    val installed = ubuntuInstaller.installBase { update ->
+                        withContext(Dispatchers.Main.immediate) { ubuntuProgress = update }
+                    }
+                    if (installed) context.getString(R.string.ubuntu_base_installed)
+                    else context.getString(R.string.ubuntu_install_failed)
+                }
             }
             status = installer.status()
             debianStatus = debianInstaller.status()
+            ubuntuStatus = ubuntuInstaller.status()
             progress = null
             debianProgress = null
+            ubuntuProgress = null
             busyTarget = null
         }
     }
@@ -216,15 +233,24 @@ internal fun LinuxEnvironmentScreen(
                 LinuxDistribution.DEBIAN -> debianInstaller.installTools { update ->
                     withContext(Dispatchers.Main.immediate) { debianProgress = update }
                 }.toMessage(context)
+                LinuxDistribution.UBUNTU -> {
+                    val installed = ubuntuInstaller.installTools { update ->
+                        withContext(Dispatchers.Main.immediate) { ubuntuProgress = update }
+                    }
+                    if (installed) context.getString(R.string.ubuntu_tools_installed)
+                    else context.getString(R.string.ubuntu_install_failed)
+                }
             }
             status = installer.status()
             debianStatus = debianInstaller.status()
+            ubuntuStatus = ubuntuInstaller.status()
             profileReady = packageProfileUis.associate {
                 it.target to profileInstallers.getValue(it.target).isReady()
             }
             apkAnalysisReady = apkAnalysisInstaller.isReady()
             progress = null
             debianProgress = null
+            ubuntuProgress = null
             busyTarget = null
         }
     }
@@ -237,11 +263,13 @@ internal fun LinuxEnvironmentScreen(
             val version = when (selectedDistribution) {
                 LinuxDistribution.ALPINE -> status.version
                 LinuxDistribution.DEBIAN -> debianStatus.version
+                LinuxDistribution.UBUNTU -> UbuntuEnvironmentInstaller.VERSION_LABEL.takeIf { ubuntuStatus.baseReady }
             }
             val activeProgress = when (busyTarget) {
                 InstallTarget.BASE, InstallTarget.TOOLS -> when (selectedDistribution) {
                     LinuxDistribution.ALPINE -> progress?.summary(context)
                     LinuxDistribution.DEBIAN -> debianProgress?.summary(context)
+                    LinuxDistribution.UBUNTU -> ubuntuProgress?.stage
                 }
                 InstallTarget.APK_ANALYSIS -> apkAnalysisProgress?.summary(context)
                 else -> profileProgressSummary
@@ -340,7 +368,7 @@ internal fun LinuxEnvironmentScreen(
             }
         }
 
-        if (selectedToolsReady) {
+        if (selectedToolsReady && selectedDistribution != LinuxDistribution.UBUNTU) {
             item(key = "optional-tools-title") {
                 SmallTitle(stringResource(R.string.ui_optional_tools_3097d6), modifier = Modifier.animateItem())
             }

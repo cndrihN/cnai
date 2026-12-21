@@ -241,7 +241,7 @@ internal object PinnedLinuxToolArtifacts {
         distribution: LinuxDistribution,
         abis: List<String>,
     ): VerifiedArtifact? {
-        if (distribution != LinuxDistribution.DEBIAN) return null
+        if (distribution != LinuxDistribution.DEBIAN && distribution != LinuxDistribution.UBUNTU) return null
         return abis.firstNotNullOfOrNull { abi ->
             when (abi) {
                 "arm64-v8a" -> nodeArtifact(

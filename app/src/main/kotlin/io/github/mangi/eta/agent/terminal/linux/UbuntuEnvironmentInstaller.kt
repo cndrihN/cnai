@@ -119,7 +119,7 @@ internal class UbuntuEnvironmentInstaller(
             val check = InstallerShellRunner.run(
                 command = "/bin/sh -c ':'",
                 timeoutSeconds = 30,
-                environment = TerminalEnvironment.DEBIAN,
+                environment = TerminalEnvironment.UBUNTU,
                 linuxRootfsPath = staging.absolutePath,
             )
             if (check.exitCode != 0) return@withLockIo false
@@ -161,7 +161,7 @@ internal class UbuntuEnvironmentInstaller(
         val result = InstallerShellRunner.run(
             command = command,
             timeoutSeconds = 1_200,
-            environment = TerminalEnvironment.DEBIAN,
+            environment = TerminalEnvironment.UBUNTU,
             linuxRootfsPath = rootfs.absolutePath,
         )
         if (result.exitCode != 0) return@withLockIo false
@@ -181,7 +181,7 @@ internal class UbuntuEnvironmentInstaller(
         val result = InstallerShellRunner.run(
             command = "/usr/local/bin/eta-apt install " + DESKTOP_PACKAGES.joinToString(" "),
             timeoutSeconds = 2_400,
-            environment = TerminalEnvironment.DEBIAN,
+            environment = TerminalEnvironment.UBUNTU,
             linuxRootfsPath = rootfs.absolutePath,
         )
         if (result.exitCode != 0) return@withLockIo false

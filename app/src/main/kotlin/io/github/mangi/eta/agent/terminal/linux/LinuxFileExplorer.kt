@@ -88,7 +88,7 @@ internal object LinuxFileExplorer {
             identity = if (LinuxEnvironmentPaths.backendOf(rootfsDir.absolutePath) == LinuxExecutionBackend.PROOT) "user" else "root",
             command = script,
             timeoutSeconds = 15,
-            environment = if (rootless) TerminalEnvironment.ALPINE else TerminalEnvironment.ANDROID,
+            environment = guestEnvironment(rootfsDir, rootless),
             linuxRootfsPath = rootfsDir.absolutePath,
         )
         return when (result.exitCode) {
@@ -121,7 +121,7 @@ internal object LinuxFileExplorer {
             identity = if (LinuxEnvironmentPaths.backendOf(rootfsDir.absolutePath) == LinuxExecutionBackend.PROOT) "user" else "root",
             command = script,
             timeoutSeconds = 15,
-            environment = if (rootless) TerminalEnvironment.ALPINE else TerminalEnvironment.ANDROID,
+            environment = guestEnvironment(rootfsDir, rootless),
             linuxRootfsPath = rootfsDir.absolutePath,
         )
         if (result.exitCode != 0) {
@@ -142,6 +142,13 @@ internal object LinuxFileExplorer {
      * 解析 `stat -c '%F|%s|%Y|%n'` 输出：按前 3 个分隔符切分，其余全部归入文件名，
      * 容忍文件名含 `|`；畸形行与通配符残留行跳过。
      */
+    private fun guestEnvironment(rootfsDir: File, rootless: Boolean): TerminalEnvironment =
+        when {
+            File(rootfsDir, UbuntuEnvironmentPaths.READY_MARKER).isFile -> TerminalEnvironment.UBUNTU
+            rootless -> TerminalEnvironment.ALPINE
+            else -> TerminalEnvironment.ANDROID
+        }
+
     internal fun parseStatOutput(output: String): List<Entry> {
         val entries = mutableListOf<Entry>()
         output.lineSequence().forEach { line ->

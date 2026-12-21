@@ -4,8 +4,9 @@ internal const val SELECTED_LINUX_WIRE_NAME = "linux"
 
 /** Eta 支持的 Linux 用户态发行版。内核仍由 Android 提供，发行版只替换 rootfs。 */
 internal enum class LinuxDistribution(val wireName: String) {
-    ALPINE("alpine"),
+    UBUNTU("ubuntu"),
     DEBIAN("debian"),
+    ALPINE("alpine"),
 }
 
 internal enum class TerminalEnvironment(
@@ -13,8 +14,9 @@ internal enum class TerminalEnvironment(
     val linuxDistribution: LinuxDistribution? = null,
 ) {
     ANDROID("android"),
-    ALPINE("alpine", LinuxDistribution.ALPINE),
+    UBUNTU("ubuntu", LinuxDistribution.UBUNTU),
     DEBIAN("debian", LinuxDistribution.DEBIAN),
+    ALPINE("alpine", LinuxDistribution.ALPINE),
 }
 
 internal val TerminalEnvironment.isLinux: Boolean
@@ -24,4 +26,5 @@ internal val LinuxDistribution.terminalEnvironment: TerminalEnvironment
     get() = when (this) {
         LinuxDistribution.ALPINE -> TerminalEnvironment.ALPINE
         LinuxDistribution.DEBIAN -> TerminalEnvironment.DEBIAN
+        LinuxDistribution.UBUNTU -> TerminalEnvironment.UBUNTU
     }

@@ -98,6 +98,23 @@ class TerminalExecutionContextTest {
         )
     }
 
+    @Test fun bundledUbuntuIsAReadyRootlessExecutionEnvironment() {
+        val rootfs = File(temporary.root, "terminal-user/proot/ubuntu-26.04.1/rootfs").apply { mkdirs() }
+        File(rootfs, ".cnai-ubuntu-ready").writeText("version=26.04.1\n")
+        File(rootfs, ".cnai-ubuntu-tools-ready").writeText("toolset=prebundled\n")
+        val context = TerminalExecutionContext(
+            linuxEnvironment = TerminalEnvironment.UBUNTU,
+            linuxRootfsPath = rootfs.path,
+            userWorkspacePath = File(temporary.root, "workspace").path,
+        )
+
+        assertEquals(LinuxExecutionBackend.PROOT, context.linuxBackend)
+        assertEquals("user", context.linuxIdentity)
+        assertTrue(context.linuxReady)
+        assertTrue(context.linuxCommonToolsReady)
+        assertTrue(context.description(rootAvailable = false).contains("linux: ubuntu (backend=proot"))
+    }
+
     @Test fun descriptionIncludesConfiguredSharedFolderMappings() {
         val context = TerminalExecutionContext(
             linuxEnvironment = TerminalEnvironment.DEBIAN,

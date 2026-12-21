@@ -79,6 +79,22 @@ internal object LinuxEnvironmentSettingsRepository {
         val debianReady = LinuxEnvironmentPaths.rootfsReady(
             LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.DEBIAN).absolutePath,
         )
-        return if (alpineReady && !debianReady) LinuxDistribution.ALPINE else LinuxDistribution.DEBIAN
+        return resolveDefaultSelection(
+            ubuntuReady = ubuntuReady,
+            alpineReady = alpineReady,
+            debianReady = debianReady,
+        )
+    }
+
+    internal fun resolveDefaultSelection(
+        ubuntuReady: Boolean,
+        alpineReady: Boolean,
+        debianReady: Boolean,
+    ): LinuxDistribution = when {
+        // Prefer an already-installed Ubuntu image; otherwise preserve an existing Alpine/Debian setup.
+        ubuntuReady -> LinuxDistribution.UBUNTU
+        alpineReady && !debianReady -> LinuxDistribution.ALPINE
+        debianReady -> LinuxDistribution.DEBIAN
+        else -> LinuxDistribution.UBUNTU
     }
 }

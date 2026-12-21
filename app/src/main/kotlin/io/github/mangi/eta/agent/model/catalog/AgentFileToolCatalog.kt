@@ -47,7 +47,7 @@ internal object AgentFileToolCatalog {
 
     private fun properties(): JSONObject = JSONObject()
         .put("environment", JSONObject().put("type", "string").put("enum", JSONArray(listOf("android", "linux")))
-            .put("description", "路径所属环境（默认 android；Linux 路径必传 linux，勿用宿主 rootfs 路径）。"))
+            .put("description", "路径所属环境（默认 android；linux 表示当前选中的 Ubuntu、Debian 或 Alpine，勿用宿主 rootfs 路径）。"))
         .put("identity", JSONObject().put("type", "string").put("enum", JSONArray(listOf("user", "root")))
             .put("description", "可选宿主身份（android 已授 Root 默认 root，否则 user；linux 由后端决定）。"))
         .put("cwd", text("可选工作目录，默认当前环境工作区。", 4096))

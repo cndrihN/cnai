@@ -109,6 +109,7 @@ internal fun LinuxEnvironmentConfiguration(
                         when (it) {
                             LinuxDistribution.ALPINE -> R.string.linux_distribution_alpine_summary
                             LinuxDistribution.DEBIAN -> R.string.linux_distribution_debian_summary
+                            LinuxDistribution.UBUNTU -> R.string.linux_distribution_ubuntu_summary
                         },
                     ),
                 )
@@ -117,7 +118,7 @@ internal fun LinuxEnvironmentConfiguration(
             enabled = enabled,
             onSelectedIndexChange = { onDistributionSelected(distributions[it]) },
         )
-        if (rootGranted || backend == LinuxExecutionBackend.CHROOT) {
+        if (distribution != LinuxDistribution.UBUNTU && (rootGranted || backend == LinuxExecutionBackend.CHROOT)) {
             GlassSpinnerPreference(
                 title = stringResource(R.string.capability_linux_backend),
                 items = backends.map {
@@ -156,6 +157,7 @@ internal fun LinuxDistribution.displayName(): String = stringResource(
     when (this) {
         LinuxDistribution.ALPINE -> R.string.linux_distribution_alpine
         LinuxDistribution.DEBIAN -> R.string.linux_distribution_debian
+        LinuxDistribution.UBUNTU -> R.string.linux_distribution_ubuntu
     },
 )
 

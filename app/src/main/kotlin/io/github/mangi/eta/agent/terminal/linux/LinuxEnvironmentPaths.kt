@@ -15,10 +15,10 @@ internal object LinuxEnvironmentPaths {
         environmentDir(context, distribution, LinuxEnvironmentSettingsRepository.backend(context, distribution))
 
     fun environmentDir(context: Context, distribution: LinuxDistribution, backend: LinuxExecutionBackend): File =
-        if (backend == LinuxExecutionBackend.CHROOT) {
-            File(context.filesDir, "terminal/${distribution.wireName}")
-        } else {
-            TerminalPrivateStorage.prootEnvironment(context.filesDir, distribution)
+        when {
+            distribution == LinuxDistribution.UBUNTU -> UbuntuEnvironmentPaths.environmentDir(context)
+            backend == LinuxExecutionBackend.CHROOT -> File(context.filesDir, "terminal/${distribution.wireName}")
+            else -> TerminalPrivateStorage.prootEnvironment(context.filesDir, distribution)
         }
 
     fun rootfsDir(context: Context, distribution: LinuxDistribution): File =
@@ -35,6 +35,15 @@ internal object LinuxEnvironmentPaths {
 
     fun rootfsReady(rootfsPath: String?): Boolean {
         if (rootfsPath.isNullOrBlank()) return false
-        return File(rootfsPath, READY_MARKER).isFile
+        val rootfs = File(rootfsPath)
+        return File(rootfs, READY_MARKER).isFile ||
+            File(rootfs, UbuntuEnvironmentPaths.READY_MARKER).isFile
+    }
+
+    fun commonToolsReady(rootfsPath: String?): Boolean {
+        if (!rootfsReady(rootfsPath) || rootfsPath.isNullOrBlank()) return false
+        val rootfs = File(rootfsPath)
+        return File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER).isFile ||
+            AlpineEnvironmentPaths.commonToolsReady(rootfsPath)
     }
 }

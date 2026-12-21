@@ -3,7 +3,6 @@ package io.github.mangi.eta.agent.terminal
 import android.content.Context
 import java.io.File
 import org.json.JSONObject
-import io.github.mangi.eta.agent.terminal.linux.AlpineEnvironmentPaths
 import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
 import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfiles
 import io.github.mangi.eta.agent.terminal.linux.SharedFolderMount
@@ -65,7 +64,7 @@ internal data class TerminalExecutionContext(
         get() = LinuxEnvironmentPaths.rootfsReady(linuxRootfsPath)
 
     val linuxCommonToolsReady: Boolean
-        get() = AlpineEnvironmentPaths.commonToolsReady(linuxRootfsPath)
+        get() = LinuxEnvironmentPaths.commonToolsReady(linuxRootfsPath)
 
     val linuxInstalledProfiles: List<String>
         get() {

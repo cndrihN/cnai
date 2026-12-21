@@ -10,7 +10,7 @@ internal object AgentTerminalToolCatalog {
         tools.put(
             AgentToolSchema.function(
                 name = "terminal",
-                description = "执行 Shell 命令，直接提供 command 即可。默认环境、身份和工作目录见本次运行上下文。" +
+                description = "执行 Shell 命令，直接提供 command 即可。environment=linux 使用应用当前选中的 Linux 发行版（Ubuntu、Debian 或 Alpine）；默认环境、身份和工作目录见本次运行上下文。" +
                     "需要保留 cd、环境变量等 Shell 状态时，先 action=open，再通过 session_id 执行命令，最后 action=close。" +
                     "单次命令结束后进程会回收，勿用 & 挂后台；耗时或后台命令使用 terminal_job，跨运行的后台服务使用 terminal_daemon。" +
                     "已知文件的读写、编辑和搜索优先使用对应文件工具。",
@@ -61,7 +61,7 @@ internal object AgentTerminalToolCatalog {
     }
 
     private fun executionProperties(): JSONObject = JSONObject()
-        .put("environment", text("执行环境（默认 android；开发/脚本/包管理/Linux 路径传 linux）。")
+        .put("environment", text("执行环境（默认 android；linux 表示在应用当前选中的发行版中运行，可为 Ubuntu、Debian 或 Alpine）。")
             .put("enum", JSONArray(listOf("android", "linux"))))
         .put("identity", text("可选宿主身份（android 已授 Root 默认 root，否则 user；linux 模拟 root 无宿主特权）。")
             .put("enum", JSONArray(listOf("user", "root"))))
