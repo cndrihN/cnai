@@ -1,0 +1,93 @@
+name: Import Eta and build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: eta-import-build
+  cancel-in-progress: false
+
+jobs:
+  import-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out bootstrap workflow
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Clone upstream Eta
+        run: |
+          set -euo pipefail
+          git clone --no-tags https://github.com/Mangi-11/Eta.git "$RUNNER_TEMP/Eta"
+          cd "$RUNNER_TEMP/Eta"
+          echo "UPSTREAM_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+          # The repository's GITHUB_TOKEN cannot create or update workflow files.
+          # Preserve this exact bootstrap workflow and exclude upstream workflow
+          # definitions from the imported tree, then create one clean root commit.
+          mkdir -p "$RUNNER_TEMP/cnai-workflows"
+          cp "$GITHUB_WORKSPACE/.github/workflows/import-eta-build.yml" \
+            "$RUNNER_TEMP/cnai-workflows/import-eta-build.yml"
+          rm -rf .github/workflows
+          mkdir -p .github/workflows
+          cp "$RUNNER_TEMP/cnai-workflows/import-eta-build.yml" \
+            .github/workflows/import-eta-build.yml
+
+          git checkout --orphan cnai-import
+          git add --all
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Import Eta source into cnai"
+          git remote add destination \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force destination HEAD:refs/heads/main
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Configure Java and Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-provider: basic
+
+      - name: Configure Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+
+      - name: Install Android SDK 37.2
+        run: sdkmanager --channel=3 "platforms;android-37.2"
+
+      - name: Build debug APK
+        working-directory: ${{ runner.temp }}/Eta
+        run: ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug
+
+      - name: Verify APK
+        working-directory: ${{ runner.temp }}/Eta
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name 'Eta-v*.apk' -print -quit)"
+          test -n "$APK"
+          test -s "$APK"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          sha256sum "$APK"
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eta-debug-APK
+          path: ${{ runner.temp }}/Eta/${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 30
