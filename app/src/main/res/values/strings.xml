@@ -1774,15 +1774,15 @@
   <string name="compaction_sheet_footer_note">This summary replaces earlier turns sent to the model. Full history remains stored locally and searchable on demand.</string>
     <string name="ubuntu_environment_title">Ubuntu 26.04 ARM64</string>
     <string name="ubuntu_environment_entry_title">Ubuntu 26.04 (ARM64)</string>
-    <string name="ubuntu_environment_entry_summary">Install an isolated Ubuntu environment and launch its XFCE desktop inside CNAI Agent</string>
-    <string name="ubuntu_environment_description">Ubuntu Base 26.04.1 LTS on ARM64, running rootlessly with PRoot and sharing the Android device kernel.</string>
-    <string name="ubuntu_installation_title">Installation</string>
-    <string name="ubuntu_base_title">Ubuntu Base</string>
-    <string name="ubuntu_base_summary">Download and verify the official Ubuntu Base root filesystem (about 33.5 MiB), then prepare it for PRoot.</string>
+    <string name="ubuntu_environment_entry_summary">Ubuntu 26.04.1 desktop is bundled in CNAI Agent and launches inside the app</string>
+    <string name="ubuntu_environment_description">Complete Ubuntu 26.04.1 ARM64 user space and XFCE desktop bundled in this app. First launch unpacks it locally; no OS download is required.</string>
+    <string name="ubuntu_installation_title">Bundled Ubuntu environment</string>
+    <string name="ubuntu_base_title">Embedded Ubuntu 26.04.1</string>
+    <string name="ubuntu_base_summary">The full Ubuntu ARM64 system, developer tools and XFCE desktop are included in the app package. First use only extracts the bundled files into private app storage.</string>
     <string name="ubuntu_tools_title">Developer tools</string>
-    <string name="ubuntu_tools_summary">Install the apt-managed command-line toolset, Git, Python, Node.js and common utilities.</string>
+    <string name="ubuntu_tools_summary">Git, Python, Node.js, shell utilities and the desktop stack are preinstalled in the bundled system.</string>
     <string name="ubuntu_desktop_title">XFCE desktop</string>
-    <string name="ubuntu_desktop_summary">Install XFCE, TigerVNC and noVNC. This is a lightweight mobile desktop, not the full GNOME ISO.</string>
+    <string name="ubuntu_desktop_summary">XFCE, TigerVNC and noVNC are preinstalled and ready to launch inside CNAI Agent.</string>
     <string name="ubuntu_desktop_launch_title">Desktop session</string>
     <string name="ubuntu_desktop_launch_summary">Start the local-only VNC server and open the Ubuntu desktop in an embedded WebView. The display service remains active until stopped.</string>
     <string name="ubuntu_launch_desktop">Launch Ubuntu desktop</string>
@@ -1791,9 +1791,9 @@
     <string name="ubuntu_desktop_start_failed">Could not start the desktop. Check the installed desktop packages and try again.</string>
     <string name="ubuntu_desktop_stopped">Ubuntu desktop session stopped.</string>
     <string name="ubuntu_environment_notes">Ubuntu runs as an isolated ARM64 user-space environment under PRoot. Android continues to provide the device kernel and hardware drivers. The desktop is XFCE over a loopback-only VNC connection displayed inside the app; it is not a native boot of the Ubuntu PC operating system.</string>
-    <string name="ubuntu_base_installed">Ubuntu Base is installed.</string>
-    <string name="ubuntu_tools_installed">Ubuntu command-line tools are installed.</string>
-    <string name="ubuntu_desktop_installed">Ubuntu XFCE desktop packages are installed.</string>
-    <string name="ubuntu_install_failed">Installation did not complete. Check connectivity and free storage, then retry.</string>
+    <string name="ubuntu_base_installed">Bundled Ubuntu is unpacked and ready.</string>
+    <string name="ubuntu_tools_installed">Bundled Ubuntu developer tools are ready.</string>
+    <string name="ubuntu_desktop_installed">Bundled Ubuntu XFCE desktop is ready.</string>
+    <string name="ubuntu_install_failed">Ubuntu could not be unpacked. Check available device storage and retry.</string>
     <string name="ubuntu_execution_unavailable">CNAI Agent could not start the foreground task service.</string>
 </resources>
