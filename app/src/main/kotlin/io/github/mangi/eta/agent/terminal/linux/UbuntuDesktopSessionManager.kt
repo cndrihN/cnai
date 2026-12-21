@@ -88,7 +88,7 @@ internal object UbuntuDesktopSessionManager {
             if (ownsSession) AgentExecutionService.release(id)
         }
 
-        repeat(60) {
+        for (attempt in 0 until 60) {
             if (!process.isAlive) break
             val ready = runCatching {
                 Socket().use { socket ->
