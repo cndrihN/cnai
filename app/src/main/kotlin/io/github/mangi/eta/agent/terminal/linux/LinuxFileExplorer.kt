@@ -145,6 +145,7 @@ internal object LinuxFileExplorer {
     private fun guestEnvironment(rootfsDir: File, rootless: Boolean): TerminalEnvironment =
         when {
             File(rootfsDir, UbuntuEnvironmentPaths.READY_MARKER).isFile -> TerminalEnvironment.UBUNTU
+            rootless && rootfsDir.absolutePath.contains("/debian/") -> TerminalEnvironment.DEBIAN
             rootless -> TerminalEnvironment.ALPINE
             else -> TerminalEnvironment.ANDROID
         }

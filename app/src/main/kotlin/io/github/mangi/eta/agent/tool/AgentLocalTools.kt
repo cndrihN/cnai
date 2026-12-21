@@ -30,6 +30,7 @@ import io.github.mangi.eta.agent.terminal.RootShellTerminalController
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import io.github.mangi.eta.agent.terminal.TerminalEnvironment
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
+import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
 import io.github.mangi.eta.agent.terminal.linux.UbuntuEnvironmentInstaller
 import io.github.mangi.eta.agent.terminal.linux.SharedFolderMounts
 import io.github.mangi.eta.agent.tool.chat.AgentImageTools
@@ -158,6 +159,11 @@ internal class AgentLocalTools(
             logger = logger,
             recordsFile = DetachedTaskSupervisor.defaultRecordsFile(context),
             linuxRootfsPath = terminalExecutionContext.linuxRootfsPath,
+            linuxRootfsPathProvider = { environment ->
+                environment.linuxDistribution?.let { distribution ->
+                    LinuxEnvironmentPaths.rootfsDir(context, distribution).absolutePath
+                }
+            },
             linuxSharedMountsProvider = { SharedFolderMounts.current() },
             rootAvailable = rootAvailable,
         ),

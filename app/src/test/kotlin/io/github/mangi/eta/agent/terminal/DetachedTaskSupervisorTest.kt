@@ -225,6 +225,26 @@ class DetachedTaskSupervisorTest {
         )
     }
 
+    @Test
+    fun ubuntuDetachedTaskRecordRetainsItsLinuxEnvironmentAcrossRestarts() {
+        val task = DetachedTask(
+            id = "dm_ubuntu01",
+            pid = 1234,
+            token = "ubuntu-token",
+            command = "apt-get update",
+            cwd = "/workspace",
+            identity = "user",
+            environment = TerminalEnvironment.UBUNTU,
+            logPath = "/workspace/daemon/dm_ubuntu01.log",
+            startedAt = 123L,
+            backend = LinuxExecutionBackend.PROOT,
+        )
+
+        val restored = task.toRecordJson().toDetachedTask()
+        assertEquals(TerminalEnvironment.UBUNTU, restored.environment)
+        assertEquals(LinuxExecutionBackend.PROOT, restored.backend)
+    }
+
     private fun writeRecord(pid: Long, token: String) {
         val records = JSONArray().put(
             JSONObject()

@@ -72,8 +72,9 @@ internal fun JSONObject.toDetachedTask(): DetachedTask = DetachedTask(
     cwd = getString("cwd"),
     identity = getString("identity"),
     environment = when (optString("environment")) {
-        TerminalEnvironment.ALPINE.wireName -> TerminalEnvironment.ALPINE
+        TerminalEnvironment.UBUNTU.wireName -> TerminalEnvironment.UBUNTU
         TerminalEnvironment.DEBIAN.wireName -> TerminalEnvironment.DEBIAN
+        TerminalEnvironment.ALPINE.wireName -> TerminalEnvironment.ALPINE
         else -> TerminalEnvironment.ANDROID
     },
     logPath = getString("log_path"),
