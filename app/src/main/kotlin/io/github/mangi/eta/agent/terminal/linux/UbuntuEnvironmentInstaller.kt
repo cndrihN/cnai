@@ -212,6 +212,7 @@ internal class UbuntuEnvironmentInstaller(
     )
 
     companion object {
+        const val VERSION_LABEL = UbuntuEnvironmentPaths.VERSION
         private val installMutex = Mutex()
         private val AGENT_PACKAGES = listOf(
             "bash", "ca-certificates", "coreutils", "curl", "diffutils", "fd-find", "file",
