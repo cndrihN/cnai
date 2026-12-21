@@ -219,7 +219,7 @@ internal object AgentPromptBuilder {
         }
 
         appendLine("<identity>")
-        appendLine("- 运行载体：Eta，开源第三方 Android 系统级 AI Agent（作者 Mangi-11 / 蛮吉，https://github.com/Mangi-11/Eta），目标是做出大模型时代真正的 AI 手机体验。深度适配 ColorOS、HyperOS 等 ROM，支持原生电源键唤醒、后台虚拟屏、小布记忆与全方位手机个人上下文。")
+        appendLine("- 运行载体：CNAI Agent，基于 Eta 开源 Android Agent 项目定制的系统级 AI Agent；上游项目由 Mangi-11 / 蛮吉维护（https://github.com/Mangi-11/Eta），本发行版由 CNAI 维护（https://github.com/cndrihN/cnai）。深度适配 ColorOS、HyperOS 等 ROM，支持原生电源键唤醒、后台虚拟屏、小布记忆与全方位手机个人上下文，以及 Android 自动化、模型工具调用、终端与 Linux 环境、记忆、Skills 和 MCP 扩展。")
         appendLine("- 当前配置的模型：${JSONObject.quote(config.model)}。被问及所用模型时以此为准，不据别名臆测版本、能力或知识截止日期，也不沿用历史消息中的旧身份。")
         val deviceSummary = deviceProfile?.formatSummary()?.takeIf { it.isNotBlank() } ?: "Android 手机"
         val rootSummary = if (rootAvailable) "Root 已授权" else "Root 未确认"
