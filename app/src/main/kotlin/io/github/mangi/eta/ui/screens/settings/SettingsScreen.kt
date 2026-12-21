@@ -711,12 +711,12 @@ private fun SettingsPageContent(
                 )
                 ArrowPreference(
                     title = stringResource(R.string.ui_about_feedback_title),
-                    onClick = { openUrl("https://github.com/Mangi-11/Eta/issues") },
+                    onClick = { openUrl("https://github.com/cndrihN/cnai/issues") },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.ui_about_github_star_title),
                     summary = stringResource(R.string.ui_about_github_star_hint),
-                    onClick = { openUrl("https://github.com/Mangi-11/Eta") },
+                    onClick = { openUrl("https://github.com/cndrihN/cnai") },
                 )
             }
         }
