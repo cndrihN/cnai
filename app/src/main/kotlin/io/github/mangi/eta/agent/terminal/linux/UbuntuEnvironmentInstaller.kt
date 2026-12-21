@@ -8,6 +8,7 @@ import io.github.mangi.eta.agent.terminal.shellQuote
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
@@ -26,7 +27,6 @@ internal data class UbuntuInstallProgress(
 
 internal class UbuntuEnvironmentInstaller(
     private val context: Context,
-    private val downloader: VerifiedArtifactDownloader = VerifiedArtifactDownloader(),
 ) {
     private val rootfs = UbuntuEnvironmentPaths.rootfsDir(context)
 
@@ -47,13 +47,29 @@ internal class UbuntuEnvironmentInstaller(
         val archive = File(context.cacheDir, artifact.fileName + ".download")
         val staging = File(rootfs.parentFile, "rootfs.installing")
         try {
-            onProgress(UbuntuInstallProgress("Downloading Ubuntu Base 26.04.1 ARM64"))
-            val downloaded = downloader.download(artifact, archive) { current, total ->
-                onProgress(UbuntuInstallProgress("Downloading Ubuntu Base 26.04.1 ARM64", current, total))
+            onProgress(UbuntuInstallProgress("Loading the embedded Ubuntu 26.04.1 ARM64 desktop"))
+            val embeddedArchive = "ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz"
+            val embeddedChecksum = "ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256"
+            context.assets.open(embeddedArchive).use { input ->
+                archive.outputStream().buffered().use { output -> input.copyTo(output) }
             }
-            if (!downloaded) return@withLockIo false
+            val expectedSha256 = context.assets.open(embeddedChecksum)
+                .bufferedReader(Charsets.UTF_8).use { it.readText().trim().substringBefore(" ") }
+            val digest = MessageDigest.getInstance("SHA-256")
+            archive.inputStream().buffered().use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            val actualSha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            if (expectedSha256.length != 64 || actualSha256 != expectedSha256) {
+                throw IOException("Embedded Ubuntu root filesystem checksum mismatch")
+            }
 
-            onProgress(UbuntuInstallProgress("Extracting the verified Ubuntu root filesystem"))
+            onProgress(UbuntuInstallProgress("Extracting the embedded Ubuntu desktop"))
             if (staging.exists() && !staging.deleteRecursively()) return@withLockIo false
             if (!staging.mkdirs() && !staging.isDirectory) return@withLockIo false
             RootlessLinuxInstaller.extract(archive, staging, xz = false)
@@ -99,7 +115,7 @@ internal class UbuntuEnvironmentInstaller(
                 setExecutable(true, false)
             }
 
-            onProgress(UbuntuInstallProgress("Checking that Ubuntu starts under PRoot"))
+            onProgress(UbuntuInstallProgress("Checking that the embedded Ubuntu desktop starts under PRoot"))
             val check = InstallerShellRunner.run(
                 command = "/bin/sh -c ':'",
                 timeoutSeconds = 30,
@@ -111,11 +127,17 @@ internal class UbuntuEnvironmentInstaller(
             File(staging, UbuntuEnvironmentPaths.READY_MARKER).writeText(
                 "version=${UbuntuEnvironmentPaths.VERSION}\n" +
                     "architecture=arm64\n" +
-                    "source=Ubuntu Base\nsha256=${artifact.sha256}\n",
+                    "source=embedded Ubuntu desktop rootfs\nsha256=$actualSha256\n",
+            )
+            File(staging, UbuntuEnvironmentPaths.TOOLS_MARKER).writeText(
+                "distribution=ubuntu\nversion=${UbuntuEnvironmentPaths.VERSION}\ntoolset=prebundled\n",
+            )
+            File(staging, UbuntuEnvironmentPaths.DESKTOP_MARKER).writeText(
+                "desktop=xfce4\ndisplay=tigervnc+novnc\nversion=prebundled\n",
             )
             if (rootfs.exists()) return@withLockIo false
             if (!staging.renameTo(rootfs)) return@withLockIo false
-            onProgress(UbuntuInstallProgress("Ubuntu Base is ready"))
+            onProgress(UbuntuInstallProgress("Embedded Ubuntu desktop is ready"))
             true
         } catch (_: RootlessInstallFailure) {
             false
