@@ -1,93 +1,345 @@
-name: Import Eta and build APK
+name: CNAI Agent - Build and Release
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      refresh_upstream:
+        description: Import the latest Eta upstream source and reapply CNAI branding
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: eta-import-build
+  group: cnai-agent-build
   cancel-in-progress: false
 
 jobs:
-  import-and-build:
+  build-and-release:
+    name: Prepare, test, build and publish CNAI Agent
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
-      - name: Check out bootstrap workflow
+      - name: Check out repository
         uses: actions/checkout@v4
         with:
           persist-credentials: true
 
-      - name: Clone upstream Eta
+      - name: Prepare CNAI source
+        id: prepare
+        env:
+          REFRESH_UPSTREAM: \${{ inputs.refresh_upstream || false }}
+          GITHUB_TOKEN: \${{ github.token }}
         run: |
           set -euo pipefail
-          git clone --no-tags https://github.com/Mangi-11/Eta.git "$RUNNER_TEMP/Eta"
-          cd "$RUNNER_TEMP/Eta"
-          echo "UPSTREAM_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
-          # The repository's GITHUB_TOKEN cannot create or update workflow files.
-          # Preserve this exact bootstrap workflow and exclude upstream workflow
-          # definitions from the imported tree, then create one clean root commit.
-          mkdir -p "$RUNNER_TEMP/cnai-workflows"
-          cp "$GITHUB_WORKSPACE/.github/workflows/import-eta-build.yml" \
-            "$RUNNER_TEMP/cnai-workflows/import-eta-build.yml"
-          rm -rf .github/workflows
-          mkdir -p .github/workflows
-          cp "$RUNNER_TEMP/cnai-workflows/import-eta-build.yml" \
-            .github/workflows/import-eta-build.yml
+          if [[ "$REFRESH_UPSTREAM" == "true" ]]; then
+            git clone --no-tags https://github.com/Mangi-11/Eta.git "$RUNNER_TEMP/Eta"
+            cd "$RUNNER_TEMP/Eta"
 
-          git checkout --orphan cnai-import
-          git add --all
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "Import Eta source into cnai"
-          git remote add destination \
-            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push --force destination HEAD:refs/heads/main
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+            # Preserve this workflow verbatim. The repository token can update
+            # source files but is not allowed to add or change workflow files.
+            mkdir -p "$RUNNER_TEMP/cnai-workflows"
+            cp "$GITHUB_WORKSPACE/.github/workflows/import-eta-build.yml" \
+              "$RUNNER_TEMP/cnai-workflows/import-eta-build.yml"
+            rm -rf .github/workflows
+            mkdir -p .github/workflows
+            cp "$RUNNER_TEMP/cnai-workflows/import-eta-build.yml" \
+              .github/workflows/import-eta-build.yml
 
-      - name: Configure Java and Gradle
+            python3 - "$RUNNER_TEMP/Eta" <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          root = Path(sys.argv[1])
+
+          def replace_once(path: str, old: str, new: str) -> None:
+              file = root / path
+              text = file.read_text(encoding="utf-8")
+              if old not in text:
+                  raise SystemExit(f"Expected branding anchor missing: {path}: {old[:100]}")
+              file.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+          # Give the installed application its CNAI identity in every shipped locale.
+          for file in (root / "app/src/main/res").rglob("*.xml"):
+              text = file.read_text(encoding="utf-8")
+              def update_string(match):
+                  attrs, value = match.group(1), match.group(2)
+                  if re.search(r'\bname=["\']app_name["\']', attrs):
+                      value = "CNAI Agent"
+                  else:
+                      value = re.sub(r"\bEta\b", "CNAI", value)
+                  return "<string" + attrs + ">" + value + "</string>"
+              updated = re.sub(
+                  r"<string\b([^>]*)>(.*?)</string>",
+                  update_string,
+                  text,
+                  flags=re.DOTALL,
+              )
+              if updated != text:
+                  file.write_text(updated, encoding="utf-8")
+
+          replace_once(
+              "settings.gradle.kts",
+              'rootProject.name = "Eta"',
+              'rootProject.name = "CNAI Agent"',
+          )
+
+          gradle_file = root / "app/build.gradle.kts"
+          gradle = gradle_file.read_text(encoding="utf-8")
+          replacements = [
+              ('providers.gradleProperty("eta.buildMetadata")',
+               'providers.gradleProperty("cnai.buildMetadata")'),
+              ('"eta.buildMetadata 只能包含字母、数字、点和连字符"',
+               '"cnai.buildMetadata must contain only letters, digits, dots and hyphens"'),
+              ("versionCode = 2026121601",
+               'versionCode = providers.gradleProperty("cnai.versionCode").orNull?.toIntOrNull() ?: 2026121601'),
+              ('versionName = "4.0.2"',
+               'versionName = providers.gradleProperty("cnai.versionName").orNull ?: "4.0.2"'),
+              ('"Eta-v$it.apk"', '"CNAI-Agent-v$it.apk"'),
+          ]
+          for old, new in replacements:
+              if old not in gradle:
+                  raise SystemExit(f"Expected Gradle branding anchor missing: {old}")
+              gradle = gradle.replace(old, new, 1)
+          gradle_file.write_text(gradle, encoding="utf-8")
+
+          replace_once(
+              "app/src/main/kotlin/io/github/mangi/eta/data/update/AppUpdateChecker.kt",
+              'https://api.github.com/repos/Mangi-11/Eta/releases/latest',
+              'https://api.github.com/repos/cndrihN/cnai/releases/latest',
+          )
+          replace_once(
+              "app/src/main/kotlin/io/github/mangi/eta/data/update/AppUpdateChecker.kt",
+              '"Eta-Update-Checker"',
+              '"CNAI-Agent-Update-Checker"',
+          )
+          replace_once(
+              "app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt",
+              "https://github.com/Mangi-11/Eta",
+              "https://github.com/cndrihN/cnai",
+          )
+          replace_once(
+              "app/src/main/kotlin/io/github/mangi/eta/agent/model/AgentPromptBuilder.kt",
+              'appendLine("- 运行载体：Eta，开源第三方 Android 系统级 AI Agent（作者 Mangi-11 / 蛮吉，https://github.com/Mangi-11/Eta），目标是做出大模型时代真正的 AI 手机体验。深度适配 ColorOS、HyperOS 等 ROM，支持原生电源键唤醒、后台虚拟屏、小布记忆与全方位手机个人上下文。")',
+              'appendLine("- 运行载体：CNAI Agent，基于 Eta 开源 Android Agent 项目定制的系统级 AI Agent；上游项目由 Mangi-11 / 蛮吉维护（https://github.com/Mangi-11/Eta），本发行版由 CNAI 维护（https://github.com/cndrihN/cnai）。提供 Android 设备自动化、模型工具调用、终端与 Linux 环境、记忆、Skills 和 MCP 扩展。")',
+          )
+
+          test_file = root / "app/src/test/kotlin/io/github/mangi/eta/agent/model/AgentPromptBuilderTest.kt"
+          tests = test_file.read_text(encoding="utf-8")
+          test_replacements = [
+              ('assertTrue(identity.contains("开源第三方 Android 系统级 AI Agent"))',
+               'assertTrue(identity.contains("CNAI Agent，基于 Eta 开源 Android Agent 项目定制"))'),
+              ('assertTrue(identity.contains("Mangi-11 / 蛮吉"))',
+               'assertTrue(identity.contains("上游项目由 Mangi-11 / 蛮吉维护"))'),
+              ('assertTrue(identity.contains("https://github.com/Mangi-11/Eta"))',
+               'assertTrue(identity.contains("本发行版由 CNAI 维护（https://github.com/cndrihN/cnai）"))'),
+          ]
+          for old, new in test_replacements:
+              if old not in tests:
+                  raise SystemExit(f"Expected agent identity test anchor missing: {old}")
+              tests = tests.replace(old, new, 1)
+          test_file.write_text(tests, encoding="utf-8")
+
+          readme = """# CNAI Agent
+
+          **CNAI Agent** is an Android system-level AI agent distribution maintained in this repository. It combines configurable LLM providers with Android device actions, GUI automation, a mobile terminal and Linux environment, long-term memory, Skills, MCP integrations, Subagents and scheduled tasks.
+
+          This distribution is based on the open-source **Eta** Android agent by [Mangi-11](https://github.com/Mangi-11/Eta). The upstream project remains credited; this repository carries CNAI branding, its own update channel and its own build releases. CNAI is an independent community fork and is not an official Mangi-11 project.
+
+          ## Download
+
+          Install the latest build from [CNAI Agent Releases](https://github.com/cndrihN/cnai/releases). Each automated build publishes the debug APK and SHA-256 checksum. A signed release APK is also attached when release-signing secrets have been configured for this repository.
+
+          ## Requirements
+
+          - Android 14 (API 34) or newer. The upstream project sets minimum SDK to 34.
+          - ARM64 device build.
+          - Configure an LLM provider and API key in the app before using model-powered features.
+          - Root and compatible LSPosed/ROM integrations unlock additional system-level functions; many agent features work without root.
+
+          ## Build and release
+
+          GitHub Actions builds and tests the app, verifies the APK signature and publishes the APK assets to this repository's Releases page. To import the newest upstream Eta source, run **CNAI Agent - Build and Release** from Actions and enable the refresh_upstream input. Normal pushes build the current CNAI source without overwriting local customizations.
+
+          To publish a consistently upgradeable signed release APK, configure the repository Actions secrets ETA_RELEASE_KEYSTORE_BASE64, ETA_RELEASE_STORE_PASSWORD, ETA_RELEASE_KEY_ALIAS and ETA_RELEASE_KEY_PASSWORD with a persistent signing keystore. Without these secrets, CI publishes the installable debug APK only.
+
+          ## Package compatibility
+
+          The Android application ID and internal namespace remain io.github.mangi.eta for compatibility with upstream Android/Xposed integrations. This means CNAI Agent is not installed side-by-side with an existing Eta installation. Debug builds use the CI debug signing key; moving between builds signed by different keys may require uninstalling the old build first.
+
+          ## License and attribution
+
+          The source is distributed under the upstream [GNU GPL v3.0 license](LICENSE). Original authorship and upstream notices are retained in the imported source tree. See [Eta upstream](https://github.com/Mangi-11/Eta) for the original project.
+          """
+          readme = "\n".join(line[10:] if line.startswith("          ") else line for line in readme.splitlines())
+          (root / "README.md").write_text(readme + "\n", encoding="utf-8")
+          (root / "README_EN.md").write_text(readme + "\n", encoding="utf-8")
+          PY
+
+            git checkout --orphan cnai-import
+            git add --all
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -m "Import and brand CNAI Agent source"
+            IMPORT_COMMIT="$(git rev-parse HEAD)"
+            git remote add destination \
+              "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+            git push --force destination HEAD:refs/heads/main
+            echo "SOURCE_DIR=$RUNNER_TEMP/Eta" >> "$GITHUB_ENV"
+            echo "CNAI_IMPORT_COMMIT=$IMPORT_COMMIT" >> "$GITHUB_ENV"
+            echo "UPSTREAM_IMPORT=true" >> "$GITHUB_ENV"
+          elif [[ -f "$GITHUB_WORKSPACE/gradlew" ]]; then
+            echo "SOURCE_DIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            echo "CNAI_IMPORT_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
+            echo "UPSTREAM_IMPORT=false" >> "$GITHUB_ENV"
+          else
+            echo "No Android source is present yet. Run this workflow manually with refresh_upstream=true."
+            echo "skip_build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure Java
+        if: steps.prepare.outputs.skip_build != 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "25"
 
       - name: Configure Gradle
+        if: steps.prepare.outputs.skip_build != 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-provider: basic
 
       - name: Configure Android SDK
+        if: steps.prepare.outputs.skip_build != 'true'
         uses: android-actions/setup-android@v3
         with:
           packages: ""
 
       - name: Install Android SDK 37.2
+        if: steps.prepare.outputs.skip_build != 'true'
         run: sdkmanager --channel=3 "platforms;android-37.2"
 
-      - name: Build debug APK
-        working-directory: ${{ runner.temp }}/Eta
-        run: ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug
-
-      - name: Verify APK
-        working-directory: ${{ runner.temp }}/Eta
+      - name: Lint, test and build APKs
+        if: steps.prepare.outputs.skip_build != 'true'
+        env:
+          ETA_RELEASE_KEYSTORE_BASE64: \${{ secrets.ETA_RELEASE_KEYSTORE_BASE64 }}
+          ETA_RELEASE_STORE_PASSWORD: \${{ secrets.ETA_RELEASE_STORE_PASSWORD }}
+          ETA_RELEASE_KEY_ALIAS: \${{ secrets.ETA_RELEASE_KEY_ALIAS }}
+          ETA_RELEASE_KEY_PASSWORD: \${{ secrets.ETA_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name 'Eta-v*.apk' -print -quit)"
-          test -n "$APK"
-          test -s "$APK"
-          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
-          sha256sum "$APK"
+          cd "$SOURCE_DIR"
 
-      - name: Upload installable debug APK
+          VERSION_NAME="4.0.$GITHUB_RUN_NUMBER"
+          VERSION_CODE="$((2026121601 + GITHUB_RUN_NUMBER))"
+          BUILD_METADATA="\${CNAI_IMPORT_COMMIT:0:7}"
+          COMMON_ARGS=(
+            --no-daemon
+            --no-configuration-cache
+            "-Pcnai.versionName=$VERSION_NAME"
+            "-Pcnai.versionCode=$VERSION_CODE"
+            "-Pcnai.buildMetadata=$BUILD_METADATA"
+          )
+          TASKS=(
+            :app:lintDebug
+            :app:testDebugUnitTest
+            :app:assembleDebug
+          )
+
+          if [[ -n "$ETA_RELEASE_KEYSTORE_BASE64" &&
+                -n "$ETA_RELEASE_STORE_PASSWORD" &&
+                -n "$ETA_RELEASE_KEY_ALIAS" &&
+                -n "$ETA_RELEASE_KEY_PASSWORD" ]]; then
+            printf '%s' "$ETA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/cnai-release.jks"
+            export ETA_RELEASE_STORE_FILE="$RUNNER_TEMP/cnai-release.jks"
+            TASKS+=(:app:assembleRelease)
+            echo "SIGNED_RELEASE_ENABLED=true" >> "$GITHUB_ENV"
+          else
+            echo "SIGNED_RELEASE_ENABLED=false" >> "$GITHUB_ENV"
+            echo "::notice::Release signing secrets are not configured; the installable debug APK will be published."
+          fi
+
+          ./gradlew "\${COMMON_ARGS[@]}" "\${TASKS[@]}"
+
+      - name: Verify and stage APKs
+        id: apk
+        if: steps.prepare.outputs.skip_build != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cnai-release"
+          DEBUG_APK="$(find "$SOURCE_DIR/app/build/outputs/apk/debug" -maxdepth 1 -type f -name 'CNAI-Agent-v*.apk' -print -quit)"
+          test -n "$DEBUG_APK"
+          test -s "$DEBUG_APK"
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify "$DEBUG_APK"
+
+          cp "$DEBUG_APK" "$RUNNER_TEMP/cnai-release/"
+          DEBUG_NAME="$(basename "$DEBUG_APK")"
+          (cd "$RUNNER_TEMP/cnai-release" && sha256sum "$DEBUG_NAME" > "$DEBUG_NAME.sha256")
+
+          if [[ "$SIGNED_RELEASE_ENABLED" == "true" ]]; then
+            RELEASE_APK="$(find "$SOURCE_DIR/app/build/outputs/apk/release" -maxdepth 1 -type f -name 'CNAI-Agent-v*.apk' -print -quit)"
+            test -n "$RELEASE_APK"
+            test -s "$RELEASE_APK"
+            "$APKSIGNER" verify "$RELEASE_APK"
+            cp "$RELEASE_APK" "$RUNNER_TEMP/cnai-release/"
+            RELEASE_NAME="$(basename "$RELEASE_APK")"
+            (cd "$RUNNER_TEMP/cnai-release" && sha256sum "$RELEASE_NAME" > "$RELEASE_NAME.sha256")
+          fi
+
+          echo "Built and signature-verified APK assets:"
+          ls -lh "$RUNNER_TEMP/cnai-release"
+
+      - name: Upload APK build artifacts
+        if: steps.prepare.outputs.skip_build != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Eta-debug-APK
-          path: ${{ runner.temp }}/Eta/${{ env.APK_PATH }}
+          name: CNAI-Agent-APKs
+          path: \${{ runner.temp }}/cnai-release/*
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APKs to repository Releases
+        if: steps.prepare.outputs.skip_build != 'true'
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION_NAME="4.0.$GITHUB_RUN_NUMBER"
+          RELEASE_TAG="v$VERSION_NAME"
+          RELEASE_TITLE="CNAI Agent $RELEASE_TAG"
+          NOTES="$(cat <<EOF
+          Automated CNAI Agent build from https://github.com/cndrihN/cnai.
+
+          - Version: $VERSION_NAME
+          - Source commit: $CNAI_IMPORT_COMMIT
+          - APK files include SHA-256 checksum sidecars.
+          - A signed release APK is attached only when persistent release-signing secrets are configured; otherwise use the debug APK.
+
+          Based on the Eta Android agent project by Mangi-11: https://github.com/Mangi-11/Eta
+          EOF
+          )"
+
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$RUNNER_TEMP"/cnai-release/* \
+              --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" "$RUNNER_TEMP"/cnai-release/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$CNAI_IMPORT_COMMIT" \
+              --title "$RELEASE_TITLE" \
+              --notes "$NOTES"
+          fi
+
+      - name: Report release location
+        if: steps.prepare.outputs.skip_build != 'true'
+        run: echo "CNAI Agent APKs published at https://github.com/$GITHUB_REPOSITORY/releases/tag/v4.0.$GITHUB_RUN_NUMBER"
