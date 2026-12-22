@@ -4,6 +4,7 @@ import android.app.BroadcastOptions
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -112,10 +113,15 @@ internal object AccessibilityProtectionClient {
         }
 
         try {
-            // Android 14 起广播默认不共享发送者身份；保护后端必须取得真实 UID 才接受请求。
-            val options = BroadcastOptions.makeBasic()
-                .setShareIdentityEnabled(true)
-                .toBundle()
+            // Android 14 (API 34) 起广播默认不共享发送者身份；保护后端必须取得真实 UID 才接受请求。
+            // 在 API 34 以下，发送方身份默认共享，无需（也无法）调用 BroadcastOptions。
+            val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                BroadcastOptions.makeBasic()
+                    .setShareIdentityEnabled(true)
+                    .toBundle()
+            } else {
+                null
+            }
             context.sendOrderedBroadcast(
                 intent,
                 null,

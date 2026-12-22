@@ -144,6 +144,38 @@ jobs:
               'appendLine("- 运行载体：CNAI Agent，基于 Eta 开源 Android Agent 项目定制的系统级 AI Agent；上游项目由 Mangi-11 / 蛮吉维护（https://github.com/Mangi-11/Eta），本发行版由 CNAI 维护（https://github.com/cndrihN/cnai）。深度适配 ColorOS、HyperOS 等 ROM，支持原生电源键唤醒、后台虚拟屏、小布记忆与全方位手机个人上下文，以及 Android 自动化、模型工具调用、终端与 Linux 环境、记忆、Skills 和 MCP 扩展。")',
           )
 
+          # CNAI supports minSdk 30, so upstream's API-34-only BroadcastOptions
+          # usage must be guarded on every source refresh.
+          protection_file = root / "app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityProtectionClient.kt"
+          protection = protection_file.read_text(encoding="utf-8")
+          protection_old = (
+              "            // Android 14 起广播默认不共享发送者身份；保护后端必须取得真实 UID 才接受请求。\n"
+              "            val options = BroadcastOptions.makeBasic()\n"
+              "                .setShareIdentityEnabled(true)\n"
+              "                .toBundle()\n"
+          )
+          protection_new = (
+              "            // Android 14 (API 34) 起广播默认不共享发送者身份；保护后端必须取得真实 UID 才接受请求。\n"
+              "            // 在 API 34 以下，发送方身份默认共享，无需（也无法）调用 BroadcastOptions。\n"
+              "            val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {\n"
+              "                BroadcastOptions.makeBasic()\n"
+              "                    .setShareIdentityEnabled(true)\n"
+              "                    .toBundle()\n"
+              "            } else {\n"
+              "                null\n"
+              "            }\n"
+          )
+          if protection_old not in protection:
+              raise SystemExit("Expected BroadcastOptions API guard anchor missing from AccessibilityProtectionClient.kt")
+          protection = protection.replace(protection_old, protection_new, 1)
+          if "import android.os.Build" not in protection:
+              protection = protection.replace(
+                  "import android.content.Intent\n",
+                  "import android.content.Intent\nimport android.os.Build\n",
+                  1,
+              )
+          protection_file.write_text(protection, encoding="utf-8")
+
           test_file = root / "app/src/test/kotlin/io/github/mangi/eta/agent/model/AgentPromptBuilderTest.kt"
           tests = test_file.read_text(encoding="utf-8")
           test_replacements = [
