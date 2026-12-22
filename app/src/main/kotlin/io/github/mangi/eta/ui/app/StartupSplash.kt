@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
+import android.os.Build
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.animation.PathInterpolator
@@ -22,7 +23,9 @@ private const val SPLASH_EXIT_ICON_END_SCALE = 1.05f
 internal fun ComponentActivity.installStartupSplash(
     isContentReady: () -> Boolean,
 ) {
-    StartupSplash(this, isContentReady).install()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        StartupSplash(this, isContentReady).install()
+    }
 }
 
 internal fun computeRemainingIconAnimationMs(
@@ -38,6 +41,7 @@ internal fun computeRemainingIconAnimationMs(
     return (totalMs - elapsedMs).coerceIn(0L, maxWaitMs)
 }
 
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
 private class StartupSplash(
     private val activity: ComponentActivity,
     private val isContentReady: () -> Boolean,

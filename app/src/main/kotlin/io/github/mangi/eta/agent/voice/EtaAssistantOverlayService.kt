@@ -470,6 +470,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
 
     private fun registerSystemBackCallback(view: View) {
         unregisterSystemBackCallback()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val dispatcher = view.findOnBackInvokedDispatcher()
         if (dispatcher == null) {
             AndroidAgentLogger.warn("Eta assistant overlay back dispatcher unavailable")
@@ -485,6 +486,11 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     }
 
     private fun unregisterSystemBackCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            backInvokedDispatcher = null
+            backInvokedCallback = null
+            return
+        }
         val dispatcher = backInvokedDispatcher
         val callback = backInvokedCallback
         backInvokedDispatcher = null
@@ -864,10 +870,16 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             creatorOptions.toBundle(),
         )
-        val senderOptions = ActivityOptions.makeBasic().apply {
-            pendingIntentBackgroundActivityStartMode = conversationHandoffStartMode()
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val senderOptions = ActivityOptions.makeBasic().apply {
+                    pendingIntentBackgroundActivityStartMode = conversationHandoffStartMode()
+                }
+                pendingIntent.send(this, 0, null, null, null, null, senderOptions.toBundle())
+            } else {
+                pendingIntent.send(this, 0, null, null, null)
+            }
         }
-        runCatching { pendingIntent.send(this, 0, null, null, null, null, senderOptions.toBundle()) }
             .onFailure {
                 handoffInProgress = false
                 AndroidAgentLogger.warn("Eta assistant handoff activity launch failed")

@@ -417,8 +417,8 @@ internal object AgentRuntimeWire {
     fun incomingRunRequestFromBundle(bundle: Bundle): IncomingRunRequest {
         val images = mutableListOf<WireImage>()
         try {
-            bundle.getParcelableArrayList(KEY_IMAGES, Bundle::class.java).orEmpty().forEach { image ->
-                val descriptor = image.getParcelable(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)
+            bundle.getParcelableArrayListCompat<Bundle>(KEY_IMAGES).orEmpty().forEach { image ->
+                val descriptor = image.getParcelableCompat<ParcelFileDescriptor>(KEY_IMAGE_FD)
                 val reference = image.getString(KEY_IMAGE_URL)
                     ?: image.getString(KEY_DATA_URL) // 兼容升级前仍内联 data URL 的入口进程。
                 require((reference == null) xor (descriptor == null)) {
@@ -473,12 +473,12 @@ internal object AgentRuntimeWire {
 
     private fun duplicateImageDescriptorsForLocalSend(bundle: Bundle): Bundle {
         val copy = Bundle(bundle)
-        val images = bundle.getParcelableArrayList(KEY_IMAGES, Bundle::class.java) ?: return copy
+        val images = bundle.getParcelableArrayListCompat<Bundle>(KEY_IMAGES) ?: return copy
         val copiedImages = ArrayList<Bundle>(images.size)
         try {
             images.forEach { image ->
                 val imageCopy = Bundle(image)
-                image.getParcelable(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)?.let { fd ->
+                image.getParcelableCompat<ParcelFileDescriptor>(KEY_IMAGE_FD)?.let { fd ->
                     imageCopy.putParcelable(KEY_IMAGE_FD, fd.dup())
                 }
                 copiedImages += imageCopy
@@ -487,7 +487,7 @@ internal object AgentRuntimeWire {
             return copy
         } catch (throwable: Throwable) {
             copiedImages.forEach { image ->
-                runCatching { image.getParcelable(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)?.close() }
+                runCatching { image.getParcelableCompat<ParcelFileDescriptor>(KEY_IMAGE_FD)?.close() }
             }
             throw throwable
         }
@@ -497,8 +497,8 @@ internal object AgentRuntimeWire {
     fun closeImageDescriptors(bundle: Bundle?) {
         bundle?.let(AgentWireText::close)
         runCatching {
-            bundle?.getParcelableArrayList(KEY_IMAGES, Bundle::class.java).orEmpty().forEach { image ->
-                image.getParcelable(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)?.close()
+            bundle?.getParcelableArrayListCompat<Bundle>(KEY_IMAGES).orEmpty().forEach { image ->
+                image.getParcelableCompat<ParcelFileDescriptor>(KEY_IMAGE_FD)?.close()
             }
         }
     }
@@ -611,7 +611,7 @@ internal object AgentRuntimeWire {
                 customBody = decodeCustomBody(bundle.getString(KEY_CUSTOM_BODY_JSON))
             ),
             history = if (!readText) emptyList() else AgentWireText.read(bundle, "history_json")?.let(AgentConversationCodec::decodeTranscript)
-                ?: bundle.getParcelableArrayList(KEY_HISTORY, Bundle::class.java).orEmpty().map { message ->
+                ?: bundle.getParcelableArrayListCompat<Bundle>(KEY_HISTORY).orEmpty().map { message ->
                 AgentModelClient.ConversationMessage(
                     role = message.getString(KEY_ROLE).orEmpty(),
                     content = message.getString(KEY_CONTENT).orEmpty(),
@@ -722,7 +722,7 @@ internal object AgentRuntimeWire {
     }
 
     fun completedRunsFromBundle(bundle: Bundle): List<CompletedRun> =
-        bundle.getParcelableArrayList(KEY_RESULTS, Bundle::class.java)
+        bundle.getParcelableArrayListCompat<Bundle>(KEY_RESULTS)
             .orEmpty()
             .map(::completedRunFromBundle)
 
@@ -743,7 +743,7 @@ internal object AgentRuntimeWire {
     }
 
     fun activeRunsFromBundle(bundle: Bundle): List<ActiveRunSnapshot> =
-        bundle.getParcelableArrayList("active_runs", Bundle::class.java).orEmpty().mapNotNull { item ->
+        bundle.getParcelableArrayListCompat<Bundle>("active_runs").orEmpty().mapNotNull { item ->
             val runId = runIdFromBundle(item).takeIf(String::isNotBlank) ?: return@mapNotNull null
             ActiveRunSnapshot(
                 runId = runId,

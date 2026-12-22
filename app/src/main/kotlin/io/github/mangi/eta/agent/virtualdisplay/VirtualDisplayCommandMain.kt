@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.virtualdisplay
 
 import android.os.Binder
+import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
@@ -8,6 +9,7 @@ import android.os.Process
 import android.view.Display
 import android.view.Surface
 import io.github.mangi.eta.agent.accessibility.AccessibilityProtectionProtocol
+import io.github.mangi.eta.agent.runtime.ipc.getParcelableCompat
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.UUID
@@ -311,9 +313,13 @@ internal object VirtualDisplayCommandMain {
 
         return try {
             val provider = holder.javaClass.getField("provider").get(holder) ?: return null
-            val attribution = android.content.AttributionSource.Builder(Process.myUid())
-                .setPackageName("root")
-                .build()
+            val attribution: Any = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                android.content.AttributionSource.Builder(Process.myUid())
+                    .setPackageName("root")
+                    .build()
+            } else {
+                "root"
+            }
             val extras = AccessibilityProtectionProtocol.request().apply {
                 putString(AccessibilityProtectionProtocol.EXTRA_SURFACE_TOKEN, surfaceToken)
             }
@@ -329,7 +335,7 @@ internal object VirtualDisplayCommandMain {
                 extras,
             ) as? Bundle ?: return null
             reply.classLoader = Surface::class.java.classLoader
-            reply.getParcelable(AccessibilityProtectionProtocol.EXTRA_SURFACE, Surface::class.java)
+            reply.getParcelableCompat<Surface>(AccessibilityProtectionProtocol.EXTRA_SURFACE)
         } finally {
             runCatching {
                 iActivityManager.getMethod(
@@ -347,8 +353,19 @@ internal object VirtualDisplayCommandMain {
         }
     }
 
-    @android.annotation.SuppressLint("WrongConstant")
     private fun createTrustedVirtualDisplay(
+        surface: Surface,
+        width: Int,
+        height: Int,
+        densityDpi: Int,
+    ): android.hardware.display.VirtualDisplay? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+        return createTrustedVirtualDisplayApi34(surface, width, height, densityDpi)
+    }
+
+    @android.annotation.SuppressLint("WrongConstant")
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun createTrustedVirtualDisplayApi34(
         surface: Surface,
         width: Int,
         height: Int,
@@ -377,7 +394,7 @@ internal object VirtualDisplayCommandMain {
         if (createMethod != null) {
             val args = arrayOfNulls<Any?>(createMethod.parameterCount)
             args[0] = systemContext
-            args[1] = null // MediaProjection
+            args[1] = null
             args[2] = config
             createMethod.invoke(dmg, *args) as? android.hardware.display.VirtualDisplay
         } else {

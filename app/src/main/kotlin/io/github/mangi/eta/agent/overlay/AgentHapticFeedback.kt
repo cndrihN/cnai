@@ -3,7 +3,6 @@ package io.github.mangi.eta.agent.overlay
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.os.VibratorManager
 import android.provider.Settings
 
 /**
@@ -24,7 +23,7 @@ internal object AgentHapticFeedback {
             fallbackEffectId = VibrationEffect.EFFECT_TICK,
         ),
         LONG_PRESS(
-            primitiveId = VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+            primitiveId = VibrationEffect.Composition.PRIMITIVE_TICK,
             primitiveScale = 0.7f,
             fallbackEffectId = VibrationEffect.EFFECT_HEAVY_CLICK,
         ),
@@ -42,9 +41,12 @@ internal object AgentHapticFeedback {
 
     fun perform(context: Context, type: Type) {
         if (!isSystemHapticEnabled(context)) return
-        val vibrator = context.getSystemService(VibratorManager::class.java)
-            ?.defaultVibrator
-            ?: return
+        val vibrator = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        } ?: return
         if (!vibrator.hasVibrator()) return
 
         runCatching {

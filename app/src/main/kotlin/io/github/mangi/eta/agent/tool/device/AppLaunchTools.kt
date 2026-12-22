@@ -313,10 +313,12 @@ internal class AppLaunchTools(
         val context = requireContext()
         val packageManager = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val resolveInfos = packageManager.queryIntentActivities(
-            intent,
-            PackageManager.ResolveInfoFlags.of(0L),
-        )
+        val resolveInfos = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.queryIntentActivities(intent, 0)
+        }
         val apps = linkedMapOf<String, AppInfo>()
         resolveInfos.forEach { resolveInfo ->
             val activityInfo = resolveInfo.activityInfo ?: return@forEach

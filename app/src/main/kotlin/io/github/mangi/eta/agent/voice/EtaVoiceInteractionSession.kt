@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.voice
 
+import io.github.mangi.eta.agent.runtime.ipc.getParcelableArrayListCompat
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -51,7 +52,7 @@ internal class EtaVoiceInteractionSession(context: Context) : VoiceInteractionSe
         shown = false
         screenContext = EtaAssistantScreenContexts.begin(
             showFlags,
-            args?.getParcelableArrayList(KEY_FOREGROUND_ACTIVITIES, ComponentName::class.java).orEmpty(),
+            args?.getParcelableArrayListCompat<ComponentName>(KEY_FOREGROUND_ACTIVITIES).orEmpty(),
         )
     }
 

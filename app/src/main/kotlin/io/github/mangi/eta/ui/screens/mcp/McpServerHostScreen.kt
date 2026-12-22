@@ -110,10 +110,16 @@ internal fun McpServerHostScreen(
     // 本页能放大外部 Agent 的权限：对非辅助工具类无障碍服务（含 Eta 自己的 GUI 工具）隐藏节点，并丢弃无障碍注入的触摸；TalkBack 等辅助工具不受影响
     val view = LocalView.current
     DisposableEffect(view) {
-        view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+        }
         McpHostTouchGuard.screens++
         onDispose {
-            if (--McpHostTouchGuard.screens == 0) view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_AUTO)
+            if (--McpHostTouchGuard.screens == 0 &&
+                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            ) {
+                view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_AUTO)
+            }
         }
     }
     val settings by McpServerHostSettingsRepository.settings.collectAsStateWithLifecycle()

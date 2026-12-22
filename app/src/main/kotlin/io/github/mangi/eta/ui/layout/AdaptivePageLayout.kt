@@ -201,6 +201,7 @@ internal fun computeFloatingBottomExtraInsetPx(
 }
 
 private fun readBottomScreenCornerRadiusPx(view: View): Int {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return 0
     val rootInsets = view.rootWindowInsets ?: return 0
     val leftRadius = rootInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius ?: 0
     val rightRadius = rootInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)?.radius ?: 0

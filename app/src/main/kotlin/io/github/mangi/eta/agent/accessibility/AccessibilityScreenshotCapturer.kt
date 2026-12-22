@@ -183,6 +183,11 @@ internal class AccessibilityScreenshotCapturer(
             .map(ScreenshotWindow::id)
             .toSet()
 
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            allWindows.forEach { window -> runCatching { window.recycle() } }
+            return AgentAccessibilityService.ScreenshotCaptureResult.unavailable()
+                .also { signalWindowsSubmitted() }
+        }
         val latch = CountDownLatch(captureWindows.size)
         val screenshots = mutableMapOf<Int, Pair<Bitmap, Rect>>()
         val failures = mutableMapOf<Int, Int>()

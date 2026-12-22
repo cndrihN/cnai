@@ -1,7 +1,7 @@
 package io.github.mangi.eta.hook.system
 
 import android.hardware.display.VirtualDisplayConfig
-import android.os.Binder
+import android.os.Buildimport android.os.Binder
 import android.view.Display
 import io.github.libxposed.api.XposedModule
 import io.github.mangi.eta.agent.virtualdisplay.CanvasRoutingPolicy
@@ -36,12 +36,15 @@ internal object VirtualDisplaySystemHooks {
     ): HookInstallation {
         val hooks = HookRegistrar(module, rootLogger, "VirtualDisplay")
         return hooks.install {
-            installDisplayManagerHooks(module, hooks, classLoader)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                installDisplayManagerHooks(module, hooks, classLoader)
+            }
             installCrossAppLaunchHooks(hooks, classLoader)
             installTaskMoveHooks(hooks, classLoader)
         }
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun installDisplayManagerHooks(module: XposedModule, hooks: HookRegistrar, classLoader: ClassLoader) {
         val dmsClass = HookSupport.findClassOrNull(classLoader, DMS_CLASS)
         val binderClass = HookSupport.findClassOrNull(classLoader, DMS_BINDER_CLASS)
@@ -189,6 +192,7 @@ internal object VirtualDisplaySystemHooks {
     }
 
     @android.annotation.SuppressLint("WrongConstant")
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun upgradeVirtualDisplayConfig(config: VirtualDisplayConfig): VirtualDisplayConfig? {
         if (config.name != CanvasRoutingPolicy.VIRTUAL_DISPLAY_NAME) return null
         return runCatching {

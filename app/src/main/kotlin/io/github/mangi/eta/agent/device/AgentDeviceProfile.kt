@@ -44,7 +44,11 @@ internal data class AgentDeviceProfile(
             model = Build.MODEL.orEmpty(),
             androidRelease = Build.VERSION.RELEASE.orEmpty(),
             sdkInt = Build.VERSION.SDK_INT,
-            socModel = Build.SOC_MODEL.orEmpty().takeUnless { it.equals("unknown", ignoreCase = true) }.orEmpty(),
+            socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Build.SOC_MODEL.orEmpty().takeUnless { it.equals("unknown", ignoreCase = true) }.orEmpty()
+            } else {
+                ""
+            },
         )
     }
 }

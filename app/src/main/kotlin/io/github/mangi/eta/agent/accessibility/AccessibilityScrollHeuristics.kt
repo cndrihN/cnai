@@ -90,7 +90,7 @@ internal data class ScrollTargetIdentity(
 ) {
     companion object {
         fun from(node: AccessibilityNodeInfo): ScrollTargetIdentity = ScrollTargetIdentity(
-            uniqueId = node.uniqueId.orEmpty(),
+            uniqueId = node.uniqueIdCompat(),
             viewId = node.viewIdResourceName.orEmpty(),
             className = node.className?.toString().orEmpty(),
             bounds = Rect().also(node::getBoundsInScreen),
@@ -118,8 +118,7 @@ internal object AccessibilityScrollHeuristics {
         AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_DOWN.id,
         AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT.id,
         AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT.id,
-        AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_IN_DIRECTION.id,
-    )
+    ) + listOfNotNull(scrollInDirectionActionIdOrNull())
 
     private val VERTICAL_DIRECTION_ACTION_IDS = setOf(
         AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.id,
@@ -239,8 +238,8 @@ internal object AccessibilityScrollHeuristics {
                 )
             }
         }
-        val inDirection = AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_IN_DIRECTION.id
-        if (inDirection in actionIds) {
+        val inDirection = scrollInDirectionActionIdOrNull()
+        if (inDirection != null && inDirection in actionIds) {
             val args = Bundle().apply {
                 putInt(
                     AccessibilityNodeInfo.ACTION_ARGUMENT_DIRECTION_INT,
@@ -288,7 +287,7 @@ internal object AccessibilityScrollHeuristics {
                 if (!node.isVisibleToUser) return
                 val bounds = node.boundsInScreenRect()
                 val key = buildString {
-                    append(node.uniqueId.orEmpty())
+                    append(node.uniqueIdCompat())
                     append('|')
                     append(node.className?.toString().orEmpty())
                     append('|')
@@ -299,7 +298,7 @@ internal object AccessibilityScrollHeuristics {
                     append(node.contentDescription?.toString().orEmpty().take(80))
                 }
                 if (
-                    node.uniqueId?.isNotBlank() == true ||
+                    node.uniqueIdCompat().isNotBlank() ||
                     node.viewIdResourceName?.isNotBlank() == true ||
                     node.text?.isNotBlank() == true ||
                     node.contentDescription?.isNotBlank() == true
@@ -361,7 +360,7 @@ internal object AccessibilityScrollHeuristics {
                 AccessibilityNodeInfo.ACTION_SCROLL_FORWARD in actions ||
                     AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD in actions
                 ) -> 2
-            AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_IN_DIRECTION.id in actions -> 1
+            scrollInDirectionActionIdOrNull()?.let(actions::contains) == true -> 1
             else -> 0
         }
     }

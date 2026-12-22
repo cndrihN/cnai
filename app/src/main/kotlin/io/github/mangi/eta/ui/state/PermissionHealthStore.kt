@@ -61,9 +61,13 @@ private fun buildPermissionHealthState(context: Context): PermissionHealthUiStat
     val accessibilityEnabled = isAgentAccessibilityEnabled(context) || AgentAccessibilityService.isAvailable()
     val rootEnabled = RootAccess.isGranted
     val notificationsEnabled = context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
-    val exactAlarmEnabled = runCatching {
-        context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
-    }.getOrDefault(false)
+    val exactAlarmEnabled = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+        true
+    } else {
+        runCatching {
+            context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+        }.getOrDefault(false)
+    }
     val allFilesEnabled = Environment.isExternalStorageManager()
     val microphoneEnabled = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     val locationAccess = DeviceLocationProvider.accessState(context)

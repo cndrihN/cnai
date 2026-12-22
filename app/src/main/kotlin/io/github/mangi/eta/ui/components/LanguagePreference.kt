@@ -53,7 +53,14 @@ internal fun LanguagePreference(
         }
     }
     val selectedIndex = selectedLocale?.let { selected ->
-        locales.indexOfFirst { LocaleList.matchesLanguageAndScript(it, selected) } + 1
+        locales.indexOfFirst { locale ->
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                LocaleList.matchesLanguageAndScript(locale, selected)
+            } else {
+                locale.language == selected.language &&
+                    (locale.script.isEmpty() || selected.script.isEmpty() || locale.script == selected.script)
+            }
+        } + 1
     } ?: 0
     val onSelect: (Int) -> Unit = { index ->
         if (index in labels.indices) {

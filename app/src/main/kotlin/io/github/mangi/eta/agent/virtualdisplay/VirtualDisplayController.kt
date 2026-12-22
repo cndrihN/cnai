@@ -10,7 +10,7 @@ import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.hardware.display.VirtualDisplayConfig
-import android.media.Image
+import android.os.Buildimport android.media.Image
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
@@ -692,17 +692,38 @@ internal object VirtualDisplayController {
     ): VirtualDisplay? = runCatching {
         runCatching { HiddenApiBypass.addHiddenApiExemptions("Landroid/hardware/display/") }
         val dm = appContext.getSystemService(DisplayManager::class.java) ?: return@runCatching null
-        val config = VirtualDisplayConfig.Builder(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            createConfiguredVirtualDisplay(dm, surface, width, height, densityDpi)
+        } else {
+            @Suppress("DEPRECATION")
+            dm.createVirtualDisplay(
+                CanvasRoutingPolicy.VIRTUAL_DISPLAY_NAME,
+                width,
+                height,
+                densityDpi,
+                surface,
+                CanvasRoutingPolicy.TRUSTED_INTERACTIVE_FLAGS,
+            )
+        }
+    }.getOrNull()
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun createConfiguredVirtualDisplay(
+        dm: DisplayManager,
+        surface: android.view.Surface,
+        width: Int,
+        height: Int,
+        densityDpi: Int,
+    ): VirtualDisplay = dm.createVirtualDisplay(
+        VirtualDisplayConfig.Builder(
             CanvasRoutingPolicy.VIRTUAL_DISPLAY_NAME,
             width,
             height,
             densityDpi,
-        )
-            .setSurface(surface)
+        ).setSurface(surface)
             .setFlags(CanvasRoutingPolicy.TRUSTED_INTERACTIVE_FLAGS)
-            .build()
-        dm.createVirtualDisplay(config)
-    }.getOrNull()
+            .build(),
+    )
 
     private data class HandoffMoveOutcome(
         val moved: Boolean,

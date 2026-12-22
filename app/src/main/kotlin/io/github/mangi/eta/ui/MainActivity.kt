@@ -184,8 +184,10 @@ class MainActivity : ComponentActivity() {
 
     // 清除旧版本持久化的应用级夜间模式覆盖，避免系统改写 Configuration.uiMode 触发窗口闪烁或污染跟随系统判定。
     private fun clearLegacyApplicationNightModeOverride() {
-        getSystemService(UiModeManager::class.java)
-            ?.setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            getSystemService(UiModeManager::class.java)
+                ?.setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO)
+        }
     }
 
     private fun updateSystemBars(isDark: Boolean) {

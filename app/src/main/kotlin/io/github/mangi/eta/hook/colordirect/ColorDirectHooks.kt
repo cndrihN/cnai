@@ -131,7 +131,12 @@ internal object ColorDirectHooks {
 
     private fun finishColorDirectActivity(activity: Activity) {
         activity.finishAndRemoveTask()
-        activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        } else {
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(0, 0)
+        }
     }
 
     private fun isDoubleFingerCollectIntent(intent: Intent?, startInfoClass: Class<*>?): Boolean {
@@ -156,10 +161,13 @@ internal object ColorDirectHooks {
         if (startInfoClass != null && Parcelable::class.java.isAssignableFrom(startInfoClass)) {
             @Suppress("UNCHECKED_CAST")
             val typedStartInfoClass = startInfoClass as Class<Parcelable>
-            intent.getParcelableExtra(
-                ModuleConfig.COLOR_DIRECT_EXTRA_START_INFO,
-                typedStartInfoClass
-            )?.let { return it }
+            val value = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(ModuleConfig.COLOR_DIRECT_EXTRA_START_INFO, typedStartInfoClass)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(ModuleConfig.COLOR_DIRECT_EXTRA_START_INFO)
+            }
+            value?.let { return it }
         }
 
         return runCatching {

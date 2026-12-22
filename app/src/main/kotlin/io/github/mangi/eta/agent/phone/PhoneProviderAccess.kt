@@ -66,8 +66,12 @@ internal class AppPhoneProviderAccess(
 /** app_process 不注册 App 的 ApplicationThread，必须持有显式的外部 Provider 引用。 */
 internal class RootPhoneProviderAccess(private val userId: Int) : PhoneProviderAccess {
     override val callerPackage = "root"
-    private val attribution =
-        AttributionSource.Builder(Process.myUid()).setPackageName(callerPackage).build()
+    private val attribution: Any =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            AttributionSource.Builder(Process.myUid()).setPackageName(callerPackage).build()
+        } else {
+            callerPackage
+        }
     private val manager =
         Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null)
     private val managerType = Class.forName("android.app.IActivityManager")

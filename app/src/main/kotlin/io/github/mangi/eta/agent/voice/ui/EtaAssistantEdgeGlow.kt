@@ -91,13 +91,17 @@ private fun rememberBottomCornerRadiiPx(): Pair<Float, Float> {
     val context = LocalContext.current
     val fallbackPx = with(LocalDensity.current) { 36.dp.toPx() }
     return remember(context, fallbackPx) {
-        val display = (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
-            ?.getDisplay(Display.DEFAULT_DISPLAY)
-        val bottomLeft = display?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)
-            ?.radius?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
-        val bottomRight = display?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)
-            ?.radius?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
-        bottomLeft to bottomRight
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+            fallbackPx to fallbackPx
+        } else {
+            val display = (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
+                ?.getDisplay(Display.DEFAULT_DISPLAY)
+            val bottomLeft = display?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)
+                ?.radius?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
+            val bottomRight = display?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)
+                ?.radius?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
+            bottomLeft to bottomRight
+        }
     }
 }
 

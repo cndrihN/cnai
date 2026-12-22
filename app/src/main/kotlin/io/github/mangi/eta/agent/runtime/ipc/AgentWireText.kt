@@ -37,7 +37,7 @@ internal object AgentWireText {
     fun hasDescriptor(bundle: Bundle, key: String): Boolean = bundle.containsKey(key + FD_SUFFIX)
 
     fun read(bundle: Bundle, key: String): String? {
-        val descriptor = bundle.getParcelable(key + FD_SUFFIX, ParcelFileDescriptor::class.java)
+        val descriptor = bundle.getParcelableCompat<ParcelFileDescriptor>(key + FD_SUFFIX)
             ?: return bundle.getString(key)
         bundle.remove(key + FD_SUFFIX)
         return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->

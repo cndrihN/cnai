@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.voice.ui
 
 import android.content.Context
+import android.os.Build
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.RuntimeShader
@@ -22,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -45,14 +48,19 @@ internal fun EtaAssistantWave(
 ) {
     val context = LocalContext.current
     val currentLevel by rememberUpdatedState(level)
-    val effect by produceState<EtaWaveEffect?>(null) {
-        value = withContext(Dispatchers.IO) {
+    val supportsRuntimeShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val effect by produceState<EtaWaveEffect?>(null, supportsRuntimeShader) {
+        if (!supportsRuntimeShader) {
+            value = null
+        } else {
+            value = withContext(Dispatchers.IO) {
             try {
                 EtaWaveEffect(context)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 AndroidAgentLogger.warn("Eta assistant wave unavailable: type=${error.javaClass.simpleName}")
                 null
+            }
             }
         }
     }
@@ -77,7 +85,7 @@ internal fun EtaAssistantWave(
         entranceReachedBottom = true
     }
     LaunchedEffect(active, effect, unavailable, entranceReachedBottom) {
-        if (effect == null || unavailable) {
+        if ((effect == null && supportsRuntimeShader) || unavailable) {
             waveVisible = false
             return@LaunchedEffect
         }
@@ -107,21 +115,32 @@ internal fun EtaAssistantWave(
     ) {
         if (!entranceReachedBottom || !waveVisible || waveAlpha <= 0.005f) return@Canvas
         // 部分 ROM 在窗口切换时使用软件画布，RuntimeShader 只能提交到硬件画布。
-        if (!unavailable && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
-            effect?.let {
-                try {
-                    it.update(elapsed, active, smoothedLevel, size.width, size.height)
-                    drawRect(it.brush)
-                } catch (error: RuntimeException) {
-                    unavailable = true
-                    AndroidAgentLogger.warn("Eta assistant wave draw failed: type=${error.javaClass.simpleName}")
-                }
+        if (effect == null) {
+            if (active) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            Color(0xFF4F8BFF).copy(alpha = 0.18f + smoothedLevel * 0.22f),
+                            Color(0xFFA78BFA).copy(alpha = 0.22f + smoothedLevel * 0.24f),
+                            Color(0xFFFF7AC6).copy(alpha = 0.18f + smoothedLevel * 0.20f),
+                        ),
+                    ),
+                )
+            }
+        } else if (!unavailable && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+            try {
+                effect.update(elapsed, active, smoothedLevel, size.width, size.height)
+                drawRect(effect.brush)
+            } catch (error: RuntimeException) {
+                unavailable = true
+                AndroidAgentLogger.warn("Eta assistant wave draw failed: type=${error.javaClass.simpleName}")
             }
         }
     }
 }
 
 /** 只播放打包资源中的数值轨道，不执行资源里的脚本。 */
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class EtaWaveEffect(context: Context) {
     private val data = context.assets.open("assistant/wave.json").bufferedReader().use { JSONObject(it.readText()) }
     private val shader = RuntimeShader(context.assets.open("assistant/wave.agsl").bufferedReader().use { it.readText() })

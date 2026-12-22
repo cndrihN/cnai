@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.os.Build
 import android.provider.Settings
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
@@ -16,10 +17,14 @@ internal object SystemSpeechRecognizer {
         resolveExternalService(appContext)?.let { component ->
             return SpeechRecognizer.createSpeechRecognizer(appContext, component)
         }
-        return if (SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
+            } else {
+                null
+            }
         } else {
-            null
+            SpeechRecognizer.createSpeechRecognizer(appContext)
         }
     }
 
@@ -28,10 +33,16 @@ internal object SystemSpeechRecognizer {
             context.contentResolver,
             VOICE_RECOGNITION_SERVICE,
         )?.let(ComponentName::unflattenFromString)
-        val services = context.packageManager.queryIntentServices(
-            Intent(RecognitionService.SERVICE_INTERFACE),
-            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
-        )
+        val queryIntent = Intent(RecognitionService.SERVICE_INTERFACE)
+        val services = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.queryIntentServices(
+                queryIntent,
+                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.queryIntentServices(queryIntent, PackageManager.MATCH_ALL)
+        }
         return selectExternalService(services, context.packageName, configured)
     }
 

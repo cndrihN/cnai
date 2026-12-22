@@ -113,25 +113,23 @@ internal object AccessibilityProtectionClient {
         }
 
         try {
-            // Android 14 (API 34) 起广播默认不共享发送者身份；保护后端必须取得真实 UID 才接受请求。
-            // 在 API 34 以下，发送方身份默认共享，无需（也无法）调用 BroadcastOptions。
-            val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                BroadcastOptions.makeBasic()
+            // The options overload was introduced in API 34. Earlier Android releases
+            // preserve sender identity for ordered broadcasts and use the legacy overload.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val options = BroadcastOptions.makeBasic()
                     .setShareIdentityEnabled(true)
                     .toBundle()
+                context.sendOrderedBroadcast(
+                    intent, null, options, resultReceiver, scheduler,
+                    AccessibilityProtectionProtocol.RESULT_UNAVAILABLE, null, null,
+                )
             } else {
-                null
+                @Suppress("DEPRECATION")
+                context.sendOrderedBroadcast(
+                    intent, null, resultReceiver, scheduler,
+                    AccessibilityProtectionProtocol.RESULT_UNAVAILABLE, null, null,
+                )
             }
-            context.sendOrderedBroadcast(
-                intent,
-                null,
-                options,
-                resultReceiver,
-                scheduler,
-                AccessibilityProtectionProtocol.RESULT_UNAVAILABLE,
-                null,
-                null,
-            )
         } catch (_: RuntimeException) {
             scheduler.post {
                 onResult(

@@ -733,6 +733,7 @@ internal class AgentRuntimeOverlayHost(
 
     private fun registerCapsuleBack(view: View) {
         unregisterCapsuleBack()
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
         val dispatcher = view.findOnBackInvokedDispatcher() ?: return
         val callback = OnBackInvokedCallback { collapseCapsule() }
         dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
@@ -740,6 +741,10 @@ internal class AgentRuntimeOverlayHost(
     }
 
     private fun unregisterCapsuleBack() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+            capsuleBack = null
+            return
+        }
         val (dispatcher, callback) = capsuleBack ?: return
         capsuleBack = null
         try {
@@ -751,6 +756,7 @@ internal class AgentRuntimeOverlayHost(
 
     private fun registerResultCardBack(view: View) {
         unregisterResultCardBack()
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
         val dispatcher = view.findOnBackInvokedDispatcher() ?: run {
             AndroidAgentLogger.warn("Agent runtime result card back dispatcher unavailable")
             return
@@ -762,6 +768,10 @@ internal class AgentRuntimeOverlayHost(
     }
 
     private fun unregisterResultCardBack() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+            resultCardBack = null
+            return
+        }
         val (dispatcher, callback) = resultCardBack ?: return
         resultCardBack = null
         try {
@@ -909,6 +919,10 @@ internal class AgentRuntimeOverlayHost(
         AgentAccessibilityService.current() ?: serviceContext
 
     private fun screenCornerRadii(): ScreenCornerRadii {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+            val fallback = dpToPx(FALLBACK_SCREEN_CORNER_DP).toFloat()
+            return ScreenCornerRadii(fallback, fallback, fallback, fallback)
+        }
         val display = (overlayContext().getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
             ?.getDisplay(Display.DEFAULT_DISPLAY)
         val fallback = dpToPx(FALLBACK_SCREEN_CORNER_DP).toFloat()
