@@ -33,7 +33,11 @@ internal object ScheduledTaskAlarmScheduler {
         }
 
         val triggerAt = maxOf(nextTask.nextRunAt, nowMs + MIN_FUTURITY_MS)
-        val canExact = runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
+        val canExact = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            true
+        } else {
+            runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
+        }
         try {
             if (canExact) {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)

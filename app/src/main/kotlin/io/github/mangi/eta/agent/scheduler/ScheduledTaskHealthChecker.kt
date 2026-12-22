@@ -33,7 +33,11 @@ internal object ScheduledTaskHealthChecker {
         val powerManager = appContext.getSystemService(PowerManager::class.java)
         val notificationManager = appContext.getSystemService(NotificationManager::class.java)
 
-        val exactAlarm = runCatching { alarmManager?.canScheduleExactAlarms() == true }.getOrDefault(false)
+        val exactAlarm = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            true
+        } else {
+            runCatching { alarmManager?.canScheduleExactAlarms() == true }.getOrDefault(false)
+        }
         val batteryUnrestricted = runCatching {
             powerManager?.isIgnoringBatteryOptimizations(appContext.packageName) == true
         }.getOrDefault(false)

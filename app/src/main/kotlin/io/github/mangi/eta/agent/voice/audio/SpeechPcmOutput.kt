@@ -53,7 +53,9 @@ internal class SpeechPcmOutput : SpeechAudioOutput {
         if (finished) return
         // 短音频可能永远填不满启动阈值，结束输入时按实际帧数启动，不补静音或截掉正文。
         if (!started && frames > 0) {
-            audio.setStartThresholdInFrames(frames.toInt())
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                audio.setStartThresholdInFrames(frames.toInt())
+            }
             audio.play()
             started = true
         }
