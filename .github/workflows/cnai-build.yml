@@ -180,9 +180,9 @@ jobs:
           ./gradlew "${COMMON_ARGS[@]}" \
             :app:assembleDebug
 
-          test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
-          test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256
-          echo "Ubuntu asset copied into Android's standard main asset source."
+          test -s app/src/ubuntu/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
+          test -s app/src/ubuntu/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256
+          echo "Ubuntu rootfs is staged in the registered Android asset source directory."
 
       - name: Build signed Release APK (optional)
         if: steps.prepare.outputs.skip_build != 'true' && env.SIGNED_RELEASE_ENABLED == 'true'
