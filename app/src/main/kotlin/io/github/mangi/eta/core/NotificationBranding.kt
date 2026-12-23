@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.core.content.ContextCompat
+import io.github.mangi.eta.R
 
 /** Renders and caches CNAI's complete adaptive-icon artwork for notification large icons. */
 internal object NotificationBranding {
