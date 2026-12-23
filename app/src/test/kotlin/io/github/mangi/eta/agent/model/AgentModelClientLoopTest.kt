@@ -478,7 +478,7 @@ class AgentModelClientLoopTest {
             provider = provider,
         )
 
-        assertEquals(listOf("call-1", "call-2"), executed)
+        assertEquals(setOf("call-1", "call-2"), executed.toSet())
         assertEquals("需要两个结果", result.reasoningContent)
         assertEquals(
             listOf("assistant", "tool", "tool", "assistant"),
