@@ -16,9 +16,9 @@ fun normalizeAppearanceDensityScale(value: Float): Float {
 @Serializable
 data class AppearanceSettings(
     val themeMode: AppearanceThemeMode = AppearanceThemeMode.SYSTEM,
-    val monetEnabled: Boolean = false,
+    val monetEnabled: Boolean = true,
     val paletteStyle: AppearancePaletteStyle = AppearancePaletteStyle.TONAL_SPOT,
-    val accentColor: AppearanceAccentColor = AppearanceAccentColor.SYSTEM,
+    val accentColor: AppearanceAccentColor = AppearanceAccentColor.GREEN,
     val pureBlackEnabled: Boolean = false,
     val progressiveBlurEnabled: Boolean = true,
     val swipeDismissEnabled: Boolean = true,
