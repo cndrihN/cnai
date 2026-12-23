@@ -165,6 +165,8 @@ jobs:
             :app:testDebugUnitTest \
             --tests 'io.github.mangi.eta.agent.terminal.linux.RootlessLinuxInstallerTest' \
             --tests 'io.github.mangi.eta.agent.model.provider.openai.OpenAiChatCompletionsProviderTest' \
+            --tests 'io.github.mangi.eta.agent.model.AgentModelClientLoopTest' \
+            --tests 'io.github.mangi.eta.agent.runtime.AgentRuntimePolicyTest' \
             --tests 'io.github.mangi.eta.data.provider.BuiltinProvidersTest' \
             --tests 'io.github.mangi.eta.data.provider.NvidiaModelCapabilitiesTest' \
             --tests 'io.github.mangi.eta.data.repository.catalog.NvidiaRemoteModelCatalogHttpTest' \
