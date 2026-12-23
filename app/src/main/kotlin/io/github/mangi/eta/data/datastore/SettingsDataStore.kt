@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 internal object SettingsDataStore {
     private val SPEECH_SETTINGS = stringPreferencesKey("speech_settings_v1")
@@ -172,6 +173,7 @@ internal object SettingsDataStore {
     private val APPEARANCE_MONET_ENABLED = booleanPreferencesKey("appearance_monet_enabled")
     private val APPEARANCE_PALETTE_STYLE = stringPreferencesKey("appearance_palette_style")
     private val APPEARANCE_ACCENT_COLOR = stringPreferencesKey("appearance_accent_color")
+    private val APPEARANCE_BRAND_MIGRATED = booleanPreferencesKey("appearance_brand_migrated_v1")
     private val APPEARANCE_PURE_BLACK_ENABLED = booleanPreferencesKey("appearance_pure_black_enabled")
     private val APPEARANCE_PROGRESSIVE_BLUR_ENABLED =
         booleanPreferencesKey("appearance_progressive_blur_enabled")
@@ -209,6 +211,7 @@ internal object SettingsDataStore {
                     throw cause
                 }
             }
+            .onStart { migrateCNAIBrandAppearanceDefaults() }
             .map { preferences -> preferences.toSettings().also { cachedSettings = it } }
     }
 
@@ -228,6 +231,7 @@ internal object SettingsDataStore {
 
     suspend fun updateSettings(transform: (Settings) -> Settings) {
         ensureInitialized()
+        migrateCNAIBrandAppearanceDefaults()
         dataStore.edit { prefs ->
             val current = prefs.toSettings()
             val updated = transform(current)
@@ -353,6 +357,16 @@ internal object SettingsDataStore {
         }
     }
 
+    private suspend fun migrateCNAIBrandAppearanceDefaults() {
+        ensureInitialized()
+        dataStore.edit { preferences ->
+            if (preferences[APPEARANCE_BRAND_MIGRATED] != true) {
+                preferences[APPEARANCE_MONET_ENABLED] = true
+                preferences[APPEARANCE_ACCENT_COLOR] = AppearanceAccentColor.GREEN.persistedValue
+                preferences[APPEARANCE_BRAND_MIGRATED] = true
+            }
+        }
+    }
     private fun selectedModelByProviderKey(providerId: String): Preferences.Key<String> =
         stringPreferencesKey("$SELECTED_MODEL_BY_PROVIDER_PREFIX$providerId")
 
@@ -373,9 +387,9 @@ internal object SettingsDataStore {
         ),
         appearance = AppearanceSettings(
             themeMode = AppearanceThemeMode.fromPersistedValue(this[APPEARANCE_THEME_MODE]),
-            monetEnabled = true,
+            monetEnabled = this[APPEARANCE_MONET_ENABLED] ?: true,
             paletteStyle = AppearancePaletteStyle.fromPersistedValue(this[APPEARANCE_PALETTE_STYLE]),
-            accentColor = AppearanceAccentColor.GREEN,
+            accentColor = AppearanceAccentColor.fromPersistedValue(this[APPEARANCE_ACCENT_COLOR]),
             pureBlackEnabled = this[APPEARANCE_PURE_BLACK_ENABLED] ?: false,
             progressiveBlurEnabled = this[APPEARANCE_PROGRESSIVE_BLUR_ENABLED] ?: true,
             swipeDismissEnabled = this[APPEARANCE_SWIPE_DISMISS_ENABLED] ?: true,
