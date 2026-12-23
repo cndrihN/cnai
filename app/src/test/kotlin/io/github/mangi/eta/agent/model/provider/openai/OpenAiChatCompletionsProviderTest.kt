@@ -340,7 +340,6 @@ class OpenAiChatCompletionsProviderTest {
         assertEquals(true, customOverride.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
     }
 
-    }
     @Test
     fun requestMergesSystemMessagesAtTheBeginningForStrictChatTemplates() {
         val requestBody = AtomicReference<String>()
