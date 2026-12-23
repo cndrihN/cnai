@@ -28,6 +28,7 @@ internal fun providerBrandLogoRes(sourceType: String): Int? =
         ProviderSourceTypes.STEPFUN -> R.drawable.provider_logo_stepfun
         ProviderSourceTypes.SILICONFLOW -> R.drawable.provider_logo_siliconflow
         ProviderSourceTypes.OPENROUTER -> R.drawable.provider_logo_openrouter
+        ProviderSourceTypes.NVIDIA -> R.drawable.provider_logo_nvidia
         else -> null
     }
 
@@ -79,6 +80,7 @@ private val MODEL_BRAND_RULES = listOf(
     ModelBrandRule(R.drawable.model_logo_doubao, modelFamilyPattern("doubao")),
     ModelBrandRule(R.drawable.model_logo_hunyuan, modelFamilyPattern("hunyuan")),
     ModelBrandRule(R.drawable.model_logo_yi, modelFamilyPattern("yi")),
+    ModelBrandRule(R.drawable.provider_logo_nvidia, modelFamilyPattern("nemotron", "nemoguard")),
 )
 
 private fun modelFamilyPattern(vararg names: String): Regex {
