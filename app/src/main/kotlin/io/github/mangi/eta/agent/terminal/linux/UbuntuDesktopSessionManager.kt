@@ -50,7 +50,7 @@ internal object UbuntuDesktopSessionManager {
             identity = "user",
             command = command,
             mergeStderr = true,
-            environment = TerminalEnvironment.DEBIAN,
+            environment = TerminalEnvironment.UBUNTU,
             linuxRootfsPath = rootfs.absolutePath,
         )
         if (process == null) {
