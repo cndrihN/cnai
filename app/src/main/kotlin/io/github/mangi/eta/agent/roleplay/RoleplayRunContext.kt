@@ -121,6 +121,18 @@ internal data class RoleplayRunContext(
             conversationId: String,
             contextWindow: Int?,
             memoryEnabled: Boolean,
+        ): RoleplayRunContext? = resolve(context, conversationId, contextWindow) { memoryEnabled }
+
+        /**
+         * Defer the settings read until a roleplay binding is actually found. Ordinary
+         * conversations still check their roleplay binding, but do not load the full
+         * settings snapshot just to discover that character memory is irrelevant.
+         */
+        suspend fun resolve(
+            context: Context,
+            conversationId: String,
+            contextWindow: Int?,
+            memoryEnabled: suspend () -> Boolean,
         ): RoleplayRunContext? {
             val raw = EtaDatabase.get(context).conversationDao().roleplayJson(conversationId)
                 ?.takeIf(String::isNotBlank) ?: return null
@@ -134,7 +146,7 @@ internal data class RoleplayRunContext(
                 userName = binding.userName,
                 userDescription = binding.userDescription,
                 contextWindow = contextWindow,
-                memory = if (memoryEnabled) {
+                memory = if (memoryEnabled()) {
                     AgentMemoryContextBuilder.build(
                         CharacterMemoryRepository.snapshot(context, binding.characterId),
                         contextWindow,

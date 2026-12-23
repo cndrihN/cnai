@@ -129,9 +129,22 @@ internal class AgentRuntimeRunExecutor(
             val conversationId = uiPayload?.conversationId
                 ?.takeIf { it.isNotBlank() }
             memoryConversationId = conversationId
-            val memoryEnabled = runBlocking { AgentMemoryRepository.isEnabled() }
+            // The full settings snapshot is only needed for Agent turns or an active
+            // roleplay session. Cache the result so those paths never read it twice.
+            var memoryEnabledSnapshot: Boolean? = null
+            suspend fun memoryEnabledForRun(): Boolean {
+                memoryEnabledSnapshot?.let { return it }
+                return AgentMemoryRepository.isEnabled().also { memoryEnabledSnapshot = it }
+            }
             val roleplayContext = conversationId?.let { id ->
-                runBlocking { RoleplayRunContext.resolve(appContext, id, contextWindow, memoryEnabled) }
+                runBlocking {
+                    RoleplayRunContext.resolve(
+                        context = appContext,
+                        conversationId = id,
+                        contextWindow = contextWindow,
+                        memoryEnabled = ::memoryEnabledForRun,
+                    )
+                }
             }
             val couldUseFastChat = AgentFastChatPolicy.shouldUse(request)
             val hasProjectContext = if (couldUseFastChat && conversationId != null) {
@@ -151,6 +164,9 @@ internal class AgentRuntimeRunExecutor(
                 projectActive = hasProjectContext,
                 scheduledTask = scheduledRunContext != null,
             )
+            // Simple chat does not consume personal memory, so avoid loading the
+            // settings snapshot on this path. Full Agent/roleplay turns still do.
+            val memoryEnabled = if (fastChat) false else runBlocking { memoryEnabledForRun() }
             // Ordinary conversation must not wait for Android/Linux environment discovery.
             // Project and operational turns retain the full execution context.
             val baseTerminalContext = if (fastChat) null else TerminalExecutionContext.capture(appContext)
