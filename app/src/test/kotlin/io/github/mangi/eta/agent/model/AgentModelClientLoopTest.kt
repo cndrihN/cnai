@@ -36,6 +36,38 @@ import org.junit.Test
 
 class AgentModelClientLoopTest {
     @Test
+    fun fastChatSkipsTheAgentToolCatalogAndUsesTheCompactSystemPrefix() {
+        val provider = ScriptedProvider(
+            listOf { request, _ ->
+                assertTrue(request.tools.isEmpty())
+                val systemText = request.messages.filterIsInstance<AgentMessage.System>()
+                    .joinToString("\n") { it.toString() }
+                assertFalse(systemText.contains("phone_context"))
+                assertFalse(systemText.contains("observe_screen"))
+                assertTrue(systemText.contains("lightweight conversation mode"))
+                assistant(content = "Hello!", finishReason = "stop")
+            },
+        )
+
+        val result = AgentModelClient.complete(
+            config = modelConfig().copy(
+                terminalTools = true,
+                browserTools = true,
+                deviceDirectTools = true,
+                deviceSensitiveReadTools = true,
+                deviceSensitiveActionTools = true,
+            ),
+            prompt = "Hey",
+            toolExecutor = AgentModelClient.ToolExecutor { error("Fast chat must not execute Agent tools") },
+            provider = provider,
+            fastChatMode = true,
+        )
+
+        assertEquals("Hello!", result.content)
+        assertEquals(1, provider.requests.size)
+    }
+
+    @Test
     fun localWebToolsAttachDeduplicatedSourcesToFinalAnswer() {
         val events = mutableListOf<AgentEvent>()
         var step = 0
