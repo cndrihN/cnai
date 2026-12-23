@@ -25,7 +25,8 @@ jobs:
               { branch: "branding/cnai-1.0", pr: 3, sha: "5202e251c120c902ef744b1b5b1878f2cf8639d6" },
               { branch: "fix/runtime-service-package-binding", pr: 4, sha: "61cbb569e458f3dd0312cfdaf61930c65062d092" },
               { branch: "fix/ubuntu-bundled-rootfs-install", pr: 5, sha: "68592dfb53ac8adf124c98b5003584b31941c342" },
-              { branch: "fix/ubuntu-nvidia-notification-splash", pr: 6, sha: "bd0b064257d5be47763c5e300506ced64c754360" }
+              { branch: "fix/ubuntu-nvidia-notification-splash", pr: 6, sha: "bd0b064257d5be47763c5e300506ced64c754360" },
+              { branch: "feat/lottie-startup-splash", pr: 7, sha: "f7614df808019ad67d26634a6631db5b4b5865af" }
             ];
 
             // Close any still-open PR that reuses one of these exact old branch names.
