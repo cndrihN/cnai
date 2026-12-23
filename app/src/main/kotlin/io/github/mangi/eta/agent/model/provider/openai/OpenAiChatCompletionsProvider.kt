@@ -164,7 +164,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 }
                 applyDefaultMaxTokens(request, config, compat, wireMessages, wireTools)
                 ProviderReasoning.applyOpenAiCompatibleRequest(request, config)
-                applyNvidiaQwen4ThinkingOption(request, config)
+                applyNvidiaQwenThinkingOption(request, config)
                 sanitizeTemperature(request, compat)
             }
         }
@@ -182,7 +182,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 RequestBodyMerge.mergeCustomBody(request, CustomBodyFilter.sanitize(config.customBody))
                 applyDefaultMaxTokens(request, config, compat, wireMessages, wireTools)
                 ProviderReasoning.applyOpenAiCompatibleRequest(request, config)
-                applyNvidiaQwen4ThinkingOption(request, config)
+                applyNvidiaQwenThinkingOption(request, config)
                 sanitizeTemperature(request, compat)
             }
     }
@@ -210,7 +210,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
      * reasoning Off/On setting with the endpoint's native chat_template_kwargs flag.
      * An explicit provider custom-body value takes precedence.
      */
-    private fun applyNvidiaQwen4ThinkingOption(
+    private fun applyNvidiaQwenThinkingOption(
         request: JSONObject,
         config: AgentModelClient.ModelConfig,
     ) {
