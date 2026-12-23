@@ -7,6 +7,7 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.ensureActive
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.tukaani.xz.XZInputStream
 import kotlin.coroutines.coroutineContext
@@ -49,43 +50,59 @@ internal object RootlessLinuxInstaller {
                         coroutineContext.ensureActive()
                         val entry = tar.nextEntry ?: break
                         require(++entries <= MAX_ENTRIES) { "归档条目过多" }
-                        val path = normalizedArchivePath(entry.name, stripComponents) ?: continue
-                        val target = safePath(root, path)
-                        require(entry.size >= 0 && entry.size <= MAX_EXPANDED_BYTES - bytes) { "归档展开大小超限" }
-                        bytes += entry.size
-                        when {
-                            entry.isDirectory -> require(target.mkdirs() || target.isDirectory)
-                            entry.isSymbolicLink || entry.isLink -> links += Triple(target, entry.linkName, entry.isLink)
-                            entry.isFile -> {
-                                require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
-                                require(!Files.isSymbolicLink(target.toPath()))
-                                val available = root.usableSpace
-                                if (available > 0 && entry.size + 16L * 1024 * 1024 > available) {
-                                    throw RootlessInstallFailure(
-                                        "INSUFFICIENT_STORAGE",
-                                        "存储空间不足，请清理内部存储后重试",
-                                    )
+                        val path = withArchiveEntryContext(entry.name, entry) {
+                            normalizedArchivePath(entry.name, stripComponents)
+                        } ?: continue
+                        val target = withArchiveEntryContext(path, entry) { safePath(root, path) }
+                        withArchiveEntryContext(path, entry) {
+                            require(entry.size >= 0 && entry.size <= MAX_EXPANDED_BYTES - bytes) {
+                                "expanded archive size exceeds the 3 GiB safety limit"
+                            }
+                            bytes += entry.size
+                            when {
+                                entry.isDirectory -> require(target.mkdirs() || target.isDirectory) {
+                                    "could not create directory"
                                 }
-                                target.outputStream().use { output ->
-                                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                                    var remaining = entry.size
-                                    while (remaining > 0) {
-                                        coroutineContext.ensureActive()
-                                        val count = tar.read(
-                                            buffer,
-                                            0,
-                                            minOf(buffer.size.toLong(), remaining).toInt(),
+                                entry.isSymbolicLink || entry.isLink -> links += Triple(target, entry.linkName, entry.isLink)
+                                entry.isFile -> {
+                                    require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory) {
+                                        "could not create parent directory"
+                                    }
+                                    require(!Files.isSymbolicLink(target.toPath())) {
+                                        "file path is already a symbolic link"
+                                    }
+                                    val available = root.usableSpace
+                                    if (available > 0 && entry.size + 16L * 1024 * 1024 > available) {
+                                        throw RootlessInstallFailure(
+                                            "INSUFFICIENT_STORAGE",
+                                            "Not enough free internal storage to continue extracting Ubuntu.",
                                         )
-                                        if (count < 0) throw IOException("归档内容不完整")
-                                        output.write(buffer, 0, count)
-                                        remaining -= count
+                                    }
+                                    target.outputStream().use { output ->
+                                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                                        var remaining = entry.size
+                                        while (remaining > 0) {
+                                            coroutineContext.ensureActive()
+                                            val count = tar.read(
+                                                buffer,
+                                                0,
+                                                minOf(buffer.size.toLong(), remaining).toInt(),
+                                            )
+                                            if (count < 0) throw IOException("archive entry data ended unexpectedly")
+                                            output.write(buffer, 0, count)
+                                            remaining -= count
+                                        }
+                                    }
+                                    require(target.setReadable(true, true) && target.setWritable(true, true)) {
+                                        "could not apply readable/writable permissions"
+                                    }
+                                    if (entry.mode and 0b001001001 != 0) {
+                                        require(target.setExecutable(true, false)) { "could not apply executable permission" }
                                     }
                                 }
-                                require(target.setReadable(true, true) && target.setWritable(true, true))
-                                if (entry.mode and 0b001001001 != 0) require(target.setExecutable(true, false))
+                                entry.isCharacterDevice || entry.isBlockDevice || entry.isFIFO -> Unit
+                                else -> throw IOException("unsupported TAR entry type")
                             }
-                            entry.isCharacterDevice || entry.isBlockDevice || entry.isFIFO -> Unit
-                            else -> throw IOException("不支持的归档条目")
                         }
                     }
 
@@ -108,28 +125,78 @@ internal object RootlessLinuxInstaller {
             while (iterator.hasNext()) {
                 coroutineContext.ensureActive()
                 val (target, linkName) = iterator.next()
-                val source = safePath(root, requireNotNull(normalizedArchivePath(linkName, stripComponents)))
-                if (!source.isFile || Files.isSymbolicLink(source.toPath())) continue
-                require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
-                require(!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) { "重复归档路径" }
-                createHardLinkOrCopy(target.toPath(), source.toPath())
-                iterator.remove()
-                resolved = true
+                val archivePath = root.toPath().relativize(target.toPath()).toString()
+                try {
+                    val sourcePath = requireNotNull(normalizedArchivePath(linkName, stripComponents)) {
+                        "hardlink target path is empty"
+                    }
+                    val source = safePath(root, sourcePath)
+                    if (!source.isFile || Files.isSymbolicLink(source.toPath())) continue
+                    require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory) {
+                        "could not create hardlink parent directory"
+                    }
+                    require(!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                        "hardlink destination already exists"
+                    }
+                    createHardLinkOrCopy(target.toPath(), source.toPath())
+                    iterator.remove()
+                    resolved = true
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (failure: Exception) {
+                    throw RootlessInstallFailure(
+                        "ARCHIVE_HARDLINK_FAILED",
+                        "Could not create Ubuntu hardlink '$archivePath' -> '$linkName': " +
+                            "${failure.javaClass.simpleName}: ${failure.message ?: "no additional detail"}",
+                    )
+                }
             }
-            require(resolved) { "归档硬链接目标不存在或形成循环" }
+            if (!resolved) {
+                val unresolved = pendingHardlinks.joinToString { (target, linkName, _) ->
+                    "'${root.toPath().relativize(target.toPath())}' -> '$linkName'"
+                }
+                throw RootlessInstallFailure(
+                    "ARCHIVE_HARDLINK_UNRESOLVED",
+                    "Ubuntu archive contains unresolved hardlink(s): $unresolved",
+                )
+            }
         }
         links.filterNot { it.third }.forEach { (target, linkName) ->
             coroutineContext.ensureActive()
-            require('\u0000' !in linkName && linkName.isNotEmpty())
-            val source = if (linkName.startsWith('/')) File(root, linkName.removePrefix("/")) else File(target.parentFile, linkName)
-            val normalized = source.toPath().normalize()
-            require(normalized.startsWith(root.toPath())) { "归档链接越界" }
-            require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
-            // Ubuntu's /usr/bin/X11 compatibility path is a symlink to ".".
-            // Some rootfs tar streams also contain an empty directory placeholder
-            // for the same path; the final symlink entry must replace that placeholder.
-            removeExistingArchivePathForSymlink(target)
-            Files.createSymbolicLink(target.toPath(), target.parentFile!!.toPath().relativize(normalized))
+            val archivePath = root.toPath().relativize(target.toPath()).toString()
+            try {
+                require('\u0000' !in linkName && linkName.isNotEmpty()) { "empty or invalid symlink target" }
+                val source = if (linkName.startsWith('/')) {
+                    File(root, linkName.removePrefix("/"))
+                } else {
+                    File(target.parentFile, linkName)
+                }
+                val normalized = source.toPath().normalize()
+                require(normalized.startsWith(root.toPath())) {
+                    "symlink target escapes the root filesystem"
+                }
+                require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory) {
+                    "could not create symlink parent directory"
+                }
+                removeExistingArchivePathForSymlink(target)
+                val relativeTarget = target.parentFile!!.toPath().relativize(normalized)
+                // An empty relative Path means the link points to its parent directory.
+                // Store "." explicitly; an empty symlink target is dangling on POSIX.
+                val storedTarget = if (relativeTarget.toString().isEmpty()) {
+                    target.parentFile!!.toPath().fileSystem.getPath(".")
+                } else {
+                    relativeTarget
+                }
+                Files.createSymbolicLink(target.toPath(), storedTarget)
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                throw RootlessInstallFailure(
+                    "ARCHIVE_SYMLINK_FAILED",
+                    "Could not create Ubuntu symlink '$archivePath' -> '$linkName': " +
+                        "${failure.javaClass.simpleName}: ${failure.message ?: "no additional detail"}",
+                )
+            }
         }
     }
 
@@ -171,11 +238,37 @@ internal object RootlessLinuxInstaller {
     }
 
     /**
-     * A distro archive can represent a path first as an empty directory and later
-     * as a symlink. Apply the final symlink entry, but never discard files from a
-     * non-empty directory. NOFOLLOW_LINKS ensures we remove the path itself rather
-     * than anything its symlink target points to.
+     * Some archives represent a path as an empty directory placeholder before its
+     * final symlink entry. Replace only an empty directory; never remove user data.
      */
+    private inline fun <T> withArchiveEntryContext(
+        path: String,
+        entry: TarArchiveEntry,
+        block: () -> T,
+    ): T = try {
+        block()
+    } catch (failure: RootlessInstallFailure) {
+        throw failure
+    } catch (failure: CancellationException) {
+        throw failure
+    } catch (failure: Exception) {
+        val type = when {
+            entry.isDirectory -> "directory"
+            entry.isSymbolicLink -> "symlink -> '${entry.linkName}'"
+            entry.isLink -> "hardlink -> '${entry.linkName}'"
+            entry.isFile -> "file"
+            entry.isCharacterDevice -> "character-device"
+            entry.isBlockDevice -> "block-device"
+            entry.isFIFO -> "fifo"
+            else -> "unknown(typeflag=${entry.linkFlag})"
+        }
+        throw RootlessInstallFailure(
+            "ARCHIVE_ENTRY_FAILED",
+            "Could not extract Ubuntu archive entry '$path' (type=$type, size=${entry.size}): " +
+                "${failure.javaClass.simpleName}: ${failure.message ?: "no additional detail"}",
+        )
+    }
+
     private fun removeExistingArchivePathForSymlink(target: File) {
         val path = target.toPath()
         if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return

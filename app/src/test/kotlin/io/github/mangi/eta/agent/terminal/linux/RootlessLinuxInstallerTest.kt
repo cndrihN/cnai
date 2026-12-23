@@ -57,6 +57,35 @@ class RootlessLinuxInstallerTest {
         assertEquals("hello", File(root, "usr/bin/X11/tool").readText())
     }
 
+    @Test fun bundledUbuntuRootfsExtractsEndToEndWhenArchiveIsProvided() = runBlocking {
+        val archivePath = System.getenv("CNAI_UBUNTU_ROOTFS_ARCHIVE")
+        org.junit.Assume.assumeTrue(
+            "CI-only integration test: provide CNAI_UBUNTU_ROOTFS_ARCHIVE",
+            !archivePath.isNullOrBlank() && File(archivePath).isFile,
+        )
+        val archive = File(requireNotNull(archivePath))
+        val root = temporary.newFolder("bundled-ubuntu-rootfs")
+
+        RootlessLinuxInstaller.extract(archive, root, xz = false)
+
+        val osRelease = File(root, "etc/os-release")
+        assertTrue("Ubuntu rootfs must contain /etc/os-release", osRelease.isFile)
+        val releaseText = osRelease.readText()
+        assertTrue("Expected Ubuntu distribution metadata", releaseText.contains("ID=ubuntu"))
+        assertTrue("Expected Ubuntu 26.04 release metadata", releaseText.contains("VERSION_ID=\"26.04\""))
+        assertTrue("Rootfs must contain an executable /bin/sh", File(root, "bin/sh").canExecute())
+
+        val x11 = File(root, "usr/bin/X11").toPath()
+        if (Files.exists(x11, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            assertTrue("If present, /usr/bin/X11 must be a symlink", Files.isSymbolicLink(x11))
+            assertTrue("The /usr/bin/X11 symlink must resolve", x11.toFile().exists())
+            assertTrue(
+                "The /usr/bin/X11 symlink must have a non-empty target",
+                Files.readSymbolicLink(x11).toString().isNotEmpty(),
+            )
+        }
+    }
+
     @Test fun symlinkEntryDoesNotDeleteANonEmptyDirectory() = runBlocking {
         val archive = archive(false) {
             directory("usr/bin/X11/")

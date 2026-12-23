@@ -147,8 +147,17 @@ jobs:
           echo "Staged gzip-preserving Ubuntu rootfs into Android main assets:"
           ls -lh "$TARGET_DIR/$APK_ASSET" "$TARGET_DIR/$APK_ASSET.sha256"
 
+      - name: Inspect embedded Ubuntu rootfs TAR structure
+        if: steps.prepare.outputs.skip_build != 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/validate-ubuntu-rootfs.py \
+            "$SOURCE_DIR/app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs"
+
       - name: Run focused Ubuntu, NVIDIA and Codex provider regression tests
         if: steps.prepare.outputs.skip_build != 'true'
+        env:
+          CNAI_UBUNTU_ROOTFS_ARCHIVE: ${{ github.workspace }}/app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs
         run: |
           set -euo pipefail
           cd "$SOURCE_DIR"
