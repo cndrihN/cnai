@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build-and-release:
-    name: Prepare, test, build and publish CNAI Agent
+    name: Prepare, test, build and publish CNAI
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -215,7 +215,7 @@ jobs:
               manifest = {
                   "xapk_version": 1,
                   "package_name": "com.cndrih.cnai",
-                  "name": "CNAI Agent",
+                  "name": "CNAI",
                   "version_code": version_code,
                   "version_name": version_name,
                   "min_sdk_version": 30,
@@ -236,7 +236,7 @@ jobs:
                   )
                   bundle.writestr(
                       "README-INSTALL.txt",
-                      "CNAI Agent universal ARM64 XAPK. Contains one base.apk and no split APKs. "
+                      "CNAI universal ARM64 XAPK. Contains one base.apk and no split APKs. "
                       "Install with an XAPK-compatible installer, or install base.apk directly.\n",
                       compress_type=zipfile.ZIP_DEFLATED,
                   )
@@ -266,7 +266,7 @@ jobs:
           RELEASE_TAG="v1.0.$GITHUB_RUN_NUMBER"
           RELEASE_TITLE="CNAI $RELEASE_TAG"
           NOTES="$(cat <<EOF
-          Automated CNAI Agent build from https://github.com/cndrihN/cnai.
+          Automated CNAI build from https://github.com/cndrihN/cnai.
 
           - Version: $VERSION_NAME
           - Version code: $VERSION_CODE
@@ -292,4 +292,4 @@ jobs:
 
       - name: Report release location
         if: steps.prepare.outputs.skip_build != 'true' && github.event_name != 'pull_request'
-        run: echo "CNAI Agent APKs published at https://github.com/$GITHUB_REPOSITORY/releases/tag/v1.0.$GITHUB_RUN_NUMBER"
+        run: echo "CNAI APKs published at https://github.com/$GITHUB_REPOSITORY/releases/tag/v1.0.$GITHUB_RUN_NUMBER"
