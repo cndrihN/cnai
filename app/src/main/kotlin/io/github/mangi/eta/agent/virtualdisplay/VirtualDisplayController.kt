@@ -694,6 +694,7 @@ internal object VirtualDisplayController {
         densityDpi: Int,
     ): VirtualDisplay? = runCatching {
         runCatching { HiddenApiBypass.addHiddenApiExemptions("Landroid/hardware/display/") }
+            .logFailure("VirtualDisplayController", "HiddenApiBypass.addHiddenApiExemptions")
         val dm = appContext.getSystemService(DisplayManager::class.java) ?: return@runCatching null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             createConfiguredVirtualDisplay(dm, surface, width, height, densityDpi)
@@ -708,7 +709,7 @@ internal object VirtualDisplayController {
                 CanvasRoutingPolicy.TRUSTED_INTERACTIVE_FLAGS,
             )
         }
-    }.logFailure("VirtualDisplayController", "runCatching { HiddenApiBypass.addHiddenApiExemptions(\"Landroid/hardwa...")
+    }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun createConfiguredVirtualDisplay(

@@ -303,9 +303,10 @@ internal object GeneratedImageStore {
             uri
         } catch (throwable: Throwable) {
             runCatching { resolver.delete(uri, null, null) }
+                .logFailure("GeneratedImageStore", "resolver.delete(uri, null, null)")
             throw throwable
         }
-    }.logFailure("GeneratedImageStore", "val (bytes, mimeType) = decodeSourceBytes(source)")
+    }
 
     fun shareImage(context: Context, source: String): Result<Unit> = runCatching {
         val appContext = context.applicationContext
