@@ -34,6 +34,21 @@ import io.github.mangi.eta.agent.runtime.archive.replayProjection
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34, 36])
 class AgentRuntimeWireTest {
+
+    @Test
+    fun runtimeServiceIntentUsesInstalledApplicationPackage() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = AgentRuntimeWire.serviceIntent(context)
+        val component = intent.component
+
+        assertEquals(context.packageName, component?.packageName)
+        assertEquals(AgentRuntimeService::class.java.name, component?.className)
+        assertEquals(
+            AgentRuntimeService::class.java.name,
+            context.packageManager.resolveService(intent, 0)?.serviceInfo?.name,
+        )
+    }
+
     @Test
     fun legacySearchSuggestionsEventsAreIgnoredAndBlockSourcesRoundTrip() {
         assertNull(AgentEventJsonCodec.decode("""{"type":"search_suggestions","round":2,"index":4,"html":"忽略"}"""))
