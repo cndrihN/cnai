@@ -206,7 +206,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
     }
 
     /**
-     * NVIDIA NIM's Qwen4 chat template enables thinking by default. Honor CNAI's
+     * NVIDIA NIM Qwen chat templates may enable thinking by default. Honor CNAI's
      * reasoning Off/On setting with the endpoint's native chat_template_kwargs flag.
      * An explicit provider custom-body value takes precedence.
      */
@@ -216,7 +216,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
     ) {
         val host = config.baseUrl.toHttpUrlOrNull()?.host ?: return
         if (host != "integrate.api.nvidia.com" ||
-            !config.model.startsWith("qwen/qwen4-", ignoreCase = true)
+            !io.github.mangi.eta.data.provider.NvidiaModelCapabilities.isQwenThinkingModel(config.model)
         ) return
 
         val options = request.optJSONObject("chat_template_kwargs") ?: JSONObject()
