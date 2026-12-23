@@ -144,7 +144,7 @@
     </plurals>
     <string name="imagegen_gallery_nothing_to_clear">沒有可清理的圖片</string>
     <string name="imagegen_gallery_empty_title">還沒有生成的圖片</string>
-    <string name="imagegen_gallery_empty_summary">開啟 AI 生圖後，在聊天裡讓 Eta 畫圖即可自動儲存到這裡</string>
+    <string name="imagegen_gallery_empty_summary">開啟 AI 生圖後，在聊天裡讓 CNAI 畫圖即可自動儲存到這裡</string>
     <plurals name="imagegen_gallery_header_summary">
         <item quantity="other">共 %1$d 張 · 佔用 %2$s（點按大圖可儲存或分享）</item>
     </plurals>
@@ -163,7 +163,7 @@
     <string name="imagegen_card_please_wait">請稍候…</string>
     <string name="imagegen_card_saving">儲存中</string>
     <string name="imagegen_card_save_all">全部儲存</string>
-    <string name="imagegen_card_saved_single">已儲存至相簿 Pictures/Eta</string>
+    <string name="imagegen_card_saved_single">已儲存至相簿 Pictures/CNAI</string>
     <string name="imagegen_card_saved_multiple">已儲存 %1$d 張圖片至相簿</string>
     <string name="imagegen_card_save_failed">儲存失敗，請重試</string>
     <string name="imagegen_card_action_share">分享</string>

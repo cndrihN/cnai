@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Shared base avoids dotted Theme.Eta overrides implicitly inheriting a missing @style/Theme. -->
+    <!-- Shared base avoids dotted Theme.CNAI overrides implicitly inheriting a missing @style/Theme. -->
     <style name="CNAIBaseTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#FF000000</item>
         <item name="android:windowNoTitle">true</item>
@@ -9,16 +9,16 @@
         <item name="android:windowLightNavigationBar">false</item>
     </style>
 
-    <style name="Theme.Eta" parent="@style/CNAIBaseTheme" />
+    <style name="Theme.CNAI" parent="@style/CNAIBaseTheme" />
 
-    <style name="Theme.EtaVoiceAssistBridge" parent="@android:style/Theme.Material.NoActionBar">
+    <style name="Theme.CNAIVoiceAssistBridge" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:colorAccent">@android:color/transparent</item>
     </style>
 
-    <style name="Theme.EtaVoiceInteractionSession" parent="@android:style/Theme.Material.NoActionBar.TranslucentDecor">
+    <style name="Theme.CNAIVoiceInteractionSession" parent="@android:style/Theme.Material.NoActionBar.TranslucentDecor">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

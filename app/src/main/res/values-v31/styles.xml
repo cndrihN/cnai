@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Eta" parent="@style/CNAIBaseTheme">
-        <item name="android:windowSplashScreenBackground">#FFFFFFFF</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/avd_splash_mascot</item>
+    <style name="Theme.CNAI" parent="@style/CNAIBaseTheme">
+        <item name="android:windowSplashScreenBackground">#FF13C995</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/avd_cnai_logo</item>
     </style>
 </resources>

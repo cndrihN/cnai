@@ -1,6 +1,6 @@
-# Eta 设置与管理组件
+# CNAI 设置与管理组件
 
-Eta 的应用界面统一基于 **Miuix** 与 HyperOS 4（OS4）玻璃架构构建，所有页面共享同一套状态、Store、Repository、路由栈与页面骨架。
+CNAI 的应用界面统一基于 **Miuix** 与 HyperOS 4（OS4）玻璃架构构建，所有页面共享同一套状态、Store、Repository、路由栈与页面骨架。
 
 ## 根主题与缩放不变式
 

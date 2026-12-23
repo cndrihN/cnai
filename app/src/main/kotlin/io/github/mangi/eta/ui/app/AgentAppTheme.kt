@@ -335,6 +335,6 @@ private fun AppearanceAccentColor.seedColor(): Color = when (this) {
     AppearanceAccentColor.RED -> Color(0xFFEA4335)
     AppearanceAccentColor.ORANGE -> Color(0xFFFF5722)
     AppearanceAccentColor.YELLOW -> Color(0xFFFBBC04)
-    AppearanceAccentColor.GREEN -> Color(0xFF34A853)
+    AppearanceAccentColor.GREEN -> Color(0xFF13C995)
     AppearanceAccentColor.TEAL -> Color(0xFF00BCD4)
 }
