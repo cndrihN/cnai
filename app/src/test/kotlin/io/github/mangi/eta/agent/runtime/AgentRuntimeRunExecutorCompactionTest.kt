@@ -116,7 +116,8 @@ class AgentRuntimeRunExecutorCompactionTest {
 
             val chatRequest = AgentRuntimeWire.RunRequest(
                 runId = "run-chat",
-                prompt = "继续",
+                // Use a tool-capable prompt so fast-chat mode does not strip the catalog.
+                prompt = "Check the current device status",
                 config = config,
                 images = emptyList(),
                 history = history,
