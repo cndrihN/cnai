@@ -709,7 +709,7 @@ internal object VirtualDisplayController {
                 CanvasRoutingPolicy.TRUSTED_INTERACTIVE_FLAGS,
             )
         }
-    }
+    }.getOrNull()
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun createConfiguredVirtualDisplay(
