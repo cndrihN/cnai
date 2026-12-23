@@ -9,6 +9,8 @@ import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.provider.ProviderConnectionProfile
+import io.github.mangi.eta.data.provider.BuiltinProviders
+import io.github.mangi.eta.data.model.Model
 import java.net.InetSocketAddress
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger

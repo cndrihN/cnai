@@ -145,6 +145,20 @@ jobs:
           echo "Staged gzip-preserving Ubuntu rootfs into Android main assets:"
           ls -lh "$TARGET_DIR/$APK_ASSET" "$TARGET_DIR/$APK_ASSET.sha256"
 
+      - name: Run focused Ubuntu and NVIDIA provider regression tests
+        if: steps.prepare.outputs.skip_build != 'true'
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR"
+          ./gradlew --no-daemon --no-configuration-cache \
+            :app:testDebugUnitTest \
+            --tests 'io.github.mangi.eta.agent.terminal.linux.RootlessLinuxInstallerTest' \
+            --tests 'io.github.mangi.eta.agent.model.provider.openai.OpenAiChatCompletionsProviderTest' \
+            --tests 'io.github.mangi.eta.data.provider.BuiltinProvidersTest' \
+            --tests 'io.github.mangi.eta.data.provider.NvidiaModelCapabilitiesTest' \
+            --tests 'io.github.mangi.eta.data.repository.catalog.NvidiaRemoteModelCatalogHttpTest' \
+            --tests 'io.github.mangi.eta.ui.components.ProviderBrandingTest'
+
       - name: Build Debug APK (unit tests skipped)
         if: steps.prepare.outputs.skip_build != 'true'
         env:
@@ -208,7 +222,7 @@ jobs:
           echo "Verified gzip-preserving Ubuntu rootfs is in Android main assets before APK assembly."
 
       - name: Build signed Release APK (optional)
-        if: steps.prepare.outputs.skip_build != 'true' && env.SIGNED_RELEASE_ENABLED == 'true'
+        if: steps.prepare.outputs.skip_build != 'true' && env.SIGNED_RELEASE_ENABLED == 'true' && github.event_name != 'pull_request'
         env:
           CNAI_RELEASE_STORE_FILE: ${{ runner.temp }}/cnai-release.jks
           CNAI_RELEASE_STORE_PASSWORD: ${{ secrets.CNAI_RELEASE_STORE_PASSWORD }}

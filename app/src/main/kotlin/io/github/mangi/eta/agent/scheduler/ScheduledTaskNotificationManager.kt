@@ -9,6 +9,7 @@ import android.content.Intent
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeWire
 import io.github.mangi.eta.core.AndroidAgentLogger
+import io.github.mangi.eta.core.NotificationBranding
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.model.ScheduledTask
 import io.github.mangi.eta.data.model.ScheduledTaskRun
@@ -64,6 +65,7 @@ internal object ScheduledTaskNotificationManager {
         val contentIntent = buildOpenRunIntent(context, task.id, run.archiveConversationKey)
         val notification = Notification.Builder(context, CHANNEL_RESULTS)
             .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(NotificationBranding.appLargeIcon(context))
             .setColor(BRAND_COLOR)
             .setContentTitle(task.name.ifBlank { context.getString(R.string.route_scheduled_tasks) })
             .setContentText(cleanSummary)
@@ -102,6 +104,7 @@ internal object ScheduledTaskNotificationManager {
         val contentIntent = buildOpenTaskDetailIntent(context, task.id)
         val notification = Notification.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(NotificationBranding.appLargeIcon(context))
             .setColor(BRAND_COLOR)
             .setContentTitle(title)
             .setContentText(body)
@@ -142,6 +145,7 @@ internal object ScheduledTaskNotificationManager {
         val detailIntent = buildOpenTaskDetailIntent(context, task.id)
         val notification = Notification.Builder(context, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(NotificationBranding.appLargeIcon(context))
             .setColor(BRAND_COLOR)
             .setContentTitle(context.getString(R.string.scheduled_notification_gui_ready_title, task.name))
             .setContentText(reason)

@@ -18,7 +18,7 @@ import java.time.Instant
 
 internal const val SPLASH_MAX_REMAINING_WAIT_MS = 600L
 private const val SPLASH_EXIT_FADE_DURATION_MS = 160L
-private const val SPLASH_EXIT_ICON_END_SCALE = 1.05f
+private const val SPLASH_EXIT_ICON_END_SCALE = 1.02f
 
 internal fun ComponentActivity.installStartupSplash(
     isContentReady: () -> Boolean,

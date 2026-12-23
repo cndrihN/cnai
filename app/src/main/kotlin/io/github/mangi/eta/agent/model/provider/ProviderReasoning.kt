@@ -76,6 +76,15 @@ internal object ProviderReasoning {
             }
 
             OpenAiChatThinkingFormat.QWEN_BUDGET -> applyQwenBudget(request, config, compat.dialectLabel, effort)
+            OpenAiChatThinkingFormat.NVIDIA_QWEN_TOGGLE -> {
+                val options = request.optJSONObject("chat_template_kwargs") ?: JSONObject()
+                if (!options.has("enable_thinking")) {
+                    options.put("enable_thinking", effort != ReasoningEffort.OFF)
+                }
+                request.put("chat_template_kwargs", options)
+                request.remove("reasoning_effort")
+                request.remove("reasoning")
+            }
             OpenAiChatThinkingFormat.SILICONFLOW_BUDGET -> applySiliconFlowBudget(request, config, effort)
             OpenAiChatThinkingFormat.UNSUPPORTED -> unsupportedEffort(compat.dialectLabel, effort)
         }

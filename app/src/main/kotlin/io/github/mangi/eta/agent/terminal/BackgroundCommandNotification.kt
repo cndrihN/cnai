@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import io.github.mangi.eta.R
+import io.github.mangi.eta.core.NotificationBranding
 import io.github.mangi.eta.ui.MainActivity
 
 internal object BackgroundCommandNotification {
@@ -34,6 +35,7 @@ internal object BackgroundCommandNotification {
         }
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(NotificationBranding.appLargeIcon(context))
             .setColor(0xFF4285F4.toInt())
             .setContentTitle(title)
             .setContentText(task.description.ifBlank { context.getString(R.string.execution_bg_cmd_open_hint) })

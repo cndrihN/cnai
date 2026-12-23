@@ -41,6 +41,21 @@ class RootlessLinuxInstallerTest {
         assertEquals("hello", File(moved, "bin/alias").readText())
     }
 
+    @Test fun hardlinkExtractionFallsBackToCopyWhenFilesystemRejectsLinks() {
+        val source = temporary.newFile("perl5.40.1").apply {
+            writeText("perl executable")
+            setExecutable(true, false)
+        }
+        val target = File(temporary.root, "perl")
+        RootlessLinuxInstaller.createHardLinkOrCopy(target.toPath(), source.toPath()) { _, _ ->
+            throw java.io.IOException("Operation not permitted")
+        }
+
+        assertEquals("perl executable", target.readText())
+        assertTrue(target.canExecute())
+        assertFalse(Files.isSameFile(target.toPath(), source.toPath()))
+    }
+
     @Test fun xzExtractionStripsTheDebianRootfsPrefix() = runBlocking {
         val archive = archive(true) { file("rootfs/etc/issue", "Debian") }
         val root = temporary.newFolder("rootfs")

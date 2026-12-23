@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.Path
 import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.ensureActive
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
@@ -111,7 +112,7 @@ internal object RootlessLinuxInstaller {
                 if (!source.isFile || Files.isSymbolicLink(source.toPath())) continue
                 require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
                 require(!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) { "重复归档路径" }
-                Files.createLink(target.toPath(), source.toPath())
+                createHardLinkOrCopy(target.toPath(), source.toPath())
                 iterator.remove()
                 resolved = true
             }
@@ -126,6 +127,43 @@ internal object RootlessLinuxInstaller {
             require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
             require(!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) { "重复归档路径" }
             Files.createSymbolicLink(target.toPath(), target.parentFile!!.toPath().relativize(normalized))
+        }
+    }
+
+    /**
+     * Android app-private filesystems do not consistently permit hard-link creation.
+     * A copied regular file has the same runtime behavior for a rootfs hard-link entry,
+     * and avoids aborting the complete Ubuntu installation on that filesystem limitation.
+     */
+    internal fun createHardLinkOrCopy(
+        target: Path,
+        source: Path,
+        createLink: (Path, Path) -> Path = { link, existing -> Files.createLink(link, existing) },
+    ) {
+        try {
+            createLink(target, source)
+        } catch (linkFailure: IOException) {
+            copyHardLinkFallback(target, source, linkFailure)
+        } catch (linkFailure: UnsupportedOperationException) {
+            copyHardLinkFallback(target, source, linkFailure)
+        } catch (linkFailure: SecurityException) {
+            copyHardLinkFallback(target, source, linkFailure)
+        }
+    }
+
+    private fun copyHardLinkFallback(target: Path, source: Path, linkFailure: Exception) {
+        try {
+            Files.copy(source, target)
+            val copiedFile = target.toFile()
+            if (!copiedFile.setReadable(true, false) || !copiedFile.setWritable(true, false)) {
+                throw IOException("Could not set permissions on copied hard-link target: $target")
+            }
+            if (source.toFile().canExecute() && !copiedFile.setExecutable(true, false)) {
+                throw IOException("Could not preserve executable permission on copied hard-link target: $target")
+            }
+        } catch (copyFailure: Exception) {
+            copyFailure.addSuppressed(linkFailure)
+            throw copyFailure
         }
     }
 

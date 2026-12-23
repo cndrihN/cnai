@@ -297,6 +297,50 @@ class OpenAiChatCompletionsProviderTest {
     }
 
     @Test
+    fun nvidiaQwenOmitsStreamUsageExtensionButKeepsToolCalling() {
+
+        val config = AgentModelClient.ModelConfig(
+            providerSourceType = "custom",
+            baseUrl = "https://integrate.api.nvidia.com/v1",
+            apiKey = "test-key",
+            model = "qwen/qwen4-35b-a3b",
+            systemPrompt = "",
+        )
+        val messages = listOf(AgentMessage.userText("Can you SSH?"))
+        val tools = listOf(
+            AgentToolDefinition.of(
+                name = "ssh_exec",
+                description = "Run an authorized SSH command",
+                parameters = JSONObject().put("type", "object"),
+            ),
+        )
+        val request = OpenAiChatCompletionsProvider.buildRequestJson(
+            config = config,
+            messages = messages,
+            tools = tools,
+        )
+
+        assertTrue(!request.has("stream_options"))
+        assertEquals(false, request.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
+        assertEquals(1, request.getJSONArray("tools").length())
+        assertEquals("auto", request.getString("tool_choice"))
+
+        val reasoningRequest = OpenAiChatCompletionsProvider.buildRequestJson(
+            config = config.copy(thinkingEnabled = true),
+            messages = messages,
+            tools = tools,
+        )
+        assertEquals(true, reasoningRequest.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
+
+        val customOverride = OpenAiChatCompletionsProvider.buildRequestJson(
+            config = config.copy(extraBodyJson = """{"chat_template_kwargs":{"enable_thinking":true}}"""),
+            messages = messages,
+            tools = tools,
+        )
+        assertEquals(true, customOverride.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
+    }
+
+    @Test
     fun requestMergesSystemMessagesAtTheBeginningForStrictChatTemplates() {
         val requestBody = AtomicReference<String>()
         val body = buildString {
