@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CNAI Agent"
+rootProject.name = "CNAI"
 include(":app")
