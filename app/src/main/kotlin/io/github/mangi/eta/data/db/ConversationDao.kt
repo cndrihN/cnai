@@ -92,12 +92,14 @@ internal interface ConversationDao : ChunkedTextDao {
     suspend fun conversationRuntimeContext(conversationId: String): ConversationRuntimeContext? =
         conversationRuntimeContextRow(conversationId)?.let { row ->
             row.copy(
-                roleplayJson = restoreText(
-                    "conversations",
-                    conversationId,
-                    "roleplay",
-                    row.roleplayJson,
-                ),
+                roleplayJson = row.roleplayJson?.let { roleplayJson ->
+                    restoreText(
+                        "conversations",
+                        conversationId,
+                        "roleplay",
+                        roleplayJson,
+                    )
+                },
             )
         }
 
