@@ -335,7 +335,7 @@ jobs:
           cd "$SOURCE_DIR"
 
           EXPECTED_APPLICATION_ID="com.cndrih.cnai"
-          ACTUAL_APPLICATION_ID="$(sed -nE 's/^[[:space:]]*applicationId[[:space:]]*=[[:space:]]*"([^"]+)".*/\\1/p' app/build.gradle.kts | head -n 1)"
+          ACTUAL_APPLICATION_ID="$(grep -m1 -E '^[[:space:]]*applicationId[[:space:]]*=' app/build.gradle.kts | cut -d '"' -f 2)"
           if [[ "$ACTUAL_APPLICATION_ID" != "$EXPECTED_APPLICATION_ID" ]]; then
             echo "::error::Expected applicationId $EXPECTED_APPLICATION_ID, found $ACTUAL_APPLICATION_ID"
             exit 1
