@@ -123,6 +123,24 @@ jobs:
           path: app/src/ubuntu/assets/ubuntu
           key: cnai-ubuntu-rootfs-26.04.1-${{ hashFiles('.github/ubuntu/**') }}
 
+      # Stage the generated archive before Gradle configures Android's
+      # asset inputs. This deliberately uses the standard main/assets tree,
+      # not a generated Gradle task or a late source-set mutation.
+      - name: Stage Ubuntu rootfs in Android main assets
+        if: steps.prepare.outputs.skip_build != 'true'
+        run: |
+          set -euo pipefail
+          ROOTFS_DIR="$SOURCE_DIR/app/src/ubuntu/assets/ubuntu"
+          TARGET_DIR="$SOURCE_DIR/app/src/main/assets/ubuntu"
+          ARCHIVE="ubuntu-26.04.1-arm64-rootfs.tar.gz"
+          mkdir -p "$TARGET_DIR"
+          install -m 0644 "$ROOTFS_DIR/$ARCHIVE" "$TARGET_DIR/$ARCHIVE"
+          install -m 0644 "$ROOTFS_DIR/$ARCHIVE.sha256" "$TARGET_DIR/$ARCHIVE.sha256"
+          cmp "$ROOTFS_DIR/$ARCHIVE" "$TARGET_DIR/$ARCHIVE"
+          (cd "$TARGET_DIR" && sha256sum --check "$ARCHIVE.sha256")
+          echo "Staged Ubuntu rootfs into Android main assets before Gradle starts:"
+          ls -lh "$TARGET_DIR/$ARCHIVE" "$TARGET_DIR/$ARCHIVE.sha256"
+
       - name: Build Debug APK (unit tests skipped)
         if: steps.prepare.outputs.skip_build != 'true'
         env:
@@ -180,9 +198,10 @@ jobs:
           ./gradlew "${COMMON_ARGS[@]}" \
             :app:assembleDebug
 
-          test -s app/src/ubuntu/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
-          test -s app/src/ubuntu/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256
-          echo "Ubuntu rootfs is staged in the registered Android asset source directory."
+          test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
+          test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256
+          (cd app/src/main/assets/ubuntu && sha256sum --check ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256)
+          echo "Verified Ubuntu rootfs is in Android's standard main assets before APK assembly."
 
       - name: Build signed Release APK (optional)
         if: steps.prepare.outputs.skip_build != 'true' && env.SIGNED_RELEASE_ENABLED == 'true'
