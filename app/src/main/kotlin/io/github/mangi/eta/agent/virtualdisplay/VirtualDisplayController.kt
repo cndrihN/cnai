@@ -715,7 +715,7 @@ internal object VirtualDisplayController {
         width: Int,
         height: Int,
         densityDpi: Int,
-    ): VirtualDisplay = dm.createVirtualDisplay(
+    ): VirtualDisplay? = dm.createVirtualDisplay(
         VirtualDisplayConfig.Builder(
             CanvasRoutingPolicy.VIRTUAL_DISPLAY_NAME,
             width,
