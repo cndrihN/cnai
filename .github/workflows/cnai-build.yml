@@ -227,6 +227,23 @@ jobs:
             echo "SIGNED_RELEASE_BUILD_SUCCESS=false" >> "$GITHUB_ENV"
           fi
 
+      - name: Diagnose packaged Ubuntu assets
+        if: steps.prepare.outputs.skip_build != 'true'
+        run: |
+          python3 - "$SOURCE_DIR/app/build/outputs/apk/debug" "$SOURCE_DIR/app/build/outputs/apk/release" <<'PY'
+          import pathlib
+          import sys
+          import zipfile
+
+          for directory in sys.argv[1:]:
+              for apk in sorted(pathlib.Path(directory).glob('CNAI-v*.apk')):
+                  print(f"APK: {apk.name} ({apk.stat().st_size} bytes)")
+                  with zipfile.ZipFile(apk) as package:
+                      for info in package.infolist():
+                          if 'ubuntu' in info.filename.lower() or 'rootfs' in info.filename.lower():
+                              print(f"  {info.filename} size={info.file_size} packed={info.compress_size} method={info.compress_type}")
+          PY
+
       - name: Verify and stage APKs
         id: apk
         if: steps.prepare.outputs.skip_build != 'true'
