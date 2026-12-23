@@ -4,6 +4,7 @@ import io.github.mangi.eta.agent.model.AgentContextSnapshot
 import io.github.mangi.eta.agent.model.AssistantScreenContextProjection
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.os.Binder
 import android.os.Bundle
@@ -110,9 +111,6 @@ internal object AgentRuntimeWire {
 
     /** client -> service：单独取消当前活跃 run 中的某一个子智能体实例，不中断父运行或兄弟实例。 */
     const val MSG_CANCEL_SUBAGENT = 20
-
-    private const val MODULE_PACKAGE = "io.github.mangi.eta"
-    private const val SERVICE_CLASS = "io.github.mangi.eta.agent.runtime.AgentRuntimeService"
 
     private const val KEY_TYPE = "type"
     private const val KEY_RUN_ID = "run_id"
@@ -298,8 +296,10 @@ internal object AgentRuntimeWire {
         val createdAt: Long
     )
 
-    fun serviceIntent(): Intent =
-        Intent(ACTION_BIND).setComponent(ComponentName(MODULE_PACKAGE, SERVICE_CLASS))
+    fun serviceIntent(context: Context): Intent =
+        Intent(ACTION_BIND).setComponent(
+            ComponentName(context.packageName, AgentRuntimeService::class.java.name),
+        )
 
     private val json = Json {
         ignoreUnknownKeys = true
