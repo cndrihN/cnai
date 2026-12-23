@@ -1,12 +1,18 @@
 package io.github.mangi.eta.data.db
 
 import android.database.Cursor
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+
+internal data class ConversationRuntimeContext(
+    @ColumnInfo(name = "roleplay_json") val roleplayJson: String?,
+    @ColumnInfo(name = "project_id") val projectId: String?,
+)
 
 @Dao
 internal interface ConversationDao : ChunkedTextDao {
@@ -78,6 +84,22 @@ internal interface ConversationDao : ChunkedTextDao {
         roleplayJson = restoreText("conversations", row.id, "roleplay", row.roleplayJson),
         revisionsJson = restoreText("conversations", row.id, "revisions", row.revisionsJson),
     )
+
+    @Query("SELECT roleplay_json, project_id FROM conversations WHERE id = :conversationId")
+    suspend fun conversationRuntimeContextRow(conversationId: String): ConversationRuntimeContext?
+
+    @Transaction
+    suspend fun conversationRuntimeContext(conversationId: String): ConversationRuntimeContext? =
+        conversationRuntimeContextRow(conversationId)?.let { row ->
+            row.copy(
+                roleplayJson = restoreText(
+                    "conversations",
+                    conversationId,
+                    "roleplay",
+                    row.roleplayJson,
+                ),
+            )
+        }
 
     @Query("SELECT roleplay_json FROM conversations WHERE id = :conversationId")
     suspend fun roleplayJsonRow(conversationId: String): String?

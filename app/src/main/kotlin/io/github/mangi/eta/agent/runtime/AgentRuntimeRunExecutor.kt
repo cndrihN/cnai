@@ -136,25 +136,47 @@ internal class AgentRuntimeRunExecutor(
                 memoryEnabledSnapshot?.let { return it }
                 return AgentMemoryRepository.isEnabled().also { memoryEnabledSnapshot = it }
             }
-            val roleplayContext = conversationId?.let { id ->
-                runBlocking {
-                    RoleplayRunContext.resolve(
-                        context = appContext,
-                        conversationId = id,
-                        contextWindow = contextWindow,
-                        memoryEnabled = ::memoryEnabledForRun,
-                    )
-                }
-            }
             val couldUseFastChat = AgentFastChatPolicy.shouldUse(request)
-            val hasProjectContext = if (couldUseFastChat && conversationId != null) {
+            // A single lightweight row read supplies both fast-chat safety checks.
+            // On database failure, fail closed to full Agent mode and retain the
+            // original roleplay lookup rather than silently dropping project context.
+            val conversationRuntimeContextResult = if (couldUseFastChat && conversationId != null) {
                 runCatching {
                     runBlocking {
-                        !EtaDatabase.get(appContext).conversationDao()
-                            .conversationProjectId(conversationId)
-                            .isNullOrBlank()
+                        EtaDatabase.get(appContext).conversationDao()
+                            .conversationRuntimeContext(conversationId)
                     }
-                }.getOrDefault(true)
+                }
+            } else {
+                null
+            }
+            val roleplayContext = conversationId?.let { id ->
+                runBlocking {
+                    if (conversationRuntimeContextResult?.isSuccess == true) {
+                        conversationRuntimeContextResult.getOrNull()?.let { metadata ->
+                            RoleplayRunContext.resolveFromSnapshot(
+                                context = appContext,
+                                conversationId = id,
+                                contextWindow = contextWindow,
+                                roleplayJson = metadata.roleplayJson,
+                                memoryEnabled = ::memoryEnabledForRun,
+                            )
+                        }
+                    } else {
+                        RoleplayRunContext.resolve(
+                            context = appContext,
+                            conversationId = id,
+                            contextWindow = contextWindow,
+                            memoryEnabled = ::memoryEnabledForRun,
+                        )
+                    }
+                }
+            }
+            val hasProjectContext = if (couldUseFastChat && conversationId != null) {
+                conversationRuntimeContextResult?.fold(
+                    onSuccess = { metadata -> metadata?.projectId?.isNotBlank() == true },
+                    onFailure = { true },
+                ) ?: true
             } else {
                 false
             }

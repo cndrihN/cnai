@@ -135,7 +135,22 @@ internal data class RoleplayRunContext(
             memoryEnabled: suspend () -> Boolean,
         ): RoleplayRunContext? {
             val raw = EtaDatabase.get(context).conversationDao().roleplayJson(conversationId)
-                ?.takeIf(String::isNotBlank) ?: return null
+            return resolveFromSnapshot(context, conversationId, contextWindow, raw, memoryEnabled)
+        }
+
+        /**
+         * Resolve a binding from conversation metadata already fetched by the runtime.
+         * This lets fast-chat eligibility reuse the same row for roleplay and project
+         * checks instead of issuing two separate Room queries.
+         */
+        suspend fun resolveFromSnapshot(
+            context: Context,
+            conversationId: String,
+            contextWindow: Int?,
+            roleplayJson: String?,
+            memoryEnabled: suspend () -> Boolean,
+        ): RoleplayRunContext? {
+            val raw = roleplayJson?.takeIf(String::isNotBlank) ?: return null
             val binding = json.decodeFromString<RoleplayBinding>(raw)
             CharacterRepository.initialize(context)
             val card = CharacterRepository.get(binding.characterId)?.card
