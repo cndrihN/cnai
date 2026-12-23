@@ -153,7 +153,11 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache \
             :app:testDebugUnitTest \
             --tests 'io.github.mangi.eta.agent.terminal.linux.RootlessLinuxInstallerTest' \
-            --tests 'io.github.mangi.eta.agent.model.provider.openai.OpenAiChatCompletionsProviderTest'
+            --tests 'io.github.mangi.eta.agent.model.provider.openai.OpenAiChatCompletionsProviderTest' \
+            --tests 'io.github.mangi.eta.data.provider.BuiltinProvidersTest' \
+            --tests 'io.github.mangi.eta.data.provider.NvidiaModelCapabilitiesTest' \
+            --tests 'io.github.mangi.eta.data.repository.catalog.RemoteModelCatalogHttpTest' \
+            --tests 'io.github.mangi.eta.ui.components.ProviderBrandingTest'
 
       - name: Build Debug APK (unit tests skipped)
         if: steps.prepare.outputs.skip_build != 'true'
