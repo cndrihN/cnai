@@ -9,6 +9,8 @@ import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.provider.ProviderConnectionProfile
+import io.github.mangi.eta.data.provider.BuiltinProviders
+import io.github.mangi.eta.data.model.Model
 import java.net.InetSocketAddress
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
@@ -63,6 +65,75 @@ class RemoteModelCatalogHttpTest {
                 assertTrue(result.isFailure)
                 assertEquals(1, seen.size)
             }
+        }
+    }
+
+    @Test
+    fun nvidiaBuiltInFetchesHostedNimCatalogAndEnrichesSelectableChatModels() = runBlocking {
+        val apiKey = "nvidia-fixture-api-key"
+        val requests = Collections.synchronizedList(mutableListOf<Pair<String?, String?>>())
+        val body = """{"object":"list","data":[
+          {"id":"nvidia/nemotron-3.5-super-120b-a12b","owned_by":"nvidia"},
+          {"id":"qwen/qwen4-35b-a3b","owned_by":"qwen"},
+          {"id":"nvidia/nemotron-nano-12b-v2-vl","owned_by":"nvidia"},
+          {"id":"nvidia/tool-disabled-chat","owned_by":"nvidia","tool_call":false},
+          {"id":"nvidia/gliner-pii","owned_by":"nvidia"},
+          {"id":"nvidia/nemoguard-contentsafety","owned_by":"nvidia"},
+          {"id":"nvidia/embedding-model","owned_by":"nvidia"}
+        ]}"""
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/models") { exchange ->
+            requests += exchange.requestHeaders.getFirst("Authorization") to exchange.requestURI.rawPath
+            val bytes = body.toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+            exchange.close()
+        }
+        server.start()
+        try {
+            val provider = OpenAiCompatibleProviderSetting(
+                id = BuiltinProviders.NVIDIA_ID,
+                name = "NVIDIA",
+                baseUrl = "http://127.0.0.1:${server.address.port}/v1",
+                sourceType = io.github.mangi.eta.data.model.ProviderSourceTypes.NVIDIA,
+                apiKey = apiKey,
+                isBuiltIn = true,
+            )
+            val result = RemoteModelFetcher.fetchCatalog(
+                provider,
+                OkHttpClient(),
+                FixtureCredentials(provider.id, provider.authMode),
+            ).getOrThrow()
+
+            assertEquals(
+                listOf(
+                    "nvidia/nemotron-3.5-super-120b-a12b",
+                    "qwen/qwen4-35b-a3b",
+                    "nvidia/nemotron-nano-12b-v2-vl",
+                    "nvidia/tool-disabled-chat",
+                ),
+                result.models.map { it.modelId },
+            )
+            val nemotron = result.models[0]
+            assertEquals("nvidia", nemotron.ownedBy)
+            assertTrue(nemotron.supportsTools)
+            assertEquals(listOf(Model.TEXT_MODALITY), nemotron.inputModalities)
+
+            val qwen = result.models[1]
+            assertTrue(qwen.supportsTools)
+            assertTrue(qwen.supportsReasoning)
+            assertTrue(requireNotNull(qwen.reasoningCapabilities).canDisable)
+
+            val vision = result.models[2]
+            assertTrue(vision.supportsVision)
+            assertTrue(vision.inputModalities.contains(Model.IMAGE_MODALITY))
+
+            assertFalse(result.models[3].supportsTools)
+            assertEquals(listOf("Bearer $apiKey" to "/v1/models"), requests)
+            assertEquals(null, result.accountBinding)
+        } finally {
+            server.stop(0)
         }
     }
 
