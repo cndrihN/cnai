@@ -78,8 +78,9 @@ internal object NvidiaModelCapabilities {
 
     fun isQwenThinkingModel(modelId: String): Boolean {
         val id = modelId.trim().lowercase()
-        return id.startsWith("qwen/qwen3-") ||
-            id.startsWith("qwen/qwen4-") ||
-            id.startsWith("qwen/qwq-")
+        val familyId = id.removePrefix("qwen/")
+        return familyId.startsWith("qwen3") ||
+            familyId.startsWith("qwen4") ||
+            familyId.startsWith("qwq")
     }
 }
