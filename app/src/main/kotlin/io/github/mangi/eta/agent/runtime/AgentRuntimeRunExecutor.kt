@@ -323,7 +323,7 @@ internal class AgentRuntimeRunExecutor(
                 skillLoader = requireNotNull(skillLoader),
                 skillResourceReader = requireNotNull(skillResourceReader),
                 githubSkillSource = requireNotNull(githubSkillSource),
-                skillPackageInstaller = skillPackageInstaller,
+                skillPackageInstaller = requireNotNull(skillPackageInstaller),
                 runAvailableSkillIds = skillContext.installedSkills.mapTo(mutableSetOf()) { it.id },
                 pendingSkillConflict = pendingSkillConflict,
                 virtualDisplayEnabled = { currentPermissions().virtualDisplay },
