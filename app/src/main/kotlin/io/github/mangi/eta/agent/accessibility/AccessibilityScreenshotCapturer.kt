@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.accessibility
 
+import io.github.mangi.eta.core.logFailure
+
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.Bitmap
@@ -84,7 +86,7 @@ internal class AccessibilityScreenshotCapturer(
         val windowsSubmitted = AtomicBoolean(false)
         fun signalWindowsSubmitted() {
             if (windowsSubmitted.compareAndSet(false, true)) {
-                runCatching { onWindowsSubmitted?.invoke() }
+                runCatching { onWindowsSubmitted?.invoke() }.logFailure("AccessibilityScreenshotCapturer", "onWindowsSubmitted?.invoke()")
             }
         }
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -95,7 +97,7 @@ internal class AccessibilityScreenshotCapturer(
             ?: return AgentAccessibilityService.ScreenshotCaptureResult.unavailable().also { signalWindowsSubmitted() }
         val wm = service.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
             ?: return AgentAccessibilityService.ScreenshotCaptureResult.unavailable().also {
-                allWindows.forEach { window -> runCatching { window.recycle() } }
+                allWindows.forEach { window -> runCatching { window.recycle() }.logFailure("AccessibilityScreenshotCapturer", "window.recycle()") }
                 signalWindowsSubmitted()
             }
         val point = Point()
@@ -104,7 +106,7 @@ internal class AccessibilityScreenshotCapturer(
         val screenW = point.x
         val screenH = point.y
         if (screenW <= 0 || screenH <= 0) {
-            allWindows.forEach { window -> runCatching { window.recycle() } }
+            allWindows.forEach { window -> runCatching { window.recycle() }.logFailure("AccessibilityScreenshotCapturer", "window.recycle()") }
             return AgentAccessibilityService.ScreenshotCaptureResult.unavailable().also { signalWindowsSubmitted() }
         }
         val screenBounds = Rect(0, 0, screenW, screenH)
@@ -134,7 +136,7 @@ internal class AccessibilityScreenshotCapturer(
             .toList()
         if (unknownRelevantWindowIds.isNotEmpty()) {
             val expectedWindows = allWindows.size
-            allWindows.forEach { window -> runCatching { window.recycle() } }
+            allWindows.forEach { window -> runCatching { window.recycle() }.logFailure("AccessibilityScreenshotCapturer", "window.recycle()") }
             AndroidAgentLogger.warn(
                 "Agent accessibility action=capture_screenshot outcome=failed " +
                     "reason=unknown_relevant_window_during_exclusion " +
@@ -167,7 +169,7 @@ internal class AccessibilityScreenshotCapturer(
             )
         }.distinctBy { window -> window.id }.sortedBy { window -> window.layer }
         if (captureWindows.isEmpty()) {
-            allWindows.forEach { window -> runCatching { window.recycle() } }
+            allWindows.forEach { window -> runCatching { window.recycle() }.logFailure("AccessibilityScreenshotCapturer", "window.recycle()") }
             return AgentAccessibilityService.ScreenshotCaptureResult.unavailable().also { signalWindowsSubmitted() }
         }
         val topApplicationWindowId = captureWindows
@@ -184,7 +186,7 @@ internal class AccessibilityScreenshotCapturer(
             .toSet()
 
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            allWindows.forEach { window -> runCatching { window.recycle() } }
+            allWindows.forEach { window -> runCatching { window.recycle() }.logFailure("AccessibilityScreenshotCapturer", "window.recycle()") }
             return AgentAccessibilityService.ScreenshotCaptureResult.unavailable()
                 .also { signalWindowsSubmitted() }
         }
@@ -274,7 +276,7 @@ internal class AccessibilityScreenshotCapturer(
         captured.values.forEach { (bitmap, _) ->
             if (!bitmap.isRecycled) bitmap.recycle()
         }
-        allWindows.forEach { window -> runCatching { window.recycle() } }
+        allWindows.forEach { window -> runCatching { window.recycle() }.logFailure("AccessibilityScreenshotCapturer", "window.recycle()") }
         return AgentAccessibilityService.ScreenshotCaptureResult(
             bitmap = merged,
             complete = complete,

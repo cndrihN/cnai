@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.terminal
 
+import io.github.mangi.eta.core.logFailure
+
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -161,10 +163,10 @@ internal class ShellProcessSupervisor(
     }
 
     fun reapProcess(process: Process) {
-        runCatching { process.outputStream.close() }
-        runCatching { process.inputStream.close() }
-        runCatching { process.errorStream.close() }
-        runCatching { process.waitFor(PROCESS_REAP_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+        runCatching { process.outputStream.close() }.logFailure("ShellProcessSupervisor", "process.outputStream.close()")
+        runCatching { process.inputStream.close() }.logFailure("ShellProcessSupervisor", "process.inputStream.close()")
+        runCatching { process.errorStream.close() }.logFailure("ShellProcessSupervisor", "process.errorStream.close()")
+        runCatching { process.waitFor(PROCESS_REAP_TIMEOUT_MS, TimeUnit.MILLISECONDS) }.logFailure("ShellProcessSupervisor", "process.waitFor(PROCESS_REAP_TIMEOUT_MS, TimeUnit.MILLISECONDS)")
     }
 
     fun unregisterProcess(process: Process) {
@@ -461,8 +463,8 @@ internal class ShellProcessSupervisor(
                 signalProcessTree(metadata, ownership)
             }
         }
-        runCatching { if (process.isAlive) process.destroy() }
-        runCatching { if (process.isAlive) process.destroyForcibly() }
+        runCatching { if (process.isAlive) process.destroy() }.logFailure("ShellProcessSupervisor", "if (process.isAlive) process.destroy()")
+        runCatching { if (process.isAlive) process.destroyForcibly() }.logFailure("ShellProcessSupervisor", "if (process.isAlive) process.destroyForcibly()")
     }
 
     private fun terminateAndReap(
@@ -553,11 +555,11 @@ internal class ShellProcessSupervisor(
                 .redirectError(File("/dev/null"))
                 .start()
         }.getOrNull() ?: return
-        runCatching { process.outputStream.close() }
+        runCatching { process.outputStream.close() }.logFailure("ShellProcessSupervisor", "process.outputStream.close()")
         val finished = runCatching {
             process.waitFor(PROCESS_SIGNAL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         }.getOrDefault(false)
-        if (!finished) runCatching { process.destroyForcibly() }
+        if (!finished) runCatching { process.destroyForcibly() }.logFailure("ShellProcessSupervisor", "process.destroyForcibly()")
     }
 
     private class ProcessMetadata(

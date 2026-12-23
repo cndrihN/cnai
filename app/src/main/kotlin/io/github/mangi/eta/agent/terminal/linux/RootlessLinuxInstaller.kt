@@ -226,10 +226,11 @@ internal object RootlessLinuxInstaller {
         try {
             Files.copy(source, target)
             val copiedFile = target.toFile()
-            if (!copiedFile.setReadable(true, false) || !copiedFile.setWritable(true, false)) {
+            // Owner-only permissions: never expose copied rootfs files to other users.
+            if (!copiedFile.setReadable(true, true) || !copiedFile.setWritable(true, true)) {
                 throw IOException("Could not set permissions on copied hard-link target: $target")
             }
-            if (source.toFile().canExecute() && !copiedFile.setExecutable(true, false)) {
+            if (source.toFile().canExecute() && !copiedFile.setExecutable(true, true)) {
                 throw IOException("Could not preserve executable permission on copied hard-link target: $target")
             }
         } catch (copyFailure: Exception) {

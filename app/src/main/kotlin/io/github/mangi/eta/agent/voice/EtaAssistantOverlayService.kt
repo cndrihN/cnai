@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.voice
 
+import io.github.mangi.eta.core.logFailure
+
 import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
@@ -737,7 +739,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun requestRuntimeCancellation(runId: String) {
         runCatching {
             cancellationExecutor.execute { runtimeClient.cancelRun(runId) }
-        }
+        }.logFailure("EtaAssistantOverlayService", "cancellationExecutor.execute { runtimeClient.cancelRun(runId) }")
     }
 
     private fun updateSoftInput(visible: Boolean) {
@@ -750,7 +752,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             } else {
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
             }
-        runCatching { wm.updateViewLayout(view, params) }
+        runCatching { wm.updateViewLayout(view, params) }.logFailure("EtaAssistantOverlayService", "wm.updateViewLayout(view, params)")
     }
 
     private fun hideForForegroundOperation(onComplete: ((Boolean) -> Unit)? = null) {

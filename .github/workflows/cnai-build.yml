@@ -3,8 +3,6 @@ name: CNAI - Build and Release
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - '.github/workflows/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -13,8 +11,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: cnai-agent-build
-  cancel-in-progress: true
+  group: cnai-agent-build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-and-release:
@@ -154,24 +152,56 @@ jobs:
           python3 scripts/validate-ubuntu-rootfs.py \
             "$SOURCE_DIR/app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs"
 
-      - name: Run focused Ubuntu, NVIDIA and Codex provider regression tests
+      - name: Verify localization key parity
+        if: steps.prepare.outputs.skip_build != 'true'
+        run: |
+          set -euo pipefail
+          python3 - "$SOURCE_DIR/app/src/main/res" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          res = Path(sys.argv[1])
+
+          def parse(directory):
+              result = {}
+              for path in sorted(directory.glob("*.xml")):
+                  text = path.read_text(encoding="utf-8")
+                  for match in re.finditer(r'<string\s+name="([^"]+)"[^>]*>(.*?)</string>', text, re.S):
+                      result[match.group(1)] = match.group(2)
+              return result
+
+          def placeholders(value):
+              return sorted(re.findall(r"%\d+\$[sdif]|%[sdif]", value))
+
+          base = parse(res / "values")
+          errors = []
+          for locale in ("values-b+zh+Hans", "values-b+zh+Hant"):
+              localized = parse(res / locale)
+              missing = sorted(set(base) - set(localized))
+              extra = sorted(set(localized) - set(base))
+              mismatched = [
+                  key for key in localized
+                  if key in base and placeholders(base[key]) != placeholders(localized[key])
+              ]
+              if missing or extra or mismatched:
+                  errors.append(
+                      f"{locale}: missing={len(missing)} extra={len(extra)} "
+                      f"placeholder_mismatches={len(mismatched)}"
+                  )
+          if errors:
+              raise SystemExit("Localization parity failed:\n" + "\n".join(errors))
+          print(f"Localization parity OK: {len(base)} keys in values, zh-Hans and zh-Hant")
+          PY
+
+      - name: Run full unit test suite
         if: steps.prepare.outputs.skip_build != 'true'
         env:
           CNAI_UBUNTU_ROOTFS_ARCHIVE: ${{ github.workspace }}/app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs
         run: |
           set -euo pipefail
           cd "$SOURCE_DIR"
-          ./gradlew --no-daemon --no-configuration-cache \
-            :app:testDebugUnitTest \
-            --tests 'io.github.mangi.eta.agent.terminal.linux.RootlessLinuxInstallerTest' \
-            --tests 'io.github.mangi.eta.agent.model.provider.openai.OpenAiChatCompletionsProviderTest' \
-            --tests 'io.github.mangi.eta.agent.model.AgentModelClientLoopTest' \
-            --tests 'io.github.mangi.eta.agent.runtime.AgentRuntimePolicyTest' \
-            --tests 'io.github.mangi.eta.data.provider.BuiltinProvidersTest' \
-            --tests 'io.github.mangi.eta.data.provider.NvidiaModelCapabilitiesTest' \
-            --tests 'io.github.mangi.eta.data.repository.catalog.NvidiaRemoteModelCatalogHttpTest' \
-            --tests 'io.github.mangi.eta.data.repository.catalog.RemoteModelCatalogHttpTest' \
-            --tests 'io.github.mangi.eta.ui.components.ProviderBrandingTest'
+          ./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest
 
       - name: Build Debug APK (unit tests skipped)
         if: steps.prepare.outputs.skip_build != 'true'
@@ -224,9 +254,7 @@ jobs:
           fi
 
           # Lint is intentionally excluded from the build pipeline.
-          # Unit tests are temporarily skipped: the latest run completed 2,384
-          # tests but failed three unrelated HTTP/locale assertions. Keep the
-          # production Kotlin compilation and APK assembly as required CI gates.
+          # The full unit test suite runs in the preceding required CI step.
           ./gradlew "${COMMON_ARGS[@]}" \
             :app:assembleDebug
 

@@ -326,7 +326,7 @@ internal object AgentMessageTransforms {
         val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
         return buildString(8) {
             for (i in 0 until 4) {
-                append(String.format("%02x", digest[i].toInt() and 0xff))
+                append(String.format(java.util.Locale.ROOT, "%02x", digest[i].toInt() and 0xff))
             }
         }
     }

@@ -370,15 +370,18 @@ internal object AgentModelClient {
         }
         if (extraBodyJson.isNotBlank()) {
             runCatching { JSONObject(extraBodyJson) }
-                .getOrElse { throwable ->
-                    error(
-                        AppStrings.get(
-                            R.string.model_err_extra_body_invalid,
-                            "额外请求体 JSON 无效：%1\$s",
-                            throwable.message ?: throwable.javaClass.simpleName,
+                .fold(
+                    onSuccess = {},
+                    onFailure = { throwable ->
+                        error(
+                            AppStrings.get(
+                                R.string.model_err_extra_body_invalid,
+                                "额外请求体 JSON 无效：%1\$s",
+                                throwable.message ?: throwable.javaClass.simpleName,
+                            )
                         )
-                    )
-                }
+                    },
+                )
         }
     }
 

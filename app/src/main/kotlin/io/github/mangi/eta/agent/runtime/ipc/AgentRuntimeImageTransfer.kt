@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime.ipc
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -51,8 +53,8 @@ internal object AgentRuntimeImageTransfer {
 
         override fun close() {
             if (!closed.compareAndSet(false, true)) return
-            images.forEach { image -> runCatching { image.fileDescriptor?.close() } }
-            files.forEach { file -> runCatching { file.delete() } }
+            images.forEach { image -> runCatching { image.fileDescriptor?.close() }.logFailure("AgentRuntimeImageTransfer", "image.fileDescriptor?.close()") }
+            files.forEach { file -> runCatching { file.delete() }.logFailure("AgentRuntimeImageTransfer", "file.delete()") }
         }
     }
 
@@ -509,6 +511,6 @@ internal object AgentRuntimeImageTransfer {
                 .asSequence()
                 .filter { file -> file.isFile && file.lastModified() < cutoff }
                 .forEach { file -> file.delete() }
-        }
+        }.logFailure("AgentRuntimeImageTransfer", "directory.listFiles().orEmpty()")
     }
 }

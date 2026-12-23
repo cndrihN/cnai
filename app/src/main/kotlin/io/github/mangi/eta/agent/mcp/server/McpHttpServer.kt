@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.mcp.server
 
+import io.github.mangi.eta.core.logFailure
+
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -69,8 +71,8 @@ internal class McpHttpServer(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        runCatching { serverSocket.close() }
-        openSockets.forEach { runCatching { it.close() } }
+        runCatching { serverSocket.close() }.logFailure("McpHttpServer", "serverSocket.close()")
+        openSockets.forEach { runCatching { it.close() }.logFailure("McpHttpServer", "it.close()") }
         workers.shutdownNow()
     }
 
@@ -87,8 +89,8 @@ internal class McpHttpServer(
                 runCatching {
                     socket.soTimeout = 2_000
                     writeResponse(socket.getOutputStream(), McpHttpResponse(503), keepAlive = false)
-                }
-                runCatching { socket.close() }
+                }.logFailure("McpHttpServer", "socket.soTimeout = 2_000")
+                runCatching { socket.close() }.logFailure("McpHttpServer", "socket.close()")
             }
         }
     }
@@ -116,7 +118,7 @@ internal class McpHttpServer(
             // 超时或对端断开：关闭连接即可
         } finally {
             openSockets -= socket
-            runCatching { socket.close() }
+            runCatching { socket.close() }.logFailure("McpHttpServer", "socket.close()")
         }
     }
 

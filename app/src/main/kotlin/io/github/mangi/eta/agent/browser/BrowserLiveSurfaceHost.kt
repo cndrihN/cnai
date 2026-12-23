@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.browser
 
+import io.github.mangi.eta.core.logFailure
+
 import android.app.Presentation
 import android.content.Context
 import android.graphics.Color
@@ -133,7 +135,7 @@ internal class BrowserLiveSurfaceHost {
             logicalWidth = widthPx
             logicalHeight = heightPx
             logicalDpi = safeDpi
-        }
+        }.logFailure("BrowserLiveSurfaceHost", "vd.resize(widthPx, heightPx, safeDpi)")
     }
 
     fun detachOnMain(webView: WebView?) {
@@ -148,11 +150,11 @@ internal class BrowserLiveSurfaceHost {
         logicalDpi = 0
 
         if (stage != null) {
-            runCatching { stage.detachWebView(webView) }
-            runCatching { if (stage.isShowing) stage.dismiss() }
+            runCatching { stage.detachWebView(webView) }.logFailure("BrowserLiveSurfaceHost", "stage.detachWebView(webView)")
+            runCatching { if (stage.isShowing) stage.dismiss() }.logFailure("BrowserLiveSurfaceHost", "if (stage.isShowing) stage.dismiss()")
         }
         if (vd != null) {
-            runCatching { vd.release() }
+            runCatching { vd.release() }.logFailure("BrowserLiveSurfaceHost", "vd.release()")
         }
     }
 
@@ -186,7 +188,7 @@ internal class BrowserLiveSurfaceHost {
         private var rootContainer: FrameLayout? = null
 
         override fun onCreate(savedInstanceState: Bundle?) {
-            runCatching { requestWindowFeature(Window.FEATURE_NO_TITLE) }
+            runCatching { requestWindowFeature(Window.FEATURE_NO_TITLE) }.logFailure("BrowserLiveSurfaceHost", "requestWindowFeature(Window.FEATURE_NO_TITLE)")
             super.onCreate(savedInstanceState)
             window?.apply {
                 setBackgroundDrawable(ColorDrawable(Color.WHITE))

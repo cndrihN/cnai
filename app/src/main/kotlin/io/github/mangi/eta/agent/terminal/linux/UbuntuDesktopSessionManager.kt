@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.terminal.linux
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import io.github.mangi.eta.agent.runtime.AgentExecutionService
 import io.github.mangi.eta.agent.terminal.ShellProcessSupervisor
@@ -72,12 +74,15 @@ internal object UbuntuDesktopSessionManager {
             runCatching {
                 process.inputStream.use { input ->
                     val buffer = ByteArray(8 * 1024)
-                    while (input.read(buffer) >= 0) Unit
+                    // Drain the child process stdout so it never blocks on a full pipe.
+                    while (input.read(buffer) != -1) {
+                        // Intentionally discard output.
+                    }
                 }
-            }
+            }.logFailure("UbuntuDesktopSessionManager", "process.inputStream.use { input ->")
         }
         thread(name = "cnai-ubuntu-desktop-watch", isDaemon = true) {
-            runCatching { process.waitFor() }
+            runCatching { process.waitFor() }.logFailure("UbuntuDesktopSessionManager", "process.waitFor()")
             val ownsSession = synchronized(lock) {
                 if (active === session) {
                     active = null

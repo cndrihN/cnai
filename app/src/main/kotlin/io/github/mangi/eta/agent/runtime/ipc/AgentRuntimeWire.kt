@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime.ipc
 
+import io.github.mangi.eta.core.logFailure
+
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
 import io.github.mangi.eta.agent.model.AssistantScreenContextProjection
 
@@ -265,7 +267,7 @@ internal object AgentRuntimeWire {
         override fun close() {
             if (!closed.compareAndSet(false, true)) return
             textBundle?.let(AgentWireText::close)
-            images.forEach { image -> runCatching { image.fileDescriptor?.close() } }
+            images.forEach { image -> runCatching { image.fileDescriptor?.close() }.logFailure("AgentRuntimeWire", "image.fileDescriptor?.close()") }
         }
     }
 
@@ -487,7 +489,7 @@ internal object AgentRuntimeWire {
             return copy
         } catch (throwable: Throwable) {
             copiedImages.forEach { image ->
-                runCatching { image.getParcelableCompat<ParcelFileDescriptor>(KEY_IMAGE_FD)?.close() }
+                runCatching { image.getParcelableCompat<ParcelFileDescriptor>(KEY_IMAGE_FD)?.close() }.logFailure("AgentRuntimeWire", "image.getParcelableCompat<ParcelFileDescriptor>(KEY_IMAGE_FD)?.close()")
             }
             throw throwable
         }
@@ -500,7 +502,7 @@ internal object AgentRuntimeWire {
             bundle?.getParcelableArrayListCompat<Bundle>(KEY_IMAGES).orEmpty().forEach { image ->
                 image.getParcelableCompat<ParcelFileDescriptor>(KEY_IMAGE_FD)?.close()
             }
-        }
+        }.logFailure("AgentRuntimeWire", "bundle?.getParcelableArrayListCompat<Bundle>(KEY_IMAGES).orEmpty().fo...")
     }
 
     /** 只用于无文件描述符的旧协议读取。 */

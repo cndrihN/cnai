@@ -119,14 +119,17 @@ internal fun validateWebToolsSettings(
         }
         runCatching {
             ConfigurableWebBackends.deepSeekEndpoint(settings.deepSeek.baseUrl, "search")
-        }.getOrElse {
-            throw WebToolsValidationFailure(
-                AppStrings.get(
-                    R.string.ui_misc_web_deepseek_url_invalid,
-                    "DeepSeek Base URL 须为合法的 HTTP(S) 地址",
-                ),
-            )
-        }
+        }.fold(
+            onSuccess = {},
+            onFailure = {
+                throw WebToolsValidationFailure(
+                    AppStrings.get(
+                        R.string.ui_misc_web_deepseek_url_invalid,
+                        "DeepSeek Base URL 须为合法的 HTTP(S) 地址",
+                    ),
+                )
+            },
+        )
     }
     if (settings.searchBackend == WebToolBackend.CUSTOM) {
         val rawUrl = settings.customSearch.url.trim()
@@ -142,27 +145,33 @@ internal fun validateWebToolsSettings(
             .replace("{{query}}", "eta")
             .replace("{{raw_query}}", "eta")
             .replace("{{count}}", "5")
-        runCatching { WebHttpTransport.validateUrl(probeUrl) }.getOrElse {
-            throw WebToolsValidationFailure(
-                AppStrings.get(
-                    R.string.ui_misc_web_custom_search_url_invalid,
-                    "自定义搜索接口须为合法的 HTTP(S) 地址",
-                ),
-            )
-        }
+        runCatching { WebHttpTransport.validateUrl(probeUrl) }.fold(
+            onSuccess = {},
+            onFailure = {
+                throw WebToolsValidationFailure(
+                    AppStrings.get(
+                        R.string.ui_misc_web_custom_search_url_invalid,
+                        "自定义搜索接口须为合法的 HTTP(S) 地址",
+                    ),
+                )
+            },
+        )
         runCatching {
             ConfigurableWebBackends.parseCustomHeaders(
                 settings.customSearch.headersText,
                 credentials.customSearchApiKey,
             )
-        }.getOrElse {
-            throw WebToolsValidationFailure(
-                it.message ?: AppStrings.get(
-                    R.string.ui_misc_web_custom_search_headers_invalid,
-                    "自定义搜索请求头格式无效",
-                ),
-            )
-        }
+        }.fold(
+            onSuccess = {},
+            onFailure = {
+                throw WebToolsValidationFailure(
+                    it.message ?: AppStrings.get(
+                        R.string.ui_misc_web_custom_search_headers_invalid,
+                        "自定义搜索请求头格式无效",
+                    ),
+                )
+            },
+        )
     }
     if (settings.fetchBackend == WebToolBackend.CUSTOM) {
         val rawUrl = settings.customFetch.url.trim()
@@ -177,26 +186,32 @@ internal fun validateWebToolsSettings(
         val probeUrl = rawUrl
             .replace("{{url}}", "https%3A%2F%2Fexample.com")
             .replace("{{raw_url}}", "https://example.com")
-        runCatching { WebHttpTransport.validateUrl(probeUrl) }.getOrElse {
-            throw WebToolsValidationFailure(
-                AppStrings.get(
-                    R.string.ui_misc_web_custom_fetch_url_invalid,
-                    "自定义读取接口须为合法的 HTTP(S) 地址",
-                ),
-            )
-        }
+        runCatching { WebHttpTransport.validateUrl(probeUrl) }.fold(
+            onSuccess = {},
+            onFailure = {
+                throw WebToolsValidationFailure(
+                    AppStrings.get(
+                        R.string.ui_misc_web_custom_fetch_url_invalid,
+                        "自定义读取接口须为合法的 HTTP(S) 地址",
+                    ),
+                )
+            },
+        )
         runCatching {
             ConfigurableWebBackends.parseCustomHeaders(
                 settings.customFetch.headersText,
                 credentials.customFetchApiKey,
             )
-        }.getOrElse {
-            throw WebToolsValidationFailure(
-                it.message ?: AppStrings.get(
-                    R.string.ui_misc_web_custom_fetch_headers_invalid,
-                    "自定义读取请求头格式无效",
-                ),
-            )
-        }
+        }.fold(
+            onSuccess = {},
+            onFailure = {
+                throw WebToolsValidationFailure(
+                    it.message ?: AppStrings.get(
+                        R.string.ui_misc_web_custom_fetch_headers_invalid,
+                        "自定义读取请求头格式无效",
+                    ),
+                )
+            },
+        )
     }
 }

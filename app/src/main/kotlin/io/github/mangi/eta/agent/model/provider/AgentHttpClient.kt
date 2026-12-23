@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model.provider
 
+import io.github.mangi.eta.core.CleartextNetworkPolicy
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -38,6 +39,7 @@ internal object AgentHttpClient {
 
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .addInterceptor(CleartextNetworkPolicy.interceptor)
             .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .writeTimeout(WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS)

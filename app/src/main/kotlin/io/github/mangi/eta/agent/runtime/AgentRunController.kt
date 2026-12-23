@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.core.logFailure
+
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.ArrayDeque
@@ -36,7 +38,7 @@ internal class AgentRunController {
             pauseCondition.signalAll()
         }
         resources.forEach { resource ->
-            runCatching { resource.cancel() }
+            runCatching { resource.cancel() }.logFailure("AgentRunController", "resource.cancel()")
         }
     }
 

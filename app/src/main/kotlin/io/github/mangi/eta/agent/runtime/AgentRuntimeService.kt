@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.core.logFailure
+
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import android.annotation.SuppressLint
@@ -1167,11 +1169,11 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                     ?.apply { setReferenceCounted(false) }
             }.getOrNull()?.also { screenWakeLock = it }
             if (wakeLock != null && !wakeLock.isHeld) {
-                runCatching { wakeLock.acquire() }
+                runCatching { wakeLock.acquire() }.logFailure("AgentRuntimeService", "wakeLock.acquire()")
             }
         } else {
             screenWakeLock?.let { wakeLock ->
-                if (wakeLock.isHeld) runCatching { wakeLock.release() }
+                if (wakeLock.isHeld) runCatching { wakeLock.release() }.logFailure("AgentRuntimeService", "wakeLock.release()")
             }
         }
     }

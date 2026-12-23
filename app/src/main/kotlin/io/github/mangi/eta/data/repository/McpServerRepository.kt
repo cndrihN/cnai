@@ -1,5 +1,7 @@
 package io.github.mangi.eta.data.repository
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import androidx.room.withTransaction
 import io.github.mangi.eta.R
@@ -52,7 +54,7 @@ internal object McpServerRepository {
         try {
             dao().insert(added.toEntity())
         } catch (failure: Throwable) {
-            runCatching { secretStore.clear(added.id) }
+            runCatching { secretStore.clear(added.id) }.logFailure("McpServerRepository", "secretStore.clear(added.id)")
             throw failure
         }
         return added
@@ -86,7 +88,7 @@ internal object McpServerRepository {
         } catch (failure: Throwable) {
             if (changesSecret && secretStore != null) runCatching {
                 restoreSecrets(secretStore, previous.id, previousToken, previousOAuth)
-            }
+            }.logFailure("McpServerRepository", "restoreSecrets(secretStore, previous.id, previousToken, previousOAuth)")
             throw failure
         }
     }
@@ -130,7 +132,7 @@ internal object McpServerRepository {
                 AppStrings.get(R.string.repo_err_mcp_server_not_found, "MCP 服务器不存在")
             }
         } catch (failure: Throwable) {
-            runCatching { restoreSecrets(secretStore, previous.id, previousToken, previousOAuth) }
+            runCatching { restoreSecrets(secretStore, previous.id, previousToken, previousOAuth) }.logFailure("McpServerRepository", "restoreSecrets(secretStore, previous.id, previousToken, previousOAuth)")
             throw failure
         }
     }

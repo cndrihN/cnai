@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -670,7 +672,7 @@ private fun SettingsPageContent(
                             context.startActivity(
                                 Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
                             )
-                        }
+                        }.logFailure("SettingsScreen", "context.startActivity(")
                     },
                 )
                 if (prefs != null || hasConnectedFramework) {

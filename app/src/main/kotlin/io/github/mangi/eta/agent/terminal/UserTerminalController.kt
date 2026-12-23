@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.terminal
 
+import io.github.mangi.eta.core.logFailure
+
 import io.github.mangi.eta.core.AgentLogger
 import kotlin.concurrent.thread
 import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
@@ -135,7 +137,7 @@ internal class UserTerminalController(
             }
             val sessionId = "s${++nextSessionNumber}"
             newSession.waiterThread = thread(name = "user-terminal-waiter", isDaemon = true) {
-                runCatching { process.waitFor() }
+                runCatching { process.waitFor() }.logFailure("UserTerminalController", "process.waitFor()")
                 newSession.closed = true
                 processSupervisor.retireExitedProcess(process)
                 onSessionExit(sessionId)
@@ -250,11 +252,11 @@ internal class UserTerminalController(
     private fun closeSessionLocked(sessionId: String) {
         val current = sessions.remove(sessionId) ?: return
         current.closed = true
-        runCatching { current.process.outputStream.close() }
+        runCatching { current.process.outputStream.close() }.logFailure("UserTerminalController", "current.process.outputStream.close()")
         processSupervisor.terminateAndReap(current.process)
-        runCatching { current.stdoutThread.join(500) }
-        runCatching { current.stderrThread.join(500) }
-        runCatching { current.waiterThread.join(500) }
+        runCatching { current.stdoutThread.join(500) }.logFailure("UserTerminalController", "current.stdoutThread.join(500)")
+        runCatching { current.stderrThread.join(500) }.logFailure("UserTerminalController", "current.stderrThread.join(500)")
+        runCatching { current.waiterThread.join(500) }.logFailure("UserTerminalController", "current.waiterThread.join(500)")
         processSupervisor.unregisterProcess(current.process)
     }
 

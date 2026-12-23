@@ -1167,7 +1167,7 @@ class AgentAccessibilityService : AccessibilityService() {
         )
 
     fun globalActionResult(name: String): NodeActionResult {
-        val action = when (name.uppercase()) {
+        val action = when (name.uppercase(java.util.Locale.ROOT)) {
             "BACK" -> GLOBAL_ACTION_BACK
             "HOME" -> GLOBAL_ACTION_HOME
             "RECENTS" -> GLOBAL_ACTION_RECENTS

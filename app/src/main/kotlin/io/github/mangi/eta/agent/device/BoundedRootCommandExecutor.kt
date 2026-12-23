@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.device
 
+import io.github.mangi.eta.core.logFailure
+
 import io.github.mangi.eta.core.AgentLogger
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -109,13 +111,13 @@ internal class BoundedRootCommandExecutor(
 
     private fun terminate(process: Process) {
         if (process.isAlive) {
-            runCatching { process.destroy() }
-            runCatching { process.waitFor(250L, TimeUnit.MILLISECONDS) }
+            runCatching { process.destroy() }.logFailure("BoundedRootCommandExecutor", "process.destroy()")
+            runCatching { process.waitFor(250L, TimeUnit.MILLISECONDS) }.logFailure("BoundedRootCommandExecutor", "process.waitFor(250L, TimeUnit.MILLISECONDS)")
         }
-        if (process.isAlive) runCatching { process.destroyForcibly() }
-        runCatching { process.outputStream.close() }
-        runCatching { process.inputStream.close() }
-        runCatching { process.errorStream.close() }
+        if (process.isAlive) runCatching { process.destroyForcibly() }.logFailure("BoundedRootCommandExecutor", "process.destroyForcibly()")
+        runCatching { process.outputStream.close() }.logFailure("BoundedRootCommandExecutor", "process.outputStream.close()")
+        runCatching { process.inputStream.close() }.logFailure("BoundedRootCommandExecutor", "process.inputStream.close()")
+        runCatching { process.errorStream.close() }.logFailure("BoundedRootCommandExecutor", "process.errorStream.close()")
     }
 
     private fun InputStream.readBounded(maxBytes: Int): BoundedOutput {

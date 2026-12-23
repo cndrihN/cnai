@@ -1,5 +1,7 @@
 package io.github.mangi.eta.config
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.libxposed.service.XposedService
@@ -265,7 +267,7 @@ internal object Prefs {
             }
         }
         if (updateLocal) localEditor.commit()
-        if (updateRemote) runCatching { remoteEditor.commit() }
+        if (updateRemote) runCatching { remoteEditor.commit() }.logFailure("Prefs", "remoteEditor.commit()")
     }
 
     /** 将运行时工具名映射为工具列表中的主开关标识，确保同一能力的不同动作变体受同一开关约束。 */

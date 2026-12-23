@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.media
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -520,6 +522,6 @@ internal object AgentImageCodec {
                 .asSequence()
                 .filter { file -> file.isFile && file.lastModified() < cutoff }
                 .forEach { file -> file.delete() }
-        }
+        }.logFailure("AgentImageCodec", "directory.listFiles().orEmpty()")
     }
 }

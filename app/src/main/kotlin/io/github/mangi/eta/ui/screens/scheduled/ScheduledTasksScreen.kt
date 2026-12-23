@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.screens.scheduled
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -339,6 +341,6 @@ private fun openPrimaryHealthFix(context: Context, health: ScheduledTaskHealthSn
                 ScheduledTaskHealthChecker.appDetailsIntent(context)
             }
             context.startActivity(fallback)
-        }
+        }.logFailure("ScheduledTasksScreen", "val fallback = if (!health.ignoringBatteryOptimizations) {")
     }
 }

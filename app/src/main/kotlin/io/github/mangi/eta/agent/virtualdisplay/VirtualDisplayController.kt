@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.virtualdisplay
 
+import io.github.mangi.eta.core.logFailure
+
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
@@ -620,7 +622,7 @@ internal object VirtualDisplayController {
         } catch (_: Throwable) {
             // 单帧解码异常不影响后续帧流
         } finally {
-            runCatching { image.close() }
+            runCatching { image.close() }.logFailure("VirtualDisplayController", "image.close()")
         }
     }
 
@@ -641,7 +643,7 @@ internal object VirtualDisplayController {
                     }
                 }
             }
-        }
+        }.logFailure("VirtualDisplayController", "image.hardwareBuffer?.use { hb ->")
 
         val plane = image.planes.firstOrNull() ?: return null
         val buffer = plane.buffer ?: return null
@@ -706,7 +708,7 @@ internal object VirtualDisplayController {
                 CanvasRoutingPolicy.TRUSTED_INTERACTIVE_FLAGS,
             )
         }
-    }.getOrNull()
+    }.logFailure("VirtualDisplayController", "runCatching { HiddenApiBypass.addHiddenApiExemptions(\"Landroid/hardwa...")
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun createConfiguredVirtualDisplay(
@@ -915,7 +917,7 @@ internal object VirtualDisplayController {
                 width = point.x
                 height = point.y
             }
-        }
+        }.logFailure("VirtualDisplayController", "val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowM...")
         return Triple(width, height, density)
     }
 }

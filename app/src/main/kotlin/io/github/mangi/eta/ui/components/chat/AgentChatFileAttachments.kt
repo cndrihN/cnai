@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.components.chat
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -214,7 +216,7 @@ internal fun AgentAttachmentPickerButton(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
-            }
+            }.logFailure("AgentChatFileAttachments", "context.contentResolver.takePersistableUriPermission(")
             onAttachImage(uri.toString())
         }
     }

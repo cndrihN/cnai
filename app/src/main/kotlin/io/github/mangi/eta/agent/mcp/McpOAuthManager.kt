@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.mcp
 
+import io.github.mangi.eta.core.logFailure
+
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.core.AndroidAgentLogger
@@ -55,7 +57,7 @@ internal object McpOAuthManager {
 
     fun revokeBestEffort(credential: McpOAuthCredential?) {
         if (credential == null || credential.revocationEndpoint.isNullOrBlank()) return
-        runCatching { client.revoke(credential) }
+        runCatching { client.revoke(credential) }.logFailure("McpOAuthManager", "client.revoke(credential)")
     }
 
     private fun resolveOAuthToken(
@@ -79,7 +81,7 @@ internal object McpOAuthManager {
             }
             if (credential.refreshToken.isBlank()) {
                 if (credential.isAuthorized || !credential.needsReauthorization) {
-                    runCatching { McpServerRepository.saveOAuthCredential(serverId, credential.withoutTokens()) }
+                    runCatching { McpServerRepository.saveOAuthCredential(serverId, credential.withoutTokens()) }.logFailure("McpOAuthManager", "McpServerRepository.saveOAuthCredential(serverId, credential.withoutT...")
                 }
                 throw McpOAuthException(
                     "mcp_oauth_reauth_required",
@@ -91,7 +93,7 @@ internal object McpOAuthManager {
                 client.refresh(credential, controller)
             } catch (error: McpOAuthException) {
                 if (error.requiresReauthorization) {
-                    runCatching { McpServerRepository.saveOAuthCredential(serverId, credential.withoutTokens()) }
+                    runCatching { McpServerRepository.saveOAuthCredential(serverId, credential.withoutTokens()) }.logFailure("McpOAuthManager", "McpServerRepository.saveOAuthCredential(serverId, credential.withoutT...")
                 }
                 AndroidAgentLogger.warn("MCP OAuth token refresh failed: serverId=$serverId code=${error.code}")
                 throw error

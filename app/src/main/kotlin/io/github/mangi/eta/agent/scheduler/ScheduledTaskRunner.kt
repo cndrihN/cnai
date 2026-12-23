@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.scheduler
 
+import io.github.mangi.eta.core.logFailure
+
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.PowerManager
@@ -72,7 +74,7 @@ internal object ScheduledTaskRunner {
         scope.launch {
             runCatching {
                 AgentRuntimeClient(appContext, AndroidAgentLogger).cancelRun(active.runId)
-            }
+            }.logFailure("ScheduledTaskRunner", "AgentRuntimeClient(appContext, AndroidAgentLogger).cancelRun(active.r...")
             active.job.cancel()
         }
         return true
@@ -393,7 +395,7 @@ internal object ScheduledTaskRunner {
             execution?.timedOut?.set(true)
             runCatching {
                 AgentRuntimeClient(context, AndroidAgentLogger).cancelRun(runId)
-            }
+            }.logFailure("ScheduledTaskRunner", "AgentRuntimeClient(context, AndroidAgentLogger).cancelRun(runId)")
         }
         val runOutcome = try {
             AgentRuntimeClient(context, AndroidAgentLogger).run(request) { _ -> }
@@ -404,7 +406,7 @@ internal object ScheduledTaskRunner {
             is AgentRuntimeClient.RunOutcome.Completed -> runOutcome.result
             AgentRuntimeClient.RunOutcome.Detached -> {
                 // 定时任务执行器自身持有运行记录与看门狗，等待意外中断时显式取消孤儿运行，保持库与 Runtime 一致。
-                runCatching { AgentRuntimeClient(context, AndroidAgentLogger).cancelRun(runId) }
+                runCatching { AgentRuntimeClient(context, AndroidAgentLogger).cancelRun(runId) }.logFailure("ScheduledTaskRunner", "AgentRuntimeClient(context, AndroidAgentLogger).cancelRun(runId)")
                 AgentRuntimeWire.RunResult(
                     runId = runId,
                     ok = false,
@@ -618,7 +620,7 @@ internal object ScheduledTaskRunner {
         if (wakeLock == null) return
         runCatching {
             if (wakeLock.isHeld) wakeLock.release()
-        }
+        }.logFailure("ScheduledTaskRunner", "if (wakeLock.isHeld) wakeLock.release()")
     }
 
     private fun publishActiveTasks() {

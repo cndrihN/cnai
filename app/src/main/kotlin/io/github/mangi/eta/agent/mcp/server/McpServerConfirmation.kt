@@ -85,7 +85,7 @@ internal object McpServerConfirmation {
                     tierGrants[tier] = SystemClock.elapsedRealtime() + TIER_GRANT_MS
                     Outcome.ALLOWED
                 }
-                Decision.DENY -> Outcome.DENIED
+                Decision.DENY, null -> Outcome.DENIED
             }
         } finally {
             pending.remove(requestId)

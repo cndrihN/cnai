@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.overlay
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -61,7 +63,7 @@ internal object AgentHapticFeedback {
                 VibrationEffect.createPredefined(type.fallbackEffectId)
             }
             vibrator.vibrate(effect)
-        }
+        }.logFailure("AgentHapticFeedback", "val supportsPrimitive = vibrator")
     }
 
     @Suppress("DEPRECATION")

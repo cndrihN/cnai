@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.app
 
+import io.github.mangi.eta.core.logFailure
+
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -813,7 +815,7 @@ fun AgentAppRoot(
                                 "accessibility" -> {
                                     runCatching {
                                         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                                    }
+                                    }.logFailure("AgentAppRoot", "context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))")
                                 }
                                 "overlay" -> {
                                     runCatching {
@@ -823,7 +825,7 @@ fun AgentAppRoot(
                                                 Uri.parse("package:${context.packageName}")
                                             )
                                         )
-                                    }
+                                    }.logFailure("AgentAppRoot", "context.startActivity(")
                                 }
                                 "background" -> {
                                     if (RootAccess.isGranted && Build.MANUFACTURER.lowercase() in setOf("oppo", "realme", "oneplus")) {
@@ -839,7 +841,7 @@ fun AgentAppRoot(
                                     } else {
                                         runCatching {
                                             context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                                        }
+                                        }.logFailure("AgentAppRoot", "context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZAT...")
                                     }
                                 }
                                 "app_list" -> {
@@ -850,7 +852,7 @@ fun AgentAppRoot(
                                                 Uri.parse("package:${context.packageName}")
                                             )
                                         )
-                                    }
+                                    }.logFailure("AgentAppRoot", "context.startActivity(")
                                 }
                                 "location" -> {
                                     when (DeviceLocationProvider.accessState(context)) {
@@ -871,14 +873,14 @@ fun AgentAppRoot(
                                                         Uri.parse("package:${context.packageName}")
                                                     )
                                                 )
-                                            }
+                                            }.logFailure("AgentAppRoot", "context.startActivity(")
                                         }
                                         DeviceLocationProvider.AccessState.DISABLED -> {
                                             runCatching {
                                                 context.startActivity(
                                                     Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
                                                 )
-                                            }
+                                            }.logFailure("AgentAppRoot", "context.startActivity(")
                                         }
                                         DeviceLocationProvider.AccessState.AVAILABLE -> {
                                             permissionHealth.refreshPermissionHealth()
@@ -888,12 +890,12 @@ fun AgentAppRoot(
                                 "notification_history" -> {
                                     runCatching {
                                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                                    }
+                                    }.logFailure("AgentAppRoot", "context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SE...")
                                 }
                                 "usage_access" -> {
                                     runCatching {
                                         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                                    }
+                                    }.logFailure("AgentAppRoot", "context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))")
                                 }
                                 "notifications" -> {
                                     context.startActivity(

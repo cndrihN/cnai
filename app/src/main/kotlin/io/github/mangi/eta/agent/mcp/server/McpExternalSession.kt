@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.mcp.server
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import android.os.SystemClock
 import android.view.Display
@@ -96,7 +98,7 @@ internal class McpExternalSession(
         controller.cancel()
         tools.close()
         guiRun.close()
-        runCatching { releaseVirtualDisplayIfUnowned() }
+        runCatching { releaseVirtualDisplayIfUnowned() }.logFailure("McpExternalSession", "releaseVirtualDisplayIfUnowned()")
     }
 
     private fun beforeToolExecution(toolName: String): ToolExecutionDecision {

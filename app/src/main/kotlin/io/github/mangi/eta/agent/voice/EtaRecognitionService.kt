@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.voice
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -41,7 +43,7 @@ class EtaRecognitionService : RecognitionService() {
     override fun onStopListening(callback: Callback) {
         mainHandler.post {
             if (activeCallback === callback) {
-                runCatching { recognizer?.stopListening() }
+                runCatching { recognizer?.stopListening() }.logFailure("EtaRecognitionService", "recognizer?.stopListening()")
             }
         }
     }
@@ -49,7 +51,7 @@ class EtaRecognitionService : RecognitionService() {
     override fun onCancel(callback: Callback) {
         mainHandler.post {
             if (activeCallback === callback) {
-                runCatching { recognizer?.cancel() }
+                runCatching { recognizer?.cancel() }.logFailure("EtaRecognitionService", "recognizer?.cancel()")
                 releaseRecognizer(callback)
             }
         }
@@ -69,30 +71,30 @@ class EtaRecognitionService : RecognitionService() {
     }
 
     private fun notifyError(callback: Callback, error: Int) {
-        runCatching { callback.error(error) }
+        runCatching { callback.error(error) }.logFailure("EtaRecognitionService", "callback.error(error)")
     }
 
     private inner class ForwardingRecognitionListener(
         private val callback: Callback,
     ) : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle) {
-            runCatching { callback.readyForSpeech(params) }
+            runCatching { callback.readyForSpeech(params) }.logFailure("EtaRecognitionService", "callback.readyForSpeech(params)")
         }
 
         override fun onBeginningOfSpeech() {
-            runCatching { callback.beginningOfSpeech() }
+            runCatching { callback.beginningOfSpeech() }.logFailure("EtaRecognitionService", "callback.beginningOfSpeech()")
         }
 
         override fun onRmsChanged(rmsdB: Float) {
-            runCatching { callback.rmsChanged(rmsdB) }
+            runCatching { callback.rmsChanged(rmsdB) }.logFailure("EtaRecognitionService", "callback.rmsChanged(rmsdB)")
         }
 
         override fun onBufferReceived(buffer: ByteArray) {
-            runCatching { callback.bufferReceived(buffer) }
+            runCatching { callback.bufferReceived(buffer) }.logFailure("EtaRecognitionService", "callback.bufferReceived(buffer)")
         }
 
         override fun onEndOfSpeech() {
-            runCatching { callback.endOfSpeech() }
+            runCatching { callback.endOfSpeech() }.logFailure("EtaRecognitionService", "callback.endOfSpeech()")
         }
 
         override fun onError(error: Int) {
@@ -101,30 +103,30 @@ class EtaRecognitionService : RecognitionService() {
         }
 
         override fun onResults(results: Bundle) {
-            runCatching { callback.results(results) }
+            runCatching { callback.results(results) }.logFailure("EtaRecognitionService", "callback.results(results)")
             releaseRecognizer(callback)
         }
 
         override fun onPartialResults(partialResults: Bundle) {
-            runCatching { callback.partialResults(partialResults) }
+            runCatching { callback.partialResults(partialResults) }.logFailure("EtaRecognitionService", "callback.partialResults(partialResults)")
         }
 
         override fun onEvent(eventType: Int, params: Bundle) = Unit
 
         @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.TIRAMISU)
         override fun onSegmentResults(segmentResults: Bundle) {
-            runCatching { callback.segmentResults(segmentResults) }
+            runCatching { callback.segmentResults(segmentResults) }.logFailure("EtaRecognitionService", "callback.segmentResults(segmentResults)")
         }
 
         @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.TIRAMISU)
         override fun onEndOfSegmentedSession() {
-            runCatching { callback.endOfSegmentedSession() }
+            runCatching { callback.endOfSegmentedSession() }.logFailure("EtaRecognitionService", "callback.endOfSegmentedSession()")
             releaseRecognizer(callback)
         }
 
         @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         override fun onLanguageDetection(results: Bundle) {
-            runCatching { callback.languageDetection(results) }
+            runCatching { callback.languageDetection(results) }.logFailure("EtaRecognitionService", "callback.languageDetection(results)")
         }
     }
 }

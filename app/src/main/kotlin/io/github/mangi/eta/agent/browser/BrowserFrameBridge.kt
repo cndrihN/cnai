@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.browser
 
+import io.github.mangi.eta.core.logFailure
+
 import android.net.Uri
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
@@ -69,7 +71,7 @@ internal class BrowserFrameBridge {
                 setOf("*"),
             )
             attached = true
-        }
+        }.logFailure("BrowserFrameBridge", "WebViewCompat.addWebMessageListener(")
     }
 
     fun onMainNavigationStarted() {

@@ -246,4 +246,15 @@
     <string name="speech_account_voice_cat_designed">音色設計</string>
     <string name="speech_account_voice_cat_system">系統音色</string>
     <string name="speech_account_voice_cat_other">其他</string>
+  <string name="speech_voice_openai_alloy">Alloy</string>
+  <string name="speech_voice_openai_ash">Ash</string>
+  <string name="speech_voice_openai_ballad">Ballad</string>
+  <string name="speech_voice_openai_coral">Coral</string>
+  <string name="speech_voice_openai_echo">Echo</string>
+  <string name="speech_voice_openai_fable">Fable</string>
+  <string name="speech_voice_openai_nova">Nova</string>
+  <string name="speech_voice_openai_onyx">Onyx</string>
+  <string name="speech_voice_openai_sage">Sage</string>
+  <string name="speech_voice_openai_shimmer">Shimmer</string>
+  <string name="speech_voice_openai_verse">Verse</string>
 </resources>

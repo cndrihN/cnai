@@ -1,4 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+    <!--
+        Platform cleartext is retained for two reasons:
+        1) Android domain configs cannot express RFC1918/link-local CIDR ranges,
+           but user-configured LAN model endpoints (Ollama, LM Studio, etc.) and
+           the local MCP server rely on private addresses.
+        2) The agent browser allows user-directed http:// navigation.
+
+        All API, model, OAuth and download traffic through AgentHttpClient.client
+        is enforced by CleartextNetworkPolicy, which rejects cleartext to any
+        non-loopback, non-private host. Browser WebView disables file/content
+        access and active mixed content in BrowserWebViewController.
+    -->
     <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain>localhost</domain>
+        <domain>127.0.0.1</domain>
+        <domain>[::1]</domain>
+        <domain>*.local</domain>
+        <domain>*.localhost</domain>
+    </domain-config>
 </network-security-config>

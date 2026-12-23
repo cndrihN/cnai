@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.scheduler
 
+import io.github.mangi.eta.core.logFailure
+
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -28,7 +30,7 @@ internal object ScheduledTaskAlarmScheduler {
         val pendingIntent = buildAlarmPendingIntent(appContext)
 
         if (nextTask == null || nextTask.nextRunAt == null) {
-            runCatching { alarmManager.cancel(pendingIntent) }
+            runCatching { alarmManager.cancel(pendingIntent) }.logFailure("ScheduledTaskAlarmScheduler", "alarmManager.cancel(pendingIntent)")
             return
         }
 
@@ -52,7 +54,7 @@ internal object ScheduledTaskAlarmScheduler {
             AndroidAgentLogger.warn("Exact alarm denied, falling back to inexact: type=${security.safeLogType()}")
             runCatching {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-            }
+            }.logFailure("ScheduledTaskAlarmScheduler", "alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt,...")
         } catch (failure: RuntimeException) {
             AndroidAgentLogger.warn("Scheduled task alarm sync failed: type=${failure.safeLogType()}")
         }

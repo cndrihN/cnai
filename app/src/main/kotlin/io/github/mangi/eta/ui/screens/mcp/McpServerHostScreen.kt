@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.screens.mcp
 
+import io.github.mangi.eta.core.logFailure
+
 import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipDescription
@@ -407,7 +409,7 @@ internal fun McpServerHostScreen(
                                         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                                             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
                                     )
-                                }
+                                }.logFailure("McpServerHostScreen", "context.startActivity(")
                             },
                         )
                     }

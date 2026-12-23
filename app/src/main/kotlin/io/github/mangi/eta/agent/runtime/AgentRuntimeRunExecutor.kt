@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityKeeper
@@ -744,10 +746,10 @@ internal class AgentRuntimeRunExecutor(
             } catch (_: Exception) {
                 // 收尾标记失败不影响后续资源释放。
             }
-            runCatching { toolsBinding?.close() }
-            runCatching { toolExecutor?.close() }
-            runCatching { guiRun?.close() }
-            runCatching { browserBinding?.close() }
+            runCatching { toolsBinding?.close() }.logFailure("AgentRuntimeRunExecutor", "toolsBinding?.close()")
+            runCatching { toolExecutor?.close() }.logFailure("AgentRuntimeRunExecutor", "toolExecutor?.close()")
+            runCatching { guiRun?.close() }.logFailure("AgentRuntimeRunExecutor", "guiRun?.close()")
+            runCatching { browserBinding?.close() }.logFailure("AgentRuntimeRunExecutor", "browserBinding?.close()")
         }
 
         if (cancelled && session.isTerminal) {

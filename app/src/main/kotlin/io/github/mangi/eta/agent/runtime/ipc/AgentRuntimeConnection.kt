@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime.ipc
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -197,7 +199,7 @@ internal object AgentRuntimeConnection {
             currentContext
         }
         if (context != null) {
-            runCatching { context.unbindService(serviceConnection) }
+            runCatching { context.unbindService(serviceConnection) }.logFailure("AgentRuntimeConnection", "context.unbindService(serviceConnection)")
         }
     }
 

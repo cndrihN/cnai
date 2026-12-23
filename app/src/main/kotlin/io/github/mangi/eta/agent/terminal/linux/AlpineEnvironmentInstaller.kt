@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.terminal.linux
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import android.os.Build
 import io.github.mangi.eta.R
@@ -499,9 +501,9 @@ internal object InstallerShellRunner {
                         }
                     }
                 }
-            }
+            }.logFailure("AlpineEnvironmentInstaller", "process.inputStream.use { input ->")
         }
-        runCatching { process.outputStream.close() }
+        runCatching { process.outputStream.close() }.logFailure("AlpineEnvironmentInstaller", "process.outputStream.close()")
         try {
             val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
             if (!finished) {

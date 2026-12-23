@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.browser
 
+import io.github.mangi.eta.core.logFailure
+
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.net.Uri
@@ -84,13 +86,16 @@ internal object BrowserWebViewController {
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            allowFileAccess = true
-            allowContentAccess = true
+            // Local file/content URLs are not part of the browser's allowed schemes;
+            // keep file and content access disabled to avoid local resource exposure.
+            allowFileAccess = false
+            allowContentAccess = false
             javaScriptCanOpenWindowsAutomatically = true
             setSupportMultipleWindows(true)
             mediaPlaybackRequiresUserGesture = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            safeBrowsingEnabled = false
+            // Block active mixed content (scripts, iframes) while allowing passive media.
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            safeBrowsingEnabled = true
             useWideViewPort = true
             loadWithOverviewMode = true
             setSupportZoom(true)
@@ -103,7 +108,7 @@ internal object BrowserWebViewController {
         runCatching {
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
-        }
+        }.logFailure("BrowserWebViewController", "CookieManager.getInstance().setAcceptCookie(true)")
     }
 
     fun applyViewportAndUserAgent(view: WebView, mode: BrowserViewportMode) {
@@ -133,7 +138,7 @@ internal object BrowserWebViewController {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO)) {
                 WebViewCompat.setAudioMuted(view, muted)
             }
-        }
+        }.logFailure("BrowserWebViewController", "if (WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO)) {")
     }
 
     fun logicalViewportPx(mode: BrowserViewportMode, metrics: DisplayMetrics): Pair<Int, Int> = when (mode) {
@@ -239,7 +244,7 @@ internal object BrowserWebViewController {
                 ProfileStore.getInstance().getOrCreateProfile(profileName)
                 WebViewCompat.setProfile(view, profileName)
             }
-        }
+        }.logFailure("BrowserWebViewController", "if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {")
     }
 
     private fun applyOffscreenPreRaster(view: WebView) {
@@ -247,7 +252,7 @@ internal object BrowserWebViewController {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.OFF_SCREEN_PRERASTER)) {
                 WebSettingsCompat.setOffscreenPreRaster(view.settings, true)
             }
-        }
+        }.logFailure("BrowserWebViewController", "if (WebViewFeature.isFeatureSupported(WebViewFeature.OFF_SCREEN_PRERA...")
     }
 
     private fun applyUserAgentMetadata(settings: WebSettings, mode: BrowserViewportMode) {
@@ -268,7 +273,7 @@ internal object BrowserWebViewController {
                 runCatching { builder.setFormFactors(listOf(UserAgentMetadata.FORM_FACTOR_MOBILE)) }.getOrNull()
             }
             WebSettingsCompat.setUserAgentMetadata(settings, builder.build())
-        }
+        }.logFailure("BrowserWebViewController", "if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_META...")
     }
 
     /**

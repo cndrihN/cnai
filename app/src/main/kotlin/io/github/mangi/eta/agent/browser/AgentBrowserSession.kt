@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.browser
 
+import io.github.mangi.eta.core.logFailure
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.MutableContextWrapper
@@ -241,7 +243,7 @@ internal class AgentBrowserSession(
                     lastAgentToolCallId = toolCallId
                     publishSnapshotOnMain()
                 }
-            }
+            }.logFailure("AgentBrowserSession", "callOnMain {")
         }
         return result
     }
@@ -340,7 +342,7 @@ internal class AgentBrowserSession(
         navigationGeneration.incrementAndGet()
         currentLoadWaiter?.complete(LoadOutcome(false, "CANCELLED", "操作已取消"))
         mainHandler.post {
-            runCatching { webView?.stopLoading() }
+            runCatching { webView?.stopLoading() }.logFailure("AgentBrowserSession", "webView?.stopLoading()")
             pendingMainNavigationAtMs = 0L
             currentLoading = false
             currentPageVisible = committedMainFrameUrl.isNotBlank()
@@ -446,14 +448,14 @@ internal class AgentBrowserSession(
             idlePaused = paused
             runCatching {
                 if (paused) view.onPause() else view.onResume()
-            }.getOrNull()
+            }.logFailure("AgentBrowserSession", "if (paused) view.onPause() else view.onResume()")
         }
     }
 
     private fun resumeWebViewIfPausedOnMain(view: WebView) {
         if (!idlePaused) return
         idlePaused = false
-        runCatching { view.onResume() }.getOrNull()
+        runCatching { view.onResume() }.logFailure("AgentBrowserSession", "view.onResume()")
     }
 
     /** 对话结束后在主线程安全回收空闲页面，不打断进行中的任务、待处理弹窗或用户接管。 */
@@ -666,7 +668,7 @@ internal class AgentBrowserSession(
 
                 // 非活体 GPU 直通时，在关键动作后异步刷新一次内存预览帧，保持手机/平板预览最新。
                 if (!liveSurfaceHost.isActive && action in FRAME_REFRESH_ACTIONS) {
-                    runCatching { refreshLiveFrame() }
+                    runCatching { refreshLiveFrame() }.logFailure("AgentBrowserSession", "refreshLiveFrame()")
                 }
                 result
             } finally {
@@ -1789,7 +1791,7 @@ internal class AgentBrowserSession(
         if (snapshots.value.isLoading) {
             navigationGeneration.incrementAndGet()
             pendingMainNavigationAtMs = 0L
-            mainHandler.post { runCatching { webView?.stopLoading() } }
+            mainHandler.post { runCatching { webView?.stopLoading() }.logFailure("AgentBrowserSession", "webView?.stopLoading()") }
             throw BrowserFailure("ACTION_TIMEOUT", "网页操作后的页面加载超时", "timeout")
         }
         if (currentUrl != beforeUrl && currentTitle.isBlank() && pendingDialogHandle == null) {
@@ -2019,10 +2021,10 @@ internal class AgentBrowserSession(
         liveSurfaceHost.detachOnMain(view)
         frameBridge.detach()
         (view.parent as? ViewGroup)?.removeView(view)
-        runCatching { view.stopLoading() }
-        runCatching { view.clearHistory() }
-        runCatching { view.clearFormData() }
-        runCatching { view.destroy() }
+        runCatching { view.stopLoading() }.logFailure("AgentBrowserSession", "view.stopLoading()")
+        runCatching { view.clearHistory() }.logFailure("AgentBrowserSession", "view.clearHistory()")
+        runCatching { view.clearFormData() }.logFailure("AgentBrowserSession", "view.clearFormData()")
+        runCatching { view.destroy() }.logFailure("AgentBrowserSession", "view.destroy()")
         webView = null
         contextWrapper = null
     }
@@ -2084,7 +2086,7 @@ internal class AgentBrowserSession(
                 operationEpoch.incrementAndGet()
                 activeOperationEpoch = 0L
             }
-            mainHandler.post { runCatching { view.stopLoading() } }
+            mainHandler.post { runCatching { view.stopLoading() }.logFailure("AgentBrowserSession", "view.stopLoading()") }
             throw BrowserFailure("SCRIPT_TIMEOUT", "网页响应超时", "timeout")
         } catch (error: ExecutionException) {
             throw error.cause ?: error
@@ -2229,7 +2231,7 @@ internal class AgentBrowserSession(
                     currentError = message
                     publishSnapshotOnMain()
                 }
-            }
+            }.logFailure("AgentBrowserSession", "callOnMain {")
         }
         return errorResult(
             action = action,
@@ -2362,7 +2364,7 @@ internal class AgentBrowserSession(
             if (webView !== view) return
             pendingMainNavigationAtMs = 0L
             if (viewportMode == BrowserViewportMode.DESKTOP) {
-                runCatching { view.evaluateJavascript(BrowserWebViewController.DESKTOP_VIEWPORT_META_SCRIPT, null) }.getOrNull()
+                runCatching { view.evaluateJavascript(BrowserWebViewController.DESKTOP_VIEWPORT_META_SCRIPT, null) }.logFailure("AgentBrowserSession", "view.evaluateJavascript(BrowserWebViewController.DESKTOP_VIEWPORT_MET...")
             }
             currentUrl = url.orEmpty()
             currentHost = hostOf(currentUrl)
@@ -2378,7 +2380,7 @@ internal class AgentBrowserSession(
         override fun onPageCommitVisible(view: WebView, url: String?) {
             if (webView !== view) return
             if (viewportMode == BrowserViewportMode.DESKTOP) {
-                runCatching { view.evaluateJavascript(BrowserWebViewController.DESKTOP_VIEWPORT_META_SCRIPT, null) }.getOrNull()
+                runCatching { view.evaluateJavascript(BrowserWebViewController.DESKTOP_VIEWPORT_META_SCRIPT, null) }.logFailure("AgentBrowserSession", "view.evaluateJavascript(BrowserWebViewController.DESKTOP_VIEWPORT_MET...")
             }
             committedMainFrameUrl = url.orEmpty()
             currentPageVisible = true
@@ -2539,7 +2541,7 @@ internal class AgentBrowserSession(
                 } else if (jsResult != null) {
                     if (accept) jsResult.confirm() else jsResult.cancel()
                 }
-            }
+            }.logFailure("AgentBrowserSession", "if (promptResult != null) {")
         }
     }
 

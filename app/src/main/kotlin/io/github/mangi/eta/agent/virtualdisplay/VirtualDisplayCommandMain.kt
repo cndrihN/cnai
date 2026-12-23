@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.virtualdisplay
 
+import io.github.mangi.eta.core.logFailure
+
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
@@ -141,7 +143,7 @@ internal object VirtualDisplayCommandMain {
 
         val displayId = virtualDisplay.display?.displayId ?: Display.INVALID_DISPLAY
         if (displayId <= 0) {
-            runCatching { virtualDisplay.release() }
+            runCatching { virtualDisplay.release() }.logFailure("VirtualDisplayCommandMain", "virtualDisplay.release()")
             surface.release()
             println(RESULT_PREFIX + JSONObject().put("ok", false).put("code", "INVALID_DISPLAY_ID"))
             exitProcess(1)
@@ -213,8 +215,8 @@ internal object VirtualDisplayCommandMain {
         val surf = retainedSurface
         retainedVirtualDisplay = null
         retainedSurface = null
-        runCatching { vd?.release() }
-        runCatching { surf?.release() }
+        runCatching { vd?.release() }.logFailure("VirtualDisplayCommandMain", "vd?.release()")
+        runCatching { surf?.release() }.logFailure("VirtualDisplayCommandMain", "surf?.release()")
     }
 
     private fun exemptHiddenApis() {
@@ -225,7 +227,7 @@ internal object VirtualDisplayCommandMain {
                 "Landroid/hardware/display/",
                 "Landroid/app/",
             )
-        }
+        }.logFailure("VirtualDisplayCommandMain", "HiddenApiBypass.addHiddenApiExemptions(")
     }
 
     @Suppress("DEPRECATION")
@@ -234,7 +236,7 @@ internal object VirtualDisplayCommandMain {
             if (Process.myUid() == Process.ROOT_UID) {
                 android.system.Os.setuid(Process.SYSTEM_UID)
             }
-        }
+        }.logFailure("VirtualDisplayCommandMain", "if (Process.myUid() == Process.ROOT_UID) {")
     }
 
     private fun applyDisplayImePolicyHide(displayId: Int): CanvasRoutingPolicy.ImePolicyCheckResult {
@@ -287,7 +289,7 @@ internal object VirtualDisplayCommandMain {
                 val inst = cls.getMethod("create").invoke(null)
                 cls.getMethod("setInstance", cls).invoke(null, inst)
             }
-        }
+        }.logFailure("VirtualDisplayCommandMain", "val cls = Class.forName(\"com.android.internal.os.ApplicationSharedMem...")
     }
 
     private fun acquireSurfaceFromApp(userId: Int, surfaceToken: String): Surface? {
@@ -349,7 +351,7 @@ internal object VirtualDisplayCommandMain {
                     binderToken,
                     userId,
                 )
-            }
+            }.logFailure("VirtualDisplayCommandMain", "iActivityManager.getMethod(")
         }
     }
 

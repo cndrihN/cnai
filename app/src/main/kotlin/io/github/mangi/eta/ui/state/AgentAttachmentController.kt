@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.state
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -107,7 +109,7 @@ internal class AgentAttachmentController(
                             selectedUri,
                             Intent.FLAG_GRANT_READ_URI_PERMISSION,
                         )
-                    }
+                    }.logFailure("AgentAttachmentController", "appContext.contentResolver.releasePersistableUriPermission(")
                 }
             }
         }
@@ -285,7 +287,7 @@ internal class AgentAttachmentController(
 
     private fun deleteStagedAttachmentIfLocal(reference: String) {
         if (reference.startsWith("/")) {
-            runCatching { File(reference).delete() }
+            runCatching { File(reference).delete() }.logFailure("AgentAttachmentController", "File(reference).delete()")
         }
     }
 

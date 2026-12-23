@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.terminal
 
+import io.github.mangi.eta.core.logFailure
+
 import io.github.mangi.eta.core.AgentLogger
 
 import android.content.Context
@@ -501,11 +503,11 @@ internal class DetachedTaskSupervisor(
         }
         val finished = runCatching { process.waitFor(timeoutSeconds, TimeUnit.SECONDS) }.getOrDefault(false)
         if (!finished) {
-            runCatching { process.destroyForcibly() }
-            runCatching { reader.join(500) }
+            runCatching { process.destroyForcibly() }.logFailure("DetachedTaskSupervisor", "process.destroyForcibly()")
+            runCatching { reader.join(500) }.logFailure("DetachedTaskSupervisor", "reader.join(500)")
             return OneShotShellResult(-2, output.bytes(), "命令执行超时".toByteArray())
         }
-        runCatching { reader.join(500) }
+        runCatching { reader.join(500) }.logFailure("DetachedTaskSupervisor", "reader.join(500)")
         return OneShotShellResult(process.exitValue(), output.bytes(), ByteArray(0))
     }
 

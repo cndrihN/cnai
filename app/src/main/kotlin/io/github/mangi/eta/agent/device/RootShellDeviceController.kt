@@ -1591,12 +1591,38 @@ internal class RootShellDeviceController(
             .toString()
 
     private fun matches(value: String, needle: String, matchMode: String): Boolean =
-        when (matchMode.lowercase()) {
+        when (matchMode.lowercase(java.util.Locale.ROOT)) {
             "exact" -> value == needle
             "prefix" -> value.startsWith(needle)
-            "regex" -> runCatching { Regex(needle).containsMatchIn(value) }.getOrDefault(false)
+            "regex" -> matchesBoundedRegex(value, needle)
             else -> value.contains(needle, ignoreCase = true)
         }
+
+    /**
+     * Model-supplied regexes must not be able to hang the UI thread via
+     * catastrophic backtracking. Bound both pattern length and match duration.
+     */
+    private fun matchesBoundedRegex(value: String, needle: String): Boolean {
+        if (needle.length > 256) return false
+        val regex = runCatching { Regex(needle) }.getOrNull() ?: return false
+        val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(50)
+        val boundedInput = object : CharSequence {
+            override val length: Int get() = value.length
+            override fun get(index: Int): Char {
+                if (System.nanoTime() > deadlineNs) throw BoundedRegexTimeout()
+                return value[index]
+            }
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                value.substring(startIndex, endIndex)
+        }
+        return try {
+            regex.containsMatchIn(boundedInput)
+        } catch (_: BoundedRegexTimeout) {
+            false
+        }
+    }
+
+    private class BoundedRegexTimeout : RuntimeException()
 
     private fun AgentAccessibilityService.UiNode.toUiNode(): UiNode =
         UiNode(

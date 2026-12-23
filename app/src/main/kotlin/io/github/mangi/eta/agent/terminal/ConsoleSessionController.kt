@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.terminal
 
+import io.github.mangi.eta.core.logFailure
+
 import io.github.mangi.eta.core.AgentLogger
 import kotlin.concurrent.thread
 import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
@@ -131,7 +133,7 @@ internal class ConsoleSessionController(
                 }
             }
             newSession.waiterThread = thread(name = "console-pty-waiter", isDaemon = true) {
-                runCatching { process.waitFor() }
+                runCatching { process.waitFor() }.logFailure("ConsoleSessionController", "process.waitFor()")
                 newSession.closed = true
                 processSupervisor.retireExitedProcess(process)
                 onExit(sessionId)
@@ -143,7 +145,7 @@ internal class ConsoleSessionController(
             runCatching {
                 process.outputStream.write(PtyInputFrames.data(bootstrap.toByteArray(Charsets.UTF_8)))
                 process.outputStream.flush()
-            }
+            }.logFailure("ConsoleSessionController", "process.outputStream.write(PtyInputFrames.data(bootstrap.toByteArray(...")
             logger.info("Console action=open outcome=succeeded environment=${environment.wireName} cols=$cols rows=$rows")
             return OpenResult.Ready(sessionId)
         }
@@ -174,7 +176,7 @@ internal class ConsoleSessionController(
                 current.process.outputStream.write(frames)
                 current.process.outputStream.flush()
             }
-        }
+        }.logFailure("ConsoleSessionController", "// 帧必须整体写入，并发写者交错会破坏原生侧的帧边界。")
     }
 
     /** 关闭单个会话；只回收该进程树，不影响其它会话，也不触发 supervisor 全局关闭。 */
@@ -194,10 +196,10 @@ internal class ConsoleSessionController(
     private fun closeSessionLocked(sessionId: String) {
         val current = sessions.remove(sessionId) ?: return
         current.closed = true
-        runCatching { current.process.outputStream.close() }
+        runCatching { current.process.outputStream.close() }.logFailure("ConsoleSessionController", "current.process.outputStream.close()")
         processSupervisor.terminateAndReap(current.process)
-        runCatching { current.readerThread.join(500) }
-        runCatching { current.waiterThread.join(500) }
+        runCatching { current.readerThread.join(500) }.logFailure("ConsoleSessionController", "current.readerThread.join(500)")
+        runCatching { current.waiterThread.join(500) }.logFailure("ConsoleSessionController", "current.waiterThread.join(500)")
         processSupervisor.unregisterProcess(current.process)
     }
 

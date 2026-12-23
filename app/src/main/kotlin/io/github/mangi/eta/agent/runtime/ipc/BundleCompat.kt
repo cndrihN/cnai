@@ -17,5 +17,7 @@ internal inline fun <reified T : Parcelable> Bundle.getParcelableArrayListCompat
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         getParcelableArrayList(key, T::class.java)
     } else {
-        getParcelableArrayList<Parcelable>(key) as? ArrayList<T>
+        getParcelableArrayList<Parcelable>(key)
+            ?.filterIsInstance<T>()
+            ?.let(::ArrayList)
     }

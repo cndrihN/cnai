@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.imagegen
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -156,8 +158,8 @@ internal object GeneratedImageStore {
                 return newRecords
             }
         } catch (throwable: Throwable) {
-            staged.forEach { (tempFile, _, _) -> runCatching { if (tempFile.exists()) tempFile.delete() } }
-            committedFiles.forEach { file -> runCatching { if (file.exists()) file.delete() } }
+            staged.forEach { (tempFile, _, _) -> runCatching { if (tempFile.exists()) tempFile.delete() }.logFailure("GeneratedImageStore", "if (tempFile.exists()) tempFile.delete()") }
+            committedFiles.forEach { file -> runCatching { if (file.exists()) file.delete() }.logFailure("GeneratedImageStore", "if (file.exists()) file.delete()") }
             if (throwable is RuntimeException) throw throwable
             throw IOException(
                 AppStrings.get(R.string.imagegen_store_error_save_local_failed, "保存生成图片到本地失败"),
@@ -189,7 +191,7 @@ internal object GeneratedImageStore {
                 .orEmpty()
                 .map { file ->
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    runCatching { BitmapFactory.decodeFile(file.absolutePath, bounds) }
+                    runCatching { BitmapFactory.decodeFile(file.absolutePath, bounds) }.logFailure("GeneratedImageStore", "BitmapFactory.decodeFile(file.absolutePath, bounds)")
                     GeneratedImageRecord(
                         id = file.nameWithoutExtension,
                         filePath = file.absolutePath,
@@ -252,7 +254,7 @@ internal object GeneratedImageStore {
                 .orEmpty()
             val remaining = readIndexLocked(dir).filter { it.filePath in survivors }
             val survivorIds = remaining.mapTo(HashSet()) { it.id }
-            runCatching { writeIndexAtomicLocked(dir, remaining) }
+            runCatching { writeIndexAtomicLocked(dir, remaining) }.logFailure("GeneratedImageStore", "writeIndexAtomicLocked(dir, remaining)")
             latestBySession.entries.removeIf { it.value !in survivorIds }
             removed
         }
@@ -303,7 +305,7 @@ internal object GeneratedImageStore {
             runCatching { resolver.delete(uri, null, null) }
             throw throwable
         }
-    }
+    }.logFailure("GeneratedImageStore", "val (bytes, mimeType) = decodeSourceBytes(source)")
 
     fun shareImage(context: Context, source: String): Result<Unit> = runCatching {
         val appContext = context.applicationContext
@@ -340,7 +342,7 @@ internal object GeneratedImageStore {
         cacheDir.listFiles()
             ?.sortedByDescending { it.lastModified() }
             ?.drop(6)
-            ?.forEach { runCatching { it.delete() } }
+            ?.forEach { runCatching { it.delete() }.logFailure("GeneratedImageStore", "it.delete()") }
         val ext = extensionForMime(mimeType)
         val tempFile = File(cacheDir, "share_${System.currentTimeMillis()}.$ext")
         tempFile.writeBytes(bytes)

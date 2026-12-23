@@ -27,7 +27,6 @@ class UbuntuDesktopActivity : ComponentActivity() {
             )
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.databaseEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             webViewClient = WebViewClient()

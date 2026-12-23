@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.terminal
 
+import io.github.mangi.eta.core.logFailure
+
 import io.github.mangi.eta.core.AgentLogger
 import io.github.mangi.eta.agent.tool.requiredText
 import java.io.File
@@ -184,7 +186,7 @@ internal class RootShellTerminalController(
             process.errorStream.use { input -> stderr.readFrom(input) }
         }
         session.waiterThread = thread(name = "agent-terminal-session-waiter-$id", isDaemon = true) {
-            runCatching { process.waitFor() }
+            runCatching { process.waitFor() }.logFailure("RootShellTerminalController", "process.waitFor()")
             processSupervisor.retireExitedProcess(process)
         }
         if (!processSupervisor.transferActiveProcess(process) {
@@ -400,11 +402,11 @@ internal class RootShellTerminalController(
     private fun closeSession(id: String): Boolean {
         val session = synchronized(sessions) { sessions.remove(id) } ?: return false
         session.closed = true
-        runCatching { session.process.outputStream.close() }
+        runCatching { session.process.outputStream.close() }.logFailure("RootShellTerminalController", "session.process.outputStream.close()")
         processSupervisor.terminateAndReap(session.process)
-        runCatching { session.stdoutThread.join(500) }
-        runCatching { session.stderrThread.join(500) }
-        runCatching { session.waiterThread.join(500) }
+        runCatching { session.stdoutThread.join(500) }.logFailure("RootShellTerminalController", "session.stdoutThread.join(500)")
+        runCatching { session.stderrThread.join(500) }.logFailure("RootShellTerminalController", "session.stderrThread.join(500)")
+        runCatching { session.waiterThread.join(500) }.logFailure("RootShellTerminalController", "session.waiterThread.join(500)")
         processSupervisor.unregisterProcess(session.process)
         return true
     }

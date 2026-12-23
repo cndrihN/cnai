@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.terminal.linux
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import android.os.Build
 import io.github.mangi.eta.agent.terminal.TerminalEnvironment
@@ -154,7 +156,7 @@ internal class UbuntuEnvironmentInstaller(
                         java.nio.file.attribute.PosixFilePermission.OTHERS_EXECUTE,
                     ),
                 )
-            }
+            }.logFailure("UbuntuEnvironmentInstaller", "Files.setPosixFilePermissions(")
 
             val resolv = File(staging, "etc/resolv.conf")
             Files.deleteIfExists(resolv.toPath())

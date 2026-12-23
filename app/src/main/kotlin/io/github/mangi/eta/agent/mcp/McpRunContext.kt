@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.mcp
 
+import io.github.mangi.eta.core.logFailure
+
 import android.util.Base64
 import io.github.mangi.eta.agent.model.catalog.AgentToolSchema
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
@@ -196,7 +198,7 @@ internal class McpToolExecutor(
             closed = true
             clients.values.toList().also { clients.clear() }
         }
-        closing.forEach { runCatching { it.close() } }
+        closing.forEach { runCatching { it.close() }.logFailure("McpRunContext", "it.close()") }
     }
 
     private fun executeCatalogSearch(argumentsJson: String): AgentModelClient.ToolResult {
@@ -427,7 +429,7 @@ internal class RoutingToolExecutor(
         if (mcp.contains(toolCall.name)) mcp.execute(toolCall) else local.execute(toolCall)
 
     override fun close() {
-        runCatching { mcp.close() }
-        (local as? AutoCloseable)?.let { runCatching { it.close() } }
+        runCatching { mcp.close() }.logFailure("McpRunContext", "mcp.close()")
+        (local as? AutoCloseable)?.let { runCatching { it.close() }.logFailure("McpRunContext", "it.close()") }
     }
 }

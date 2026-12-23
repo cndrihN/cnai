@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.voice.tts
 
+import io.github.mangi.eta.core.logFailure
+
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.SpeechCredentials
@@ -186,7 +188,7 @@ private suspend fun streamDoubao(
                         onAudio(frame.payload)
                     }
                     DoubaoTtsCodec.SESSION_FINISHED -> {
-                        runCatching { socket.binary(DoubaoTtsCodec.encode(DoubaoTtsCodec.FINISH_CONNECTION, null, "{}")) }
+                        runCatching { socket.binary(DoubaoTtsCodec.encode(DoubaoTtsCodec.FINISH_CONNECTION, null, "{}")) }.logFailure("StreamingSpeechSynthesis", "socket.binary(DoubaoTtsCodec.encode(DoubaoTtsCodec.FINISH_CONNECTION,...")
                         if (audioBytes == 0L) {
                             throw SpeechFailure(
                                 SpeechErrorCode.PROTOCOL,

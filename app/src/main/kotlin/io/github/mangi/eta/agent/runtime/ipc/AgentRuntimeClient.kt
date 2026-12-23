@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime.ipc
 
+import io.github.mangi.eta.core.logFailure
+
 import android.content.Context
 import android.os.Bundle
 import android.os.Handler
@@ -153,7 +155,7 @@ internal class AgentRuntimeClient(
         } finally {
             activeOnEvent.set(null)
             resultRef.close()
-            runCatching { lease.binder.unlinkToDeath(deathRecipient, 0) }
+            runCatching { lease.binder.unlinkToDeath(deathRecipient, 0) }.logFailure("AgentRuntimeClient", "lease.binder.unlinkToDeath(deathRecipient, 0)")
             lease.close()
         }
     }
@@ -216,7 +218,7 @@ internal class AgentRuntimeClient(
             logger.warn("Agent runtime steer failed: type=${throwable.safeLogType()}")
             SteerOutcome.Unavailable
         } finally {
-            runCatching { lease.binder.unlinkToDeath(deathRecipient, 0) }
+            runCatching { lease.binder.unlinkToDeath(deathRecipient, 0) }.logFailure("AgentRuntimeClient", "lease.binder.unlinkToDeath(deathRecipient, 0)")
             lease.close()
         }
     }
@@ -396,7 +398,7 @@ internal class AgentRuntimeClient(
             activeOnReplay.set(null)
             activeOnEvent.set(null)
             resultRef.close()
-            runCatching { lease.binder.unlinkToDeath(deathRecipient, 0) }
+            runCatching { lease.binder.unlinkToDeath(deathRecipient, 0) }.logFailure("AgentRuntimeClient", "lease.binder.unlinkToDeath(deathRecipient, 0)")
             lease.close()
         }
     }
