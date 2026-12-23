@@ -276,7 +276,8 @@ internal class AccessibilityServiceEnforcer(
     private fun createControlReceiver(): BroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(receiverContext: Context, intent: Intent) {
             // 保护控制只信任系统附带的发送者 UID。
-            val senderUid = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) sentFromUid else sendingUid
+            // Older Android releases do not expose a public sender-UID accessor; reject those requests safely.
+            val senderUid = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) sentFromUid else -1
             val ordered = isOrderedBroadcast
             val action = intent.action
             val protocolVersion = intent.getIntExtra(
