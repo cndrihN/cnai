@@ -26,7 +26,7 @@
     <string name="capability_root_linux">Linux 與終端增強</string>
     <string name="capability_root_linux_summary">支援原生 chroot、特權 Shell 與常駐守護任務；一般模式使用 PRoot</string>
     <string name="capability_hook_google">系統助理與圈選搜尋</string>
-    <string name="capability_hook_google_summary">在 ColorOS 與 HyperOS 上接管電源鍵喚起 Eta 或 Gemini，維持預設助理並啟用圈選搜尋</string>
+    <string name="capability_hook_google_summary">在 ColorOS 與 HyperOS 上接管電源鍵喚起 CNAI 或 Gemini，維持預設助理並啟用圈選搜尋</string>
     <string name="capability_hook_breeno_memory">小布記憶</string>
     <string name="capability_hook_breeno_memory_summary">在 ColorOS 上依需求查詢小布記憶儲存的記憶、訂單與地點（勾選小布記憶作用範圍）</string>
     <string name="capability_hook_accessibility">無障礙保護</string>
@@ -59,9 +59,9 @@
     <string name="capability_workspace_failed">檔案操作失敗，請檢查權限與剩餘空間</string>
     <string name="capability_notifications_title">通知</string>
     <string name="capability_notifications_summary">在通知欄檢視並停止執行中的任務</string>
-    <string name="capability_background_failed">無法開始背景任務，請回到 Eta 後重試</string>
+    <string name="capability_background_failed">無法開始背景任務，請回到 CNAI 後重試</string>
     <string name="capability_location_foreground">僅前景可用，背景任務需永遠允許</string>
-    <string name="capability_xposed_help_summary">Root 與 LSPosed 均為選用增強；LSPosed 能力需在管理器中啟用 Eta 並勾選對應作用範圍後生效</string>
+    <string name="capability_xposed_help_summary">Root 與 LSPosed 均為選用增強；LSPosed 能力需在管理器中啟用 CNAI 並勾選對應作用範圍後生效</string>
     <string name="capability_terminal_ordinary_summary">使用一般 Android Shell 或免 Root Linux 環境執行命令與背景任務</string>
     <string name="capability_notification_access_required">授權通知存取權後可用</string>
     <string name="capability_usage_access_required">授權使用情況存取權後可用</string>
