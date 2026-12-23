@@ -53,8 +53,11 @@ internal class UbuntuEnvironmentInstaller(
             return@withLockIo false
         }
 
-        val embeddedArchive = "ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz"
-        val embeddedChecksum = "ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256"
+        // AAPT strips the ".gz" suffix from packaged Android assets.
+        // The APK therefore stores this gzip stream under a neutral ".rootfs"
+        // extension so AssetManager returns the original gzip bytes unchanged.
+        val embeddedArchive = "ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs"
+        val embeddedChecksum = "ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs.sha256"
         val environmentDir = rootfs.parentFile
         val staging = File(environmentDir, "rootfs.installing")
         try {
