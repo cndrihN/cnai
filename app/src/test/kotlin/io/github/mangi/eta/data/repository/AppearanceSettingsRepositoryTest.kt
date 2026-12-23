@@ -25,7 +25,7 @@ class AppearanceSettingsRepositoryTest {
         val appearance = AppearanceSettings(
             themeMode = AppearanceThemeMode.DARK,
             monetEnabled = true,
-            accentColor = AppearanceAccentColor.GREEN,
+            accentColor = AppearanceAccentColor.TEAL,
         )
 
         try {
