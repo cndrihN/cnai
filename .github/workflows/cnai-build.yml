@@ -164,7 +164,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/cnai-release"
-          DEBUG_APK="$(find "$SOURCE_DIR/app/build/outputs/apk/debug" -maxdepth 1 -type f -name 'CNAI-Agent-v*.apk' -print -quit)"
+          DEBUG_APK="$(find "$SOURCE_DIR/app/build/outputs/apk/debug" -maxdepth 1 -type f -name 'CNAI-v*.apk' -print -quit)"
           test -n "$DEBUG_APK"
           test -s "$DEBUG_APK"
 
@@ -177,7 +177,7 @@ jobs:
           (cd "$RUNNER_TEMP/cnai-release" && sha256sum "$DEBUG_NAME" > "$DEBUG_NAME.sha256")
 
           if [[ "$SIGNED_RELEASE_BUILD_SUCCESS" == "true" ]]; then
-            RELEASE_APK="$(find "$SOURCE_DIR/app/build/outputs/apk/release" -maxdepth 1 -type f -name 'CNAI-Agent-v*.apk' -print -quit)"
+            RELEASE_APK="$(find "$SOURCE_DIR/app/build/outputs/apk/release" -maxdepth 1 -type f -name 'CNAI-v*.apk' -print -quit)"
             test -n "$RELEASE_APK"
             test -s "$RELEASE_APK"
             "$APKSIGNER" verify "$RELEASE_APK"
@@ -251,7 +251,7 @@ jobs:
         if: steps.prepare.outputs.skip_build != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: CNAI-Agent-APK-XAPK
+          name: CNAI-APK-XAPK
           path: ${{ runner.temp }}/cnai-release/*
           if-no-files-found: error
           retention-days: 30
@@ -275,7 +275,7 @@ jobs:
           - XAPK bundles contain the verified base APK and installer manifest.
           - A signed release APK/XAPK is attached only when persistent release-signing secrets are configured; otherwise use the debug build.
 
-          CNAI Android Agent · maintained by cndrihN: https://github.com/cndrihN/cnai
+          CNAI Android app · maintained by cndrihN: https://github.com/cndrihN/cnai
           EOF
           )"
 
