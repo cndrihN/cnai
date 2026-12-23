@@ -81,7 +81,7 @@ private var cachedSettingsSystemStatus: SettingsSystemStatus? = null
 /**
  * 模块配置界面。
  *
- * 开关默认值由 [Prefs.Keys.BOOLEAN_DEFAULTS] 统一定义。Eta Runtime 自己消费的开关写入
+ * 开关默认值由 [Prefs.Keys.BOOLEAN_DEFAULTS] 统一定义。CNAI Runtime 自己消费的开关写入
  * App 本地配置；仅 Hook 消费的开关通过 RemotePreferences 提交到 LSPosed。
  */
 @Composable
@@ -796,7 +796,7 @@ private fun PowerAssistantTarget.displayName(): String =
     when (this) {
         PowerAssistantTarget.OEM -> stringResource(R.string.power_assistant_system_default)
         PowerAssistantTarget.GEMINI -> "Gemini"
-        PowerAssistantTarget.ETA -> "Eta"
+        PowerAssistantTarget.ETA -> "CNAI"
     }
 
 private fun isAgentAccessibilityEnabled(context: Context): Boolean {
