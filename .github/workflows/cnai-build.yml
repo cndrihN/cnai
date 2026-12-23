@@ -269,6 +269,7 @@ jobs:
           Automated CNAI Agent build from https://github.com/cndrihN/cnai.
 
           - Version: $VERSION_NAME
+          - Version code: $VERSION_CODE
           - Source commit: $CNAI_IMPORT_COMMIT
           - APK and universal ARM64 XAPK files include SHA-256 checksum sidecars.
           - XAPK bundles contain the verified base APK and installer manifest.
