@@ -237,7 +237,7 @@ class TabletAdaptiveLayoutTest {
 
         try {
             shadowOf(RuntimeEnvironment.getApplication()).declareComponentUnbindable(
-                AgentRuntimeWire.serviceIntent().component,
+                AgentRuntimeWire.serviceIntent(activity).component,
             )
             ReflectionHelpers.setField(appInfo, "localeConfigRes", R.xml.locales_config)
             mountWithDeterministicRecomposer(activity, scope, recomposer) {
