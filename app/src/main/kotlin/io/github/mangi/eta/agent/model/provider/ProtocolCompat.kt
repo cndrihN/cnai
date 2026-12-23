@@ -415,8 +415,11 @@ internal object ProtocolCompat {
             normalizeOpencodeReasoningField = host == "opencode.ai",
             cacheControlFormat = cacheControlFormat,
             supportsTemperature = temperatureSupport,
+            // NVIDIA's hosted NIM reference does not expose stream_options on this endpoint.
+            // Keep the standard streamed chat payload lean while retaining tools/tool_choice.
             supportsStreamUsageOptions = resolvedSource != ProviderSourceTypes.OPENROUTER &&
-                resolvedSource != ProviderSourceTypes.MISTRAL,
+                resolvedSource != ProviderSourceTypes.MISTRAL &&
+                host != "integrate.api.nvidia.com",
             toolCallIdFormat = if (resolvedSource == ProviderSourceTypes.MISTRAL) {
                 OpenAiChatToolCallIdFormat.ALNUM_9
             } else {
