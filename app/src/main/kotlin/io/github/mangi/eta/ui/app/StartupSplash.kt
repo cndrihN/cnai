@@ -96,7 +96,7 @@ private class StartupSplash(
         } else {
             fadeOut
         }
-        // 等眨眼 AVD 剩余部分自然播完再淡出，既不阻塞首帧绘制也不腰斩眼部动效。
+        // 等 CNAI logo AVD 剩余动效自然播完再淡出，既不阻塞首帧绘制也不腰斩眼部动效。
         animator.startDelay = remainingMs
         animator.addListener(
             object : AnimatorListenerAdapter() {
