@@ -126,6 +126,10 @@ internal object RootlessLinuxInstaller {
             require(normalized.startsWith(root.toPath())) { "归档链接越界" }
             require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
             require(!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) { "重复归档路径" }
+            // Ubuntu's /usr/bin/X11 compatibility path is a symlink to ".".
+            // Some rootfs tar streams also contain an empty directory placeholder
+            // for the same path; the final symlink entry must replace that placeholder.
+            removeExistingArchivePathForSymlink(target)
             Files.createSymbolicLink(target.toPath(), target.parentFile!!.toPath().relativize(normalized))
         }
     }
@@ -165,6 +169,25 @@ internal object RootlessLinuxInstaller {
             copyFailure.addSuppressed(linkFailure)
             throw copyFailure
         }
+    }
+
+    /**
+     * A distro archive can represent a path first as an empty directory and later
+     * as a symlink. Apply the final symlink entry, but never discard files from a
+     * non-empty directory. NOFOLLOW_LINKS ensures we remove the path itself rather
+     * than anything its symlink target points to.
+     */
+    private fun removeExistingArchivePathForSymlink(target: File) {
+        val path = target.toPath()
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            Files.newDirectoryStream(path).use { entries ->
+                if (entries.iterator().hasNext()) {
+                    throw IOException("Symlink archive entry conflicts with non-empty directory: $path")
+                }
+            }
+        }
+        Files.delete(path)
     }
 
     private fun normalizedArchivePath(raw: String, strip: Int): String? {

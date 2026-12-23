@@ -41,6 +41,38 @@ class RootlessLinuxInstallerTest {
         assertEquals("hello", File(moved, "bin/alias").readText())
     }
 
+    @Test fun ubuntuX11CompatibilitySymlinkReplacesAnEmptyDirectoryPlaceholder() = runBlocking {
+        val archive = archive(false) {
+            directory("usr/bin/X11/")
+            file("usr/bin/tool", "hello")
+            link("usr/bin/X11", ".", TarConstants.LF_SYMLINK)
+        }
+        val root = temporary.newFolder("ubuntu-rootfs")
+
+        RootlessLinuxInstaller.extract(archive, root, xz = false)
+
+        val x11 = File(root, "usr/bin/X11").toPath()
+        assertTrue(Files.isSymbolicLink(x11))
+        assertEquals(".", Files.readSymbolicLink(x11).toString())
+        assertEquals("hello", File(root, "usr/bin/X11/tool").readText())
+    }
+
+    @Test fun symlinkEntryDoesNotDeleteANonEmptyDirectory() = runBlocking {
+        val archive = archive(false) {
+            directory("usr/bin/X11/")
+            file("usr/bin/X11/keep.txt", "keep")
+            link("usr/bin/X11", ".", TarConstants.LF_SYMLINK)
+        }
+        val root = temporary.newFolder("protected-rootfs")
+
+        val failure = org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+            runBlocking { RootlessLinuxInstaller.extract(archive, root, xz = false) }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("non-empty directory"))
+        assertEquals("keep", File(root, "usr/bin/X11/keep.txt").readText())
+    }
+
     @Test fun hardlinkExtractionFallsBackToCopyWhenFilesystemRejectsLinks() {
         val source = temporary.newFile("perl5.40.1").apply {
             writeText("perl executable")
@@ -119,6 +151,11 @@ class RootlessLinuxInstallerTest {
         val output = if (xz) XZOutputStream(file.outputStream(), LZMA2Options()) else GZIPOutputStream(file.outputStream())
         TarArchiveOutputStream(output).use { it.content() }
         return file
+    }
+
+    private fun TarArchiveOutputStream.directory(name: String) {
+        putArchiveEntry(TarArchiveEntry(name).apply { mode = 493 })
+        closeArchiveEntry()
     }
 
     private fun TarArchiveOutputStream.file(name: String, value: String, mode: Int = 420) {
