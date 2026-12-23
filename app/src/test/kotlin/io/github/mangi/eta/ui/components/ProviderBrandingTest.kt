@@ -8,6 +8,16 @@ import org.junit.Test
 
 class ProviderBrandingTest {
     @Test
+    fun resolvesNvidiaProviderAndNemotronBranding() {
+        assertEquals(R.drawable.provider_logo_nvidia, providerBrandLogoRes(ProviderSourceTypes.NVIDIA))
+        assertEquals(R.drawable.provider_logo_nvidia, modelBrandLogoRes("nvidia/nemotron-3.5-super-120b-a12b"))
+        assertEquals(
+            R.drawable.provider_logo_nvidia,
+            modelOrProviderBrandLogoRes("vendor/unknown-chat", ProviderSourceTypes.NVIDIA),
+        )
+    }
+
+    @Test
     fun resolvesKnownModelFamiliesFromModelIds() {
         val cases = mapOf(
             "gpt-5.6-sol" to R.drawable.provider_logo_openai,
