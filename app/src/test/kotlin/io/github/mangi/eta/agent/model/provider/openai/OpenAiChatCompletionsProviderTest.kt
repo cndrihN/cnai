@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -294,6 +295,24 @@ class OpenAiChatCompletionsProviderTest {
 
             assertTrue(!JSONObject(requestBody.get()).has("stream_options"))
         }
+    }
+
+    @Test
+    fun chatRequestOmitsToolFieldsWhenNoToolsAreAvailable() {
+        val request = OpenAiChatCompletionsProvider.buildRequestJson(
+            config = AgentModelClient.ModelConfig(
+                baseUrl = "https://integrate.api.nvidia.com/v1",
+                apiKey = "test-key",
+                model = "nvidia/nemotron-3-ultra-550b-a55b",
+                systemPrompt = "",
+            ),
+            messages = listOf(AgentMessage.userText("Hey")),
+            tools = emptyList(),
+        )
+
+        assertFalse(request.has("tools"))
+        assertFalse(request.has("tool_choice"))
+        assertTrue(request.getBoolean("stream"))
     }
 
     @Test
