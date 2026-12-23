@@ -133,13 +133,17 @@ jobs:
           ROOTFS_DIR="$SOURCE_DIR/app/src/ubuntu/assets/ubuntu"
           TARGET_DIR="$SOURCE_DIR/app/src/main/assets/ubuntu"
           ARCHIVE="ubuntu-26.04.1-arm64-rootfs.tar.gz"
+          APK_ASSET="ubuntu-26.04.1-arm64-rootfs.rootfs"
           mkdir -p "$TARGET_DIR"
-          install -m 0644 "$ROOTFS_DIR/$ARCHIVE" "$TARGET_DIR/$ARCHIVE"
-          install -m 0644 "$ROOTFS_DIR/$ARCHIVE.sha256" "$TARGET_DIR/$ARCHIVE.sha256"
-          cmp "$ROOTFS_DIR/$ARCHIVE" "$TARGET_DIR/$ARCHIVE"
-          (cd "$TARGET_DIR" && sha256sum --check "$ARCHIVE.sha256")
-          echo "Staged Ubuntu rootfs into Android main assets before Gradle starts:"
-          ls -lh "$TARGET_DIR/$ARCHIVE" "$TARGET_DIR/$ARCHIVE.sha256"
+          # Never give AAPT a .gz suffix: it strips that suffix while storing
+          # gzip assets. Keep the bytes gzip-compressed under a neutral name.
+          install -m 0644 "$ROOTFS_DIR/$ARCHIVE" "$TARGET_DIR/$APK_ASSET"
+          cmp "$ROOTFS_DIR/$ARCHIVE" "$TARGET_DIR/$APK_ASSET"
+          (cd "$ROOTFS_DIR" && sha256sum --check "$ARCHIVE.sha256")
+          (cd "$TARGET_DIR" && sha256sum "$APK_ASSET" > "$APK_ASSET.sha256")
+          (cd "$TARGET_DIR" && sha256sum --check "$APK_ASSET.sha256")
+          echo "Staged gzip-preserving Ubuntu rootfs into Android main assets:"
+          ls -lh "$TARGET_DIR/$APK_ASSET" "$TARGET_DIR/$APK_ASSET.sha256"
 
       - name: Build Debug APK (unit tests skipped)
         if: steps.prepare.outputs.skip_build != 'true'
@@ -198,10 +202,10 @@ jobs:
           ./gradlew "${COMMON_ARGS[@]}" \
             :app:assembleDebug
 
-          test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
-          test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256
-          (cd app/src/main/assets/ubuntu && sha256sum --check ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256)
-          echo "Verified Ubuntu rootfs is in Android's standard main assets before APK assembly."
+          test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs
+          test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs.sha256
+          (cd app/src/main/assets/ubuntu && sha256sum --check ubuntu-26.04.1-arm64-rootfs.rootfs.sha256)
+          echo "Verified gzip-preserving Ubuntu rootfs is in Android main assets before APK assembly."
 
       - name: Build signed Release APK (optional)
         if: steps.prepare.outputs.skip_build != 'true' && env.SIGNED_RELEASE_ENABLED == 'true'
@@ -278,7 +282,9 @@ jobs:
           if source_digest != expected:
               raise SystemExit("Ubuntu source archive does not match its SHA-256 sidecar")
 
-          asset_name = "assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz"
+          # AAPT strips ".gz" asset suffixes. The APK must contain this
+          # neutral extension while preserving the original gzip byte stream.
+          asset_name = "assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs"
           with zipfile.ZipFile(apk_path) as package:
               names = package.namelist()
               if asset_name not in names:
