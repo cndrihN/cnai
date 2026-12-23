@@ -58,6 +58,17 @@ internal class UbuntuEnvironmentInstaller(
         val environmentDir = rootfs.parentFile
         val staging = File(environmentDir, "rootfs.installing")
         try {
+            // Remove a possible interrupted-install cache copy left by older CNAI builds.
+            val legacyArchiveCopy = File(
+                context.cacheDir,
+                "ubuntu-base-26.04.1-base-arm64.tar.gz.download",
+            )
+            if (legacyArchiveCopy.exists() && !legacyArchiveCopy.delete()) {
+                throw RootlessInstallFailure(
+                    "LEGACY_CACHE_CLEANUP_FAILED",
+                    "CNAI could not remove an old temporary Ubuntu archive. Clear the app cache and retry.",
+                )
+            }
             if (environmentDir == null || (!environmentDir.mkdirs() && !environmentDir.isDirectory)) {
                 throw RootlessInstallFailure(
                     "INSTALL_DIRECTORY_UNAVAILABLE",
