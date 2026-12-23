@@ -20,6 +20,7 @@ internal enum class OpenAiChatThinkingFormat {
     THINKING_TOGGLE,
     ZHIPU_THINKING,
     QWEN_BUDGET,
+    NVIDIA_QWEN_TOGGLE,
     SILICONFLOW_BUDGET,
     UNSUPPORTED,
 }
@@ -386,6 +387,17 @@ internal object ProtocolCompat {
                 label = "Mistral",
                 format = OpenAiChatThinkingFormat.OPENAI_EFFORT,
             )
+            ProviderSourceTypes.NVIDIA -> if (io.github.mangi.eta.data.provider.NvidiaModelCapabilities.isQwenThinkingModel(model)) {
+                DialectSpec(
+                    label = "NVIDIA Qwen",
+                    format = OpenAiChatThinkingFormat.NVIDIA_QWEN_TOGGLE,
+                )
+            } else {
+                DialectSpec(
+                    label = "NVIDIA NIM",
+                    format = OpenAiChatThinkingFormat.OPENAI_EFFORT,
+                )
+            }
             ProviderSourceTypes.STEPFUN -> DialectSpec(
                 label = "StepFun",
                 format = OpenAiChatThinkingFormat.OPENAI_EFFORT,
