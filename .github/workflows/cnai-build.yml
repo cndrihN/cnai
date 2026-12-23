@@ -263,6 +263,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION_NAME="1.0"
+          VERSION_CODE="$((2026122300 + GITHUB_RUN_NUMBER))"
           RELEASE_TAG="v1.0.$GITHUB_RUN_NUMBER"
           RELEASE_TITLE="CNAI $RELEASE_TAG"
           NOTES="$(cat <<EOF
