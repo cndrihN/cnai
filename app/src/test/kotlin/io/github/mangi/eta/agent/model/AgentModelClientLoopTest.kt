@@ -461,7 +461,7 @@ class AgentModelClientLoopTest {
             ),
             assistant(content = "已完成", finishReason = "stop"),
         )
-        val executed = mutableListOf<String>()
+        val executed = java.util.Collections.synchronizedList(mutableListOf<String>())
 
         val result = AgentModelClient.complete(
             config = modelConfig(),
