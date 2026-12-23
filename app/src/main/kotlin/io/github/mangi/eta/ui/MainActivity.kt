@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                         )
-                            AnimatedVisibility(
+                        AnimatedVisibility(
                             visible = showStartupSplash,
                             exit = fadeOut(animationSpec = tween(durationMillis = 220)),
                         ) {
