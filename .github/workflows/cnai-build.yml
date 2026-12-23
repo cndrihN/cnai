@@ -70,15 +70,15 @@ jobs:
             --tag cnai-ubuntu-rootfs:26.04.1 \
             --file .github/ubuntu/Dockerfile .github/ubuntu
           CONTAINER_ID="$(docker create cnai-ubuntu-rootfs:26.04.1)"
-          mkdir -p app/src/main/assets/ubuntu
+          mkdir -p app/src/ubuntu/assets/ubuntu
           docker export "$CONTAINER_ID" | gzip -1 \
-            > app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
+            > app/src/ubuntu/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
           docker rm "$CONTAINER_ID" >/dev/null
-          (cd app/src/main/assets/ubuntu && \
+          (cd app/src/ubuntu/assets/ubuntu && \
             sha256sum ubuntu-26.04.1-arm64-rootfs.tar.gz \
               > ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256)
           echo "Embedded Ubuntu desktop rootfs:"
-          ls -lh app/src/main/assets/ubuntu/
+          ls -lh app/src/ubuntu/assets/ubuntu/
 
       - name: Build Debug APK (unit tests skipped)
         if: steps.prepare.outputs.skip_build != 'true'
@@ -137,6 +137,15 @@ jobs:
           ./gradlew "${COMMON_ARGS[@]}" \
             :app:assembleDebug
 
+          UBUNTU_MERGED_ASSET="$(find app/build/intermediates -type f \
+            -name 'ubuntu-26.04.1-arm64-rootfs.tar.gz' -print -quit)"
+          if [[ -z "$UBUNTU_MERGED_ASSET" ]]; then
+            echo "::error::Gradle did not merge the generated Ubuntu rootfs into the Android asset pipeline."
+            find app/build/intermediates -maxdepth 5 -type d -iname '*asset*' -print || true
+            exit 1
+          fi
+          echo "Gradle merged bundled Ubuntu asset: $UBUNTU_MERGED_ASSET"
+
       - name: Build signed Release APK (optional)
         if: steps.prepare.outputs.skip_build != 'true' && env.SIGNED_RELEASE_ENABLED == 'true'
         env:
@@ -174,7 +183,7 @@ jobs:
           # Do not publish an APK unless it actually contains the complete,
           # checksum-verified Ubuntu rootfs generated earlier in this workflow.
           verify_ubuntu_asset() {
-            python3 - "$1" "$SOURCE_DIR/app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz" <<'PY'
+            python3 - "$1" "$SOURCE_DIR/app/src/ubuntu/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz" <<'PY'
           import hashlib
           import pathlib
           import sys
