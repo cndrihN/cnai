@@ -1,0 +1,79 @@
+name: Cleanup merged PR branches
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cleanup-merged-branches.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  cleanup:
+    name: Close stale PRs and delete verified merged branches
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify PRs and delete merged branches
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const targets = [
+              { branch: "branding/cnai-1.0", pr: 3, sha: "5202e251c120c902ef744b1b5b1878f2cf8639d6" },
+              { branch: "fix/runtime-service-package-binding", pr: 4, sha: "61cbb569e458f3dd0312cfdaf61930c65062d092" },
+              { branch: "fix/ubuntu-bundled-rootfs-install", pr: 5, sha: "68592dfb53ac8adf124c98b5003584b31941c342" },
+              { branch: "fix/ubuntu-nvidia-notification-splash", pr: 6, sha: "bd0b064257d5be47763c5e300506ced64c754360" }
+            ];
+
+            // Close any still-open PR that reuses one of these exact old branch names.
+            const openPrs = await github.paginate(github.rest.pulls.list, {
+              owner, repo, state: "open", per_page: 100
+            });
+            for (const pr of openPrs) {
+              const target = targets.find(item => item.branch === pr.head.ref);
+              if (target && pr.head.repo?.full_name === `${owner}/${repo}` && pr.base.ref === "main") {
+                await github.rest.pulls.update({
+                  owner, repo, pull_number: pr.number, state: "closed"
+                });
+                core.info(`Closed stale PR #${pr.number} from ${target.branch}.`);
+              }
+            }
+            if (openPrs.length === 0) core.info("There are no open pull requests.");
+
+            for (const target of targets) {
+              const response = await github.rest.pulls.get({
+                owner, repo, pull_number: target.pr
+              });
+              const pr = response.data;
+              if (pr.state !== "closed" || !pr.merged_at || pr.head.ref !== target.branch ||
+                  pr.head.sha !== target.sha || pr.base.ref !== "main") {
+                throw new Error(`Safety check failed for PR #${target.pr} / ${target.branch}; branch will not be deleted.`);
+              }
+
+              let ref;
+              try {
+                ref = await github.rest.git.getRef({
+                  owner, repo, ref: `heads/${target.branch}`
+                });
+              } catch (error) {
+                if (error.status === 404) {
+                  core.info(`Branch ${target.branch} is already absent.`);
+                  continue;
+                }
+                throw error;
+              }
+
+              if (ref.data.object.sha !== target.sha) {
+                throw new Error(`Branch ${target.branch} moved from its verified merged commit; refusing to delete it.`);
+              }
+
+              await github.rest.git.deleteRef({
+                owner, repo, ref: `heads/${target.branch}`
+              });
+              core.info(`Deleted merged branch: ${target.branch}`);
+            }
+
+            core.notice("GitHub does not support deleting pull-request records. Merged/closed PR history is retained; only stale open PRs can be closed.");
