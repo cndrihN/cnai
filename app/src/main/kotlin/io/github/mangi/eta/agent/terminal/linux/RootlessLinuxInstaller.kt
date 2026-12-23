@@ -119,7 +119,7 @@ internal object RootlessLinuxInstaller {
         }
         links.filterNot { it.third }.forEach { (target, linkName) ->
             coroutineContext.ensureActive()
-            require('\\u0000' !in linkName && linkName.isNotEmpty())
+            require('\u0000' !in linkName && linkName.isNotEmpty())
             val source = if (linkName.startsWith('/')) File(root, linkName.removePrefix("/")) else File(target.parentFile, linkName)
             val normalized = source.toPath().normalize()
             require(normalized.startsWith(root.toPath())) { "归档链接越界" }
