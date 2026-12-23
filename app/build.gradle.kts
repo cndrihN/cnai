@@ -71,7 +71,7 @@ android {
             isPseudoLocalesEnabled = true
         }
         release {
-            versionNameSuffix = buildMetadataSuffix
+            versionNameSuffix = ""
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
