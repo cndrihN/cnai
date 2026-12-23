@@ -24,6 +24,10 @@ class AgentRuntimePolicyTest {
 
         assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Open Settings and turn on Wi-Fi")))
         assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Search my downloads for the PDF")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Fix my code")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Run the script")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Delete it")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("What do you remember about my preferences?")))
         assertFalse(AgentFastChatPolicy.shouldUse(runRequest("What is the latest NVIDIA model today?")))
         assertFalse(AgentFastChatPolicy.shouldUse(runRequest("What did we discuss last time?")))
     }
