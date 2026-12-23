@@ -5,10 +5,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val releaseStoreFile = System.getenv("ETA_RELEASE_STORE_FILE")
-val releaseStorePassword = System.getenv("ETA_RELEASE_STORE_PASSWORD")
-val releaseKeyAlias = System.getenv("ETA_RELEASE_KEY_ALIAS")
-val releaseKeyPassword = System.getenv("ETA_RELEASE_KEY_PASSWORD")
+val releaseStoreFile = System.getenv("CNAI_RELEASE_STORE_FILE")
+val releaseStorePassword = System.getenv("CNAI_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("CNAI_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("CNAI_RELEASE_KEY_PASSWORD")
 val hasReleaseSigning = listOf(
     releaseStoreFile,
     releaseStorePassword,
@@ -43,8 +43,8 @@ android {
         minSdk = 30
         targetSdk = 37
         // versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
-        versionCode = providers.gradleProperty("cnai.versionCode").orNull?.toIntOrNull() ?: 2026121601
-        versionName = providers.gradleProperty("cnai.versionName").orNull ?: "4.0.2"
+        versionCode = providers.gradleProperty("cnai.versionCode").orNull?.toIntOrNull() ?: 2026122301
+        versionName = providers.gradleProperty("cnai.versionName").orNull ?: "1.0"
 
         ndk {
             // 同时过滤本地与依赖 AAR 的原生库，确保 APK 仅包含 ARM64。
