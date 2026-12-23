@@ -20,50 +20,83 @@ internal object RootlessLinuxInstaller {
     private const val MAX_ENTRIES = 200_000
 
     suspend fun extract(archive: File, destination: File, xz: Boolean, stripComponents: Int = 0) {
+        archive.inputStream().use { input ->
+            extract(input, destination, xz, stripComponents)
+        }
+    }
+
+    /**
+     * Extract directly from the supplied stream. Ubuntu uses this overload to read its
+     * large rootfs from APK assets without first making another 300+ MB cache copy.
+     */
+    suspend fun extract(
+        input: java.io.InputStream,
+        destination: File,
+        xz: Boolean,
+        stripComponents: Int = 0,
+    ) {
         require(destination.mkdirs() || destination.isDirectory)
         val root = destination.canonicalFile
         val links = mutableListOf<Triple<File, String, Boolean>>()
         var bytes = 0L
         var entries = 0
-        archive.inputStream().buffered().use { raw ->
+        input.buffered().use { raw ->
             val compressed = if (xz) XZInputStream(raw, 128 * 1024) else GZIPInputStream(raw)
-            TarArchiveInputStream(compressed).use { tar ->
-                while (true) {
-                    coroutineContext.ensureActive()
-                    val entry = tar.nextEntry ?: break
-                    require(++entries <= MAX_ENTRIES) { "归档条目过多" }
-                    val path = normalizedArchivePath(entry.name, stripComponents) ?: continue
-                    val target = safePath(root, path)
-                    require(entry.size >= 0 && entry.size <= MAX_EXPANDED_BYTES - bytes) { "归档展开大小超限" }
-                    bytes += entry.size
-                    when {
-                        entry.isDirectory -> require(target.mkdirs() || target.isDirectory)
-                        entry.isSymbolicLink || entry.isLink -> links += Triple(target, entry.linkName, entry.isLink)
-                        entry.isFile -> {
-                            require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
-                            require(!Files.isSymbolicLink(target.toPath()))
-                            val available = root.usableSpace
-                            if (available > 0 && entry.size + 16L * 1024 * 1024 > available) {
-                                throw RootlessInstallFailure("INSUFFICIENT_STORAGE", "存储空间不足，请清理内部存储后重试")
-                            }
-                            target.outputStream().use { output ->
-                                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                                var remaining = entry.size
-                                while (remaining > 0) {
-                                    coroutineContext.ensureActive()
-                                    val count = tar.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                                    if (count < 0) throw IOException("归档内容不完整")
-                                    output.write(buffer, 0, count)
-                                    remaining -= count
+            try {
+                TarArchiveInputStream(compressed).use { tar ->
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val entry = tar.nextEntry ?: break
+                        require(++entries <= MAX_ENTRIES) { "归档条目过多" }
+                        val path = normalizedArchivePath(entry.name, stripComponents) ?: continue
+                        val target = safePath(root, path)
+                        require(entry.size >= 0 && entry.size <= MAX_EXPANDED_BYTES - bytes) { "归档展开大小超限" }
+                        bytes += entry.size
+                        when {
+                            entry.isDirectory -> require(target.mkdirs() || target.isDirectory)
+                            entry.isSymbolicLink || entry.isLink -> links += Triple(target, entry.linkName, entry.isLink)
+                            entry.isFile -> {
+                                require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
+                                require(!Files.isSymbolicLink(target.toPath()))
+                                val available = root.usableSpace
+                                if (available > 0 && entry.size + 16L * 1024 * 1024 > available) {
+                                    throw RootlessInstallFailure(
+                                        "INSUFFICIENT_STORAGE",
+                                        "存储空间不足，请清理内部存储后重试",
+                                    )
                                 }
+                                target.outputStream().use { output ->
+                                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                                    var remaining = entry.size
+                                    while (remaining > 0) {
+                                        coroutineContext.ensureActive()
+                                        val count = tar.read(
+                                            buffer,
+                                            0,
+                                            minOf(buffer.size.toLong(), remaining).toInt(),
+                                        )
+                                        if (count < 0) throw IOException("归档内容不完整")
+                                        output.write(buffer, 0, count)
+                                        remaining -= count
+                                    }
+                                }
+                                require(target.setReadable(true, true) && target.setWritable(true, true))
+                                if (entry.mode and 0b001001001 != 0) require(target.setExecutable(true, false))
                             }
-                            require(target.setReadable(true, true) && target.setWritable(true, true))
-                            if (entry.mode and 0b001001001 != 0) require(target.setExecutable(true, false))
+                            entry.isCharacterDevice || entry.isBlockDevice || entry.isFIFO -> Unit
+                            else -> throw IOException("不支持的归档条目")
                         }
-                        entry.isCharacterDevice || entry.isBlockDevice || entry.isFIFO -> Unit
-                        else -> throw IOException("不支持的归档条目")
+                    }
+
+                    // Consume the gzip trailer and any trailing archive padding. This is
+                    // also important when the caller hashes the complete embedded asset.
+                    val drainBuffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (compressed.read(drainBuffer) != -1) {
+                        coroutineContext.ensureActive()
                     }
                 }
+            } finally {
+                compressed.close()
             }
         }
         // 链接最后落盘；归档后续条目无法借链接覆盖环境外的文件。

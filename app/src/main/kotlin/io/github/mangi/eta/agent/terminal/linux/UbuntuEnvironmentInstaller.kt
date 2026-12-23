@@ -3,11 +3,11 @@ package io.github.mangi.eta.agent.terminal.linux
 import android.content.Context
 import android.os.Build
 import io.github.mangi.eta.agent.terminal.TerminalEnvironment
-import io.github.mangi.eta.agent.terminal.TerminalRuntime
-import io.github.mangi.eta.agent.terminal.shellQuote
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.file.Files
+import java.security.DigestInputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -29,6 +29,9 @@ internal class UbuntuEnvironmentInstaller(
     private val context: Context,
 ) {
     private val rootfs = UbuntuEnvironmentPaths.rootfsDir(context)
+    @Volatile private var installationError: String? = null
+
+    fun lastErrorMessage(): String? = installationError
 
     fun status(): UbuntuEnvironmentStatus = UbuntuEnvironmentStatus(
         baseReady = File(rootfs, UbuntuEnvironmentPaths.READY_MARKER).isFile,
@@ -39,40 +42,92 @@ internal class UbuntuEnvironmentInstaller(
     suspend fun installBase(
         onProgress: suspend (UbuntuInstallProgress) -> Unit = {},
     ): Boolean = installMutex.withLockIo {
+        installationError = null
         if (status().baseReady) return@withLockIo true
-        if (!Build.SUPPORTED_ABIS.contains("arm64-v8a")) return@withLockIo false
-        if (!ProotCommandBuilder.available()) return@withLockIo false
+        if (!Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+            installationError = "Ubuntu 26.04.1 requires a 64-bit ARM (arm64-v8a) Android device."
+            return@withLockIo false
+        }
+        if (!ProotCommandBuilder.available()) {
+            installationError = "The PRoot runtime is missing from this CNAI APK. Install a complete ARM64 release build."
+            return@withLockIo false
+        }
 
-        val artifact = ubuntuBaseArtifact()
-        val archive = File(context.cacheDir, artifact.fileName + ".download")
-        val staging = File(rootfs.parentFile, "rootfs.installing")
+        val embeddedArchive = "ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz"
+        val embeddedChecksum = "ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256"
+        val environmentDir = rootfs.parentFile
+        val staging = File(environmentDir, "rootfs.installing")
         try {
-            onProgress(UbuntuInstallProgress("Loading the embedded Ubuntu 26.04.1 ARM64 desktop"))
-            val embeddedArchive = "ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz"
-            val embeddedChecksum = "ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256"
-            context.assets.open(embeddedArchive).use { input ->
-                archive.outputStream().buffered().use { output -> input.copyTo(output) }
+            // Remove a possible interrupted-install cache copy left by older CNAI builds.
+            val legacyArchiveCopy = File(
+                context.cacheDir,
+                "ubuntu-base-26.04.1-base-arm64.tar.gz.download",
+            )
+            if (legacyArchiveCopy.exists() && !legacyArchiveCopy.delete()) {
+                throw RootlessInstallFailure(
+                    "LEGACY_CACHE_CLEANUP_FAILED",
+                    "CNAI could not remove an old temporary Ubuntu archive. Clear the app cache and retry.",
+                )
             }
-            val expectedSha256 = context.assets.open(embeddedChecksum)
-                .bufferedReader(Charsets.UTF_8).use { it.readText().trim().substringBefore(" ") }
-            val digest = MessageDigest.getInstance("SHA-256")
-            archive.inputStream().buffered().use { input ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    digest.update(buffer, 0, count)
-                }
+            if (environmentDir == null || (!environmentDir.mkdirs() && !environmentDir.isDirectory)) {
+                throw RootlessInstallFailure(
+                    "INSTALL_DIRECTORY_UNAVAILABLE",
+                    "CNAI could not create its private Ubuntu directory. Check internal storage permissions and free space.",
+                )
             }
-            val actualSha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
-            if (expectedSha256.length != 64 || actualSha256 != expectedSha256) {
-                throw IOException("Embedded Ubuntu root filesystem checksum mismatch")
+            if (staging.exists() && !staging.deleteRecursively()) {
+                throw RootlessInstallFailure(
+                    "STAGING_CLEANUP_FAILED",
+                    "CNAI could not remove a previous incomplete Ubuntu extraction. Restart the app and retry.",
+                )
+            }
+            if (!staging.mkdirs() && !staging.isDirectory) {
+                throw RootlessInstallFailure(
+                    "INSTALL_DIRECTORY_UNAVAILABLE",
+                    "CNAI could not create the temporary Ubuntu extraction directory. Check internal storage.",
+                )
             }
 
-            onProgress(UbuntuInstallProgress("Extracting the embedded Ubuntu desktop"))
-            if (staging.exists() && !staging.deleteRecursively()) return@withLockIo false
-            if (!staging.mkdirs() && !staging.isDirectory) return@withLockIo false
-            RootlessLinuxInstaller.extract(archive, staging, xz = false)
+            onProgress(UbuntuInstallProgress("Checking the embedded Ubuntu 26.04.1 ARM64 image"))
+            val expectedSha256 = context.assets.open(embeddedChecksum)
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText().trim().split(Regex("\\s+")).firstOrNull().orEmpty() }
+            if (!expectedSha256.matches(Regex("[0-9a-fA-F]{64}"))) {
+                throw RootlessInstallFailure(
+                    "BUNDLED_CHECKSUM_INVALID",
+                    "The Ubuntu checksum file inside this CNAI APK is missing or invalid.",
+                )
+            }
+
+            onProgress(
+                UbuntuInstallProgress(
+                    "Unpacking the Ubuntu desktop directly from the APK (no OS download)",
+                ),
+            )
+            val digest = MessageDigest.getInstance("SHA-256")
+            val embeddedInput = try {
+                context.assets.open(embeddedArchive)
+            } catch (_: FileNotFoundException) {
+                throw RootlessInstallFailure(
+                    "BUNDLED_ARCHIVE_MISSING",
+                    "This CNAI APK does not contain the embedded Ubuntu image. Install a complete APK from a successful CNAI release.",
+                )
+            }
+            embeddedInput.use { input ->
+                RootlessLinuxInstaller.extract(
+                    input = DigestInputStream(input, digest),
+                    destination = staging,
+                    xz = false,
+                )
+            }
+            val actualSha256 = digest.digest()
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
+                throw RootlessInstallFailure(
+                    "BUNDLED_ARCHIVE_CHECKSUM_MISMATCH",
+                    "The embedded Ubuntu image failed its SHA-256 integrity check. Re-download and reinstall CNAI.",
+                )
+            }
 
             listOf(
                 "proc", "sys", "dev", "dev/shm", "workspace", "storage/emulated/0",
@@ -81,17 +136,22 @@ internal class UbuntuEnvironmentInstaller(
             File(staging, "tmp").setWritable(true, false)
             File(staging, "tmp").setExecutable(true, false)
             File(staging, "tmp").setReadable(true, false)
-            runCatching { Files.setPosixFilePermissions(File(staging, "tmp").toPath(), setOf(
-                java.nio.file.attribute.PosixFilePermission.OWNER_READ,
-                java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
-                java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE,
-                java.nio.file.attribute.PosixFilePermission.GROUP_READ,
-                java.nio.file.attribute.PosixFilePermission.GROUP_WRITE,
-                java.nio.file.attribute.PosixFilePermission.GROUP_EXECUTE,
-                java.nio.file.attribute.PosixFilePermission.OTHERS_READ,
-                java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE,
-                java.nio.file.attribute.PosixFilePermission.OTHERS_EXECUTE,
-            )) }
+            runCatching {
+                Files.setPosixFilePermissions(
+                    File(staging, "tmp").toPath(),
+                    setOf(
+                        java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                        java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
+                        java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE,
+                        java.nio.file.attribute.PosixFilePermission.GROUP_READ,
+                        java.nio.file.attribute.PosixFilePermission.GROUP_WRITE,
+                        java.nio.file.attribute.PosixFilePermission.GROUP_EXECUTE,
+                        java.nio.file.attribute.PosixFilePermission.OTHERS_READ,
+                        java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE,
+                        java.nio.file.attribute.PosixFilePermission.OTHERS_EXECUTE,
+                    ),
+                )
+            }
 
             val resolv = File(staging, "etc/resolv.conf")
             Files.deleteIfExists(resolv.toPath())
@@ -122,7 +182,12 @@ internal class UbuntuEnvironmentInstaller(
                 environment = TerminalEnvironment.UBUNTU,
                 linuxRootfsPath = staging.absolutePath,
             )
-            if (check.exitCode != 0) return@withLockIo false
+            if (check.exitCode != 0) {
+                throw RootlessInstallFailure(
+                    "PROOT_START_FAILED",
+                    "Ubuntu was unpacked, but its first PRoot startup check failed (exit code ${check.exitCode}).",
+                )
+            }
 
             File(staging, UbuntuEnvironmentPaths.READY_MARKER).writeText(
                 "version=${UbuntuEnvironmentPaths.VERSION}\n" +
@@ -135,18 +200,48 @@ internal class UbuntuEnvironmentInstaller(
             File(staging, UbuntuEnvironmentPaths.DESKTOP_MARKER).writeText(
                 "desktop=xfce4\ndisplay=tigervnc+novnc\nversion=prebundled\n",
             )
-            if (rootfs.exists()) return@withLockIo false
-            if (!staging.renameTo(rootfs)) return@withLockIo false
-            onProgress(UbuntuInstallProgress("Embedded Ubuntu desktop is ready"))
+            if (rootfs.exists()) {
+                throw RootlessInstallFailure(
+                    "ENVIRONMENT_ALREADY_EXISTS",
+                    "A separate Ubuntu rootfs directory already exists. Restart CNAI and retry the installation.",
+                )
+            }
+            if (!staging.renameTo(rootfs)) {
+                throw RootlessInstallFailure(
+                    "ENVIRONMENT_ACTIVATION_FAILED",
+                    "Ubuntu was unpacked but CNAI could not activate the private rootfs. Check free internal storage and retry.",
+                )
+            }
+            onProgress(UbuntuInstallProgress("The embedded Ubuntu desktop is ready"))
             true
-        } catch (_: RootlessInstallFailure) {
+        } catch (failure: RootlessInstallFailure) {
+            installationError = when (failure.code) {
+                "INSUFFICIENT_STORAGE" ->
+                    "Not enough free internal storage to unpack the embedded Ubuntu desktop. Free up storage and retry; Ubuntu is already inside the APK."
+                "BUNDLED_ARCHIVE_MISSING", "BUNDLED_CHECKSUM_INVALID" ->
+                    failure.message
+                "BUNDLED_ARCHIVE_CHECKSUM_MISMATCH" ->
+                    failure.message
+                else -> failure.message
+            }
             false
-        } catch (_: IOException) {
+        } catch (failure: FileNotFoundException) {
+            installationError =
+                "A required Ubuntu file is missing from this CNAI APK: ${failure.message ?: "asset not found"}."
             false
-        } catch (_: IllegalArgumentException) {
+        } catch (failure: IOException) {
+            installationError =
+                "CNAI could not read or unpack the embedded Ubuntu image: ${failure.message ?: failure.javaClass.simpleName}."
+            false
+        } catch (failure: IllegalArgumentException) {
+            installationError =
+                "The embedded Ubuntu archive is invalid or contains an unsupported entry: ${failure.message ?: "invalid archive"}."
+            false
+        } catch (failure: SecurityException) {
+            installationError =
+                "Android denied access to CNAI's private Ubuntu storage. Check available internal storage and app storage permissions."
             false
         } finally {
-            archive.delete()
             if (staging.exists()) staging.deleteRecursively()
         }
     }
@@ -223,15 +318,6 @@ internal class UbuntuEnvironmentInstaller(
             ;;
         esac
     """.trimIndent() + "\n"
-
-    private fun ubuntuBaseArtifact(): VerifiedArtifact = VerifiedArtifact(
-        id = "ubuntu-base-26.04.1-arm64",
-        version = UbuntuEnvironmentPaths.VERSION,
-        fileName = "ubuntu-base-26.04.1-base-arm64.tar.gz",
-        url = "https://download.cdimage.ubuntu.com/ubuntu-base/releases/26.04.1/release/ubuntu-base-26.04.1-base-arm64.tar.gz",
-        sha256 = "5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd",
-        sizeBytes = 0L,
-    )
 
     companion object {
         const val VERSION_LABEL = UbuntuEnvironmentPaths.VERSION

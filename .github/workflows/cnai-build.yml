@@ -168,6 +168,44 @@ jobs:
           test -n "$DEBUG_APK"
           test -s "$DEBUG_APK"
 
+          # Do not publish an APK unless it actually contains the complete,
+          # checksum-verified Ubuntu rootfs generated earlier in this workflow.
+          verify_ubuntu_asset() {
+            python3 - "$1" "$SOURCE_DIR/app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz" <<'PY'
+          import hashlib
+          import pathlib
+          import sys
+          import zipfile
+
+          apk_path = pathlib.Path(sys.argv[1])
+          source_asset = pathlib.Path(sys.argv[2])
+          expected = source_asset.with_name(source_asset.name + ".sha256").read_text(encoding="utf-8").split()[0].lower()
+
+          def digest_stream(stream):
+              digest = hashlib.sha256()
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(chunk)
+              return digest.hexdigest()
+
+          with source_asset.open("rb") as source:
+              source_digest = digest_stream(source)
+          if source_digest != expected:
+              raise SystemExit("Ubuntu source archive does not match its SHA-256 sidecar")
+
+          asset_name = "assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz"
+          with zipfile.ZipFile(apk_path) as package:
+              if asset_name not in package.namelist():
+                  raise SystemExit(f"{apk_path.name} is missing {asset_name}")
+              with package.open(asset_name) as embedded:
+                  embedded_digest = digest_stream(embedded)
+          if embedded_digest != expected:
+              raise SystemExit(f"{apk_path.name} contains a missing, truncated, or modified Ubuntu image")
+          print(f"Verified embedded Ubuntu ARM64 rootfs in {apk_path.name}")
+          PY
+          }
+
+          verify_ubuntu_asset "$DEBUG_APK"
+
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
           "$APKSIGNER" verify "$DEBUG_APK"
@@ -180,6 +218,7 @@ jobs:
             RELEASE_APK="$(find "$SOURCE_DIR/app/build/outputs/apk/release" -maxdepth 1 -type f -name 'CNAI-v*.apk' -print -quit)"
             test -n "$RELEASE_APK"
             test -s "$RELEASE_APK"
+            verify_ubuntu_asset "$RELEASE_APK"
             "$APKSIGNER" verify "$RELEASE_APK"
             RELEASE_NAME="$(basename "$RELEASE_APK" .apk)-release.apk"
             cp "$RELEASE_APK" "$RUNNER_TEMP/cnai-release/$RELEASE_NAME"

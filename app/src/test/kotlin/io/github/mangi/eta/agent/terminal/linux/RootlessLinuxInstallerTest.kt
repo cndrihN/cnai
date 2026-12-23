@@ -2,6 +2,8 @@ package io.github.mangi.eta.agent.terminal.linux
 
 import java.io.File
 import java.nio.file.Files
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.runBlocking
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
@@ -47,6 +49,26 @@ class RootlessLinuxInstallerTest {
         assertFalse(File(root, "rootfs").exists())
     }
 
+    @Test fun streamingExtractionConsumesTheCompleteCompressedAssetForChecksum() = runBlocking {
+        val archive = archive(false) { file("etc/issue", "Ubuntu 26.04.1") }
+        val expected = MessageDigest.getInstance("SHA-256")
+            .digest(archive.readBytes())
+            .toHexString()
+        val digest = MessageDigest.getInstance("SHA-256")
+        val root = temporary.newFolder("streamed-rootfs")
+
+        archive.inputStream().use { input ->
+            RootlessLinuxInstaller.extract(
+                input = DigestInputStream(input, digest),
+                destination = root,
+                xz = false,
+            )
+        }
+
+        assertEquals(expected, digest.digest().toHexString())
+        assertEquals("Ubuntu 26.04.1", File(root, "etc/issue").readText())
+    }
+
     @Test fun rejectsTraversalWithoutWritingOutsideDestination() {
         val archive = archive(false) { file("../outside", "bad") }
         assertThrows(IllegalArgumentException::class.java) {
@@ -73,6 +95,9 @@ class RootlessLinuxInstallerTest {
         }
         assertFalse(File(temporary.root, "outside/sensitive").exists())
     }
+
+    private fun ByteArray.toHexString(): String =
+        joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
     private fun archive(xz: Boolean, content: TarArchiveOutputStream.() -> Unit): File {
         val file = temporary.newFile(if (xz) "archive.tar.xz" else "archive.tar.gz")
