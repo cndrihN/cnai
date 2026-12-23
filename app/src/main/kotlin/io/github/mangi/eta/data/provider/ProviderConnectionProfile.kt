@@ -1,6 +1,6 @@
 package io.github.mangi.eta.data.provider
 
-import io.github.mangi.eta.BuildConfig
+import io.github.mangi.eta.agent.auth.CodexOAuth
 import io.github.mangi.eta.data.model.ApiProtocol
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.OpenAiEndpointMode
@@ -35,7 +35,7 @@ internal enum class ProviderConnectionProfile(
     val providerType: String get() = ProviderTypes.OPENAI_COMPATIBLE
     val modelsUrl: String get() = "$baseUrl/models".toHttpUrl().newBuilder().apply {
         if (this@ProviderConnectionProfile == OPENAI_CODEX) {
-            addQueryParameter("client_version", BuildConfig.VERSION_NAME.substringBefore('-').substringBefore('+'))
+            addQueryParameter("client_version", CodexOAuth.CLIENT_VERSION)
         }
     }.build().toString()
     val inferenceUrl: String get() = when (endpointMode) {

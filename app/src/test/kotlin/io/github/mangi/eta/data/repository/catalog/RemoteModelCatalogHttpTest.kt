@@ -1,6 +1,7 @@
 package io.github.mangi.eta.data.repository.catalog
 
 import com.sun.net.httpserver.HttpServer
+import io.github.mangi.eta.agent.auth.CodexOAuth
 import io.github.mangi.eta.agent.auth.CodexOAuthFixture
 import io.github.mangi.eta.agent.auth.ProviderAuthException
 import io.github.mangi.eta.agent.auth.ProviderCredentialBinding
@@ -51,7 +52,8 @@ class RemoteModelCatalogHttpTest {
             assertEquals("https", target.scheme)
             assertEquals("chatgpt.com", target.host)
             assertEquals("/backend-api/codex/models", target.encodedPath)
-            assertTrue(target.queryParameter("client_version")!!.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")))
+            assertEquals(CodexOAuth.CLIENT_VERSION, target.queryParameter("client_version"))
+            assertTrue(CodexOAuth.CLIENT_VERSION.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")))
         }
     }
 
