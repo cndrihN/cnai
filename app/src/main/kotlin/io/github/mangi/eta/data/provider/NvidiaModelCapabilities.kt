@@ -6,8 +6,8 @@ import io.github.mangi.eta.data.model.ReasoningEffort
 
 /**
  * NVIDIA's hosted NIM model list is an OpenAI-compatible discovery response and commonly
- * contains only model IDs/owners. Fill in conservative NIM chat defaults while preserving
- * any explicit capabilities returned by a richer model catalog response.
+ * contains only model IDs/owners. Fill in documented NIM metadata while preserving any
+ * explicit capabilities returned by a richer model catalog response.
  */
 internal object NvidiaModelCapabilities {
     private val nonChatMarkers = listOf(
@@ -17,9 +17,9 @@ internal object NvidiaModelCapabilities {
         "safety-guard",
         "content-safety",
         "riva-translate",
-        "embedding",
-        "embedqa",
+        "embed",
         "rerank",
+        "pplx-decider",
         "text-to-speech",
         "speech-to-text",
     )
@@ -47,6 +47,11 @@ internal object NvidiaModelCapabilities {
         val id = model.modelId.trim().lowercase()
         val supportsVisionByFamily = visionMarkers.any(id::contains)
         val qwenThinking = isQwenThinkingModel(id)
+        val supportsReasoningByFamily = qwenThinking ||
+            id == "poolside/laguna-xs-2.1" ||
+            id == "stepfun-ai/step-5-preview" ||
+            id.startsWith("thinkingmachines/inkling-2-") ||
+            id.startsWith("z-ai/glm-5.3")
         val reasoningCapabilities = when {
             model.reasoning == false -> null
             model.reasoningCapabilities != null -> model.reasoningCapabilities
@@ -54,6 +59,16 @@ internal object NvidiaModelCapabilities {
                 canDisable = true,
                 defaultEnabled = true,
                 defaultEffort = ReasoningEffort.DEFAULT,
+            )
+            id.startsWith("z-ai/glm-5.3") -> ModelReasoningCapabilities(
+                supportedEfforts = listOf(
+                    ReasoningEffort.LOW,
+                    ReasoningEffort.HIGH,
+                    ReasoningEffort.MAX,
+                ),
+                defaultEffort = ReasoningEffort.MAX,
+                defaultEnabled = true,
+                mandatory = true,
             )
             else -> null
         }
@@ -67,14 +82,28 @@ internal object NvidiaModelCapabilities {
         }
         return model.copy(
             ownedBy = model.ownedBy ?: "nvidia",
+            contextWindow = model.contextWindow ?: inferredContextWindow(id),
             inputModalities = modalities,
             attachment = model.attachment ?: supportsVisionByFamily,
             // The hosted NIM chat-completions endpoint supports OpenAI function tools.
             // Keep an explicit catalog false value, but enable tools when /models has no detail.
             toolCall = model.toolCall ?: true,
-            reasoning = model.reasoning ?: qwenThinking,
+            reasoning = model.reasoning ?: supportsReasoningByFamily,
             reasoningCapabilities = reasoningCapabilities,
         )
+    }
+
+    /**
+     * /v1/models omits context metadata, so only fill values verified in NVIDIA's model pages.
+     * Prefer the endpoint's own value whenever it is present.
+     */
+    private fun inferredContextWindow(modelId: String): Int? = when {
+        modelId == "poolside/laguna-xs-2.1" -> 262_144
+        modelId.startsWith("qwen/qwen4-") -> 1_048_576
+        modelId == "stepfun-ai/step-5-preview" -> 1_000_000
+        modelId.startsWith("thinkingmachines/inkling-2-") -> 1_000_000
+        modelId.startsWith("z-ai/glm-5.3") -> 1_048_576
+        else -> null
     }
 
     fun isQwenThinkingModel(modelId: String): Boolean {

@@ -42,6 +42,70 @@ class NvidiaModelCapabilitiesTest {
     }
 
     @Test
+    fun knownNvidiaModelsInferDocumentedContextWindowsAndReasoningSupport() {
+        val expected = linkedMapOf(
+            "poolside/laguna-xs-2.1" to 262_144,
+            "qwen/qwen4-35b-a3b" to 1_048_576,
+            "stepfun-ai/step-5-preview" to 1_000_000,
+            "thinkingmachines/inkling-2-mini" to 1_000_000,
+            "thinkingmachines/inkling-2-small" to 1_000_000,
+            "z-ai/glm-5.3-flash" to 1_048_576,
+        )
+
+        expected.forEach { (modelId, contextWindow) ->
+            val enriched = NvidiaModelCapabilities.enrich(
+                Model(
+                    id = modelId,
+                    modelId = modelId,
+                    displayName = modelId,
+                    source = ModelSource.REMOTE,
+                ),
+            )
+
+            assertEquals("$modelId context window", contextWindow, enriched.contextWindow)
+            assertTrue("$modelId reasoning capability", enriched.supportsReasoning)
+        }
+    }
+
+    @Test
+    fun glm53UsesOnlyItsDocumentedReasoningEffortLevels() {
+        val model = NvidiaModelCapabilities.enrich(
+            Model(
+                id = "glm",
+                modelId = "z-ai/glm-5.3-flash",
+                displayName = "GLM 5.3 Flash",
+                source = ModelSource.REMOTE,
+            ),
+        )
+        val capabilities = requireNotNull(model.reasoningCapabilities)
+
+        assertEquals(
+            listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
+            capabilities.supportedEfforts,
+        )
+        assertEquals(ReasoningEffort.MAX, capabilities.defaultEffort)
+        assertTrue(capabilities.mandatory)
+    }
+
+    @Test
+    fun explicitCatalogMetadataTakesPrecedenceOverInferredDefaults() {
+        val model = NvidiaModelCapabilities.enrich(
+            Model(
+                id = "explicit",
+                modelId = "z-ai/glm-5.3-flash",
+                displayName = "Explicit GLM",
+                source = ModelSource.REMOTE,
+                contextWindow = 32_768,
+                reasoning = false,
+            ),
+        )
+
+        assertEquals(32_768, model.contextWindow)
+        assertFalse(model.supportsReasoning)
+        assertNull(model.reasoningCapabilities)
+    }
+
+    @Test
     fun visionFamiliesAreMarkedAsImageCapable() {
         val model = NvidiaModelCapabilities.enrich(
             Model(
@@ -88,6 +152,8 @@ class NvidiaModelCapabilitiesTest {
             "nvidia/nemotron-nano-12b-v2-vl",
             "nvidia/riva-translate",
             "nvidia/llama-3.2-nv-embedqa-1b-v2",
+            "snowflake/arctic-embed-l",
+            "perplexity-ai/pplx-decider-v1.3",
         ).map { Model(id = it, modelId = it, displayName = it, source = ModelSource.REMOTE) }
 
         assertEquals(
