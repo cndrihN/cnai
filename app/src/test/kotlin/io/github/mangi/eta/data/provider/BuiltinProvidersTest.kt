@@ -73,6 +73,13 @@ class BuiltinProvidersTest {
             (providers.getValue(BuiltinProviders.HUNYUAN_ID) as OpenAiCompatibleProviderSetting).endpointMode,
         )
         assertTrue(BuiltinProviders.SILICONFLOW_ID in providers)
+        val nvidia = providers.getValue(BuiltinProviders.NVIDIA_ID) as OpenAiCompatibleProviderSetting
+        assertEquals("NVIDIA", nvidia.name)
+        assertEquals("https://integrate.api.nvidia.com/v1", nvidia.baseUrl)
+        assertEquals(ProviderSourceTypes.NVIDIA, nvidia.sourceType)
+        assertEquals(OpenAiEndpointMode.CHAT_COMPLETIONS, nvidia.endpointMode)
+        assertTrue(nvidia.isBuiltIn)
+        assertTrue(nvidia.models.isEmpty())
         assertEquals((0 until BuiltinProviders.PROVIDERS.size).toList(), BuiltinProviders.PROVIDERS.map { it.sortOrder })
     }
 
@@ -89,6 +96,34 @@ class BuiltinProvidersTest {
         assertEquals(ProviderSourceTypes.MISTRAL, ProviderSourceRegistry.resolve(
             providerId = "custom", baseUrl = "https://api.mistral.ai/v1", providerType = "openai_compatible",
         ))
+    }
+
+    @Test
+    fun nvidiaProviderIsDetectedByItsExactHostedNimHost() {
+        assertEquals(
+            ProviderSourceTypes.NVIDIA,
+            ProviderSourceRegistry.resolve(
+                providerId = "custom-provider",
+                baseUrl = "https://integrate.api.nvidia.com/v1",
+                providerType = "openai_compatible",
+            ),
+        )
+        assertEquals(
+            ProviderSourceTypes.NVIDIA,
+            ProviderSourceRegistry.resolve(
+                providerId = BuiltinProviders.NVIDIA_ID,
+                baseUrl = "https://custom.example/v1",
+                providerType = "openai_compatible",
+            ),
+        )
+        assertEquals(
+            ProviderSourceTypes.CUSTOM,
+            ProviderSourceRegistry.resolve(
+                providerId = "custom-provider",
+                baseUrl = "https://integrate.api.nvidia.com.example.invalid/v1",
+                providerType = "openai_compatible",
+            ),
+        )
     }
 
     @Test
