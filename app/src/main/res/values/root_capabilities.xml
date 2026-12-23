@@ -26,7 +26,7 @@
     <string name="capability_root_linux">Linux and terminal enhancements</string>
     <string name="capability_root_linux_summary">Supports native chroot, privileged shell, and background daemons; standard mode uses PRoot</string>
     <string name="capability_hook_google">System assistant and Circle to Search</string>
-    <string name="capability_hook_google_summary">Remap power-button assistant to Eta or Gemini, keep default assistant, and enable Circle to Search on ColorOS and HyperOS</string>
+    <string name="capability_hook_google_summary">Remap power-button assistant to CNAI or Gemini, keep default assistant, and enable Circle to Search on ColorOS and HyperOS</string>
     <string name="capability_hook_breeno_memory">Breeno Memory</string>
     <string name="capability_hook_breeno_memory_summary">Query saved memories, orders, and places from ColorOS Breeno Memory on demand (Breeno Memory scope)</string>
     <string name="capability_hook_accessibility">Accessibility protection</string>
@@ -59,9 +59,9 @@
     <string name="capability_workspace_failed">File operation failed. Check permissions and available space.</string>
     <string name="capability_notifications_title">Notifications</string>
     <string name="capability_notifications_summary">View and stop running tasks from notifications</string>
-    <string name="capability_background_failed">Cannot start the background task. Return to Eta and try again.</string>
+    <string name="capability_background_failed">Cannot start the background task. Return to CNAI and try again.</string>
     <string name="capability_location_foreground">Foreground only; background tasks need all-the-time access</string>
-    <string name="capability_xposed_help_summary">Both Root and LSPosed are optional. Enable Eta and select the required scopes in LSPosed Manager for hook features to take effect</string>
+    <string name="capability_xposed_help_summary">Both Root and LSPosed are optional. Enable CNAI and select the required scopes in LSPosed Manager for hook features to take effect</string>
     <string name="capability_terminal_ordinary_summary">Run commands and background tasks using standard Android Shell or a Linux environment without Root</string>
     <string name="capability_notification_access_required">Notification access required</string>
     <string name="capability_usage_access_required">Usage access required</string>
