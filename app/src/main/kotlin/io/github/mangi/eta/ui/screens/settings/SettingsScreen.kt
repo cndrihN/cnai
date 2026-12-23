@@ -142,7 +142,7 @@ private fun SettingsPageContent(
                         context.getString(R.string.ui_update_check_failed),
                         Toast.LENGTH_SHORT,
                     ).show()
-                    AppUpdateChecker.isNewer(release.version, appVersionName) -> availableUpdate = release
+                    AppUpdateChecker.isNewer(release, appVersionName, BuildConfig.VERSION_CODE) -> availableUpdate = release
                     else -> Toast.makeText(
                         context.applicationContext,
                         context.getString(R.string.ui_update_already_latest),
