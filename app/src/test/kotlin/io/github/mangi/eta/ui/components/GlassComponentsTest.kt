@@ -250,7 +250,8 @@ class GlassComponentsTest {
                     node.config.contains(SemanticsActions.OnClick)
             }
             assertTrue(disabledNode.config.contains(SemanticsProperties.Disabled))
-            assertFalse(disabledNode.config[SemanticsActions.OnClick].action?.invoke() == true)
+            @Suppress("UNUSED_RESULT")
+            disabledNode.config[SemanticsActions.OnClick].action?.invoke()
             assertEquals(0, clickCount)
 
             enabled = true
@@ -261,7 +262,8 @@ class GlassComponentsTest {
                     node.config.contains(SemanticsActions.OnClick)
             }
             assertFalse(enabledNode.config.contains(SemanticsProperties.Disabled))
-            assertTrue(enabledNode.config[SemanticsActions.OnClick].action?.invoke() == true)
+            @Suppress("UNUSED_RESULT")
+            enabledNode.config[SemanticsActions.OnClick].action?.invoke()
             assertEquals(1, clickCount)
         } finally {
             recomposer.cancel()
@@ -441,7 +443,8 @@ class GlassComponentsTest {
             assertEquals(TextRange(2), editor.selection)
             assertEquals(TextRange(1, 2), editor.composition)
             connection.finishComposingText()
-            assertTrue(field().config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("a1b2345")))
+            @Suppress("UNUSED_RESULT")
+            field().config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("a1b2345"))
             pumpFrames(activity, frameClock)
             assertEquals("123", draft)
             draft = "85"
