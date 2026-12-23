@@ -1,7 +1,8 @@
 package io.github.mangi.eta.hook.system
 
 import android.hardware.display.VirtualDisplayConfig
-import android.os.Buildimport android.os.Binder
+import android.os.Build
+import android.os.Binder
 import android.view.Display
 import io.github.libxposed.api.XposedModule
 import io.github.mangi.eta.agent.virtualdisplay.CanvasRoutingPolicy
