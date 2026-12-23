@@ -147,17 +147,22 @@ class RootlessLinuxInstallerTest {
 
     @Test fun rejectsTraversalWithoutWritingOutsideDestination() {
         val archive = archive(false) { file("../outside", "bad") }
-        assertThrows(IllegalArgumentException::class.java) {
+        val failure = assertThrows(RootlessInstallFailure::class.java) {
             runBlocking { RootlessLinuxInstaller.extract(archive, temporary.newFolder("rootfs"), false) }
         }
+        assertEquals("ARCHIVE_ENTRY_FAILED", failure.code)
+        assertTrue(failure.message.orEmpty().contains("../outside"))
         assertFalse(File(temporary.root, "outside").exists())
     }
 
     @Test fun rejectsEscapingSymlinks() {
         val archive = archive(false) { link("escape", "../../outside", TarConstants.LF_SYMLINK) }
-        assertThrows(IllegalArgumentException::class.java) {
+        val failure = assertThrows(RootlessInstallFailure::class.java) {
             runBlocking { RootlessLinuxInstaller.extract(archive, temporary.newFolder("rootfs"), false) }
         }
+        assertEquals("ARCHIVE_SYMLINK_FAILED", failure.code)
+        assertTrue(failure.message.orEmpty().contains("escape"))
+        assertTrue(failure.message.orEmpty().contains("../../outside"))
         assertFalse(File(temporary.root, "outside").exists())
     }
 
@@ -166,9 +171,12 @@ class RootlessLinuxInstallerTest {
             link("directory", "../outside", TarConstants.LF_SYMLINK)
             file("directory/sensitive", "bad")
         }
-        assertThrows(IllegalArgumentException::class.java) {
+        val failure = assertThrows(RootlessInstallFailure::class.java) {
             runBlocking { RootlessLinuxInstaller.extract(archive, temporary.newFolder("rootfs"), false) }
         }
+        assertEquals("ARCHIVE_SYMLINK_FAILED", failure.code)
+        assertTrue(failure.message.orEmpty().contains("directory"))
+        assertTrue(failure.message.orEmpty().contains("../outside"))
         assertFalse(File(temporary.root, "outside/sensitive").exists())
     }
 
