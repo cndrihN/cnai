@@ -130,9 +130,90 @@ internal object AgentToolRequirements {
         }
     }
 
+    private val PARALLEL_SAFE_READ_TOOLS = setOf(
+        "get_current_context",
+        "search_apps",
+        "device_status",
+        "network_info",
+        "inspect_app",
+        "get_flashlight",
+        "get_display_state",
+        "get_sound_state",
+        "get_device_state",
+        "get_hotspot",
+        "recent_notifications",
+        "search_notification_history",
+        "search_messages",
+        "search_contacts",
+        "search_call_history",
+        "search_media",
+        "search_audio",
+        "search_recordings",
+        "search_files",
+        "search_downloads",
+        "search_clipboard_history",
+        "search_qq_chat_images",
+        "search_wechat_chat_images",
+        "search_coloros_recordings",
+        "search_recording_summaries",
+        "search_system_memories",
+        "search_saved_places",
+        "search_personal_orders",
+        "search_bills",
+        "search_todos",
+        "search_calendar_todos",
+        "search_memory_collections",
+        "search_daily_events",
+        "search_flights",
+        "search_hotels",
+        "search_trains",
+        "app_usage_summary",
+        "recent_app_activity",
+        "get_health_summary",
+        "get_current_location",
+        "get_device_environment",
+        "list_calendars",
+        "search_calendar_events",
+        "read_calendar_event",
+        "list_alarms",
+        "list_active_timers",
+        "search_notes",
+        "read_note",
+        "memory_get",
+        "character_memory_get",
+        "skills_list",
+        "skills_read",
+        "skills_read_resource",
+        "skills_list_curated",
+        "skills_inspect_github",
+        "web_search",
+        "fetch_url",
+        "read_file",
+        "list_directory",
+        "read_image",
+        "stat_file",
+        "glob_files",
+        "grep_files",
+    )
+
     val toolNames: Set<String> get() = definitions.keys
 
     fun find(name: String): LocalToolRequirement? = definitions[PersonalSearchTools.canonical(name)]
+    /**
+     * Only explicitly reviewed, side-effect-free local reads may share a tool batch.
+     * Consolidated calls are resolved first, so mixed tools are classified by the
+     * selected action rather than inheriting the permission of a read action.
+     */
+    fun isParallelSafeRead(name: String, argumentsJson: String): Boolean {
+        val arguments = runCatching { JSONObject(argumentsJson.ifBlank { "{}" }) }.getOrNull()
+            ?: return false
+        val legacyName = when (val resolution = AgentConsolidatedTools.resolve(name, arguments)) {
+            is AgentConsolidatedTools.Resolution.Matched -> resolution.legacyName
+            is AgentConsolidatedTools.Resolution.InvalidSelector -> return false
+        }
+        return legacyName in PARALLEL_SAFE_READ_TOOLS
+    }
+
 
     fun rootRequirement(name: String): RootRequirement =
         requireNotNull(find(name)) { "Missing tool requirements: $name" }.rootRequirement

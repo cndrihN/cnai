@@ -7,6 +7,9 @@ import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
+import io.github.mangi.eta.agent.tool.AgentToolRequirements
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import io.github.mangi.eta.core.AppStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -676,6 +679,14 @@ internal class AgentLoop(
             }
         }
 
+        if (toolCalls.size > 1 && toolCalls.all { call ->
+                call.name in availableToolNames &&
+                    AgentToolRequirements.isParallelSafeRead(call.name, call.argumentsJson)
+            }
+        ) {
+            return executeParallelReadOnlyTools(round, toolCalls)
+        }
+
         val outcomes = mutableListOf<ToolOutcome>()
         var index = 0
         while (index < toolCalls.size) {
@@ -700,6 +711,80 @@ internal class AgentLoop(
                 index += 1
             }
         }
+        return outcomes
+    }
+
+    /**
+     * Runs only explicitly allowlisted, independent read-only local tools concurrently.
+     * Mixed, mutating, GUI, terminal and remote MCP batches keep the serial path below.
+     */
+    private fun executeParallelReadOnlyTools(
+        round: Int,
+        calls: List<AgentModelClient.ToolCall>,
+    ): List<ToolOutcome> {
+        runController.throwIfCancelled()
+        calls.forEach { toolCall ->
+            val roundCall = toolCall.copy(round = round)
+            synchronized(toolBatchLock) {
+                onEvent(
+                    AgentEvent.ToolStarted(
+                        round = round,
+                        toolCallId = roundCall.id,
+                        name = roundCall.name,
+                        argsPreview = traceFormatter.summarizeArguments(roundCall),
+                        command = traceFormatter.displayCommand(roundCall),
+                    ),
+                )
+            }
+        }
+        val outcomes = runBlocking(Dispatchers.IO) {
+            supervisorScope {
+                val semaphore = Semaphore(4)
+                calls.map { toolCall ->
+                    async {
+                        semaphore.withPermit {
+                            val roundCall = toolCall.copy(round = round)
+                            val toolStartMs = monotonicNowMs()
+                            val result = try {
+                                toolExecutor.execute(roundCall)
+                            } catch (throwable: Exception) {
+                                if (runController.isCancelled) {
+                                    AgentModelClient.ToolResult(
+                                        content = JSONObject()
+                                            .put("ok", false)
+                                            .put("code", "TOOL_CANCELLED")
+                                            .put("message", "已停止")
+                                            .toString(),
+                                    )
+                                } else {
+                                    AgentModelClient.ToolResult(
+                                        content = JSONObject()
+                                            .put("ok", false)
+                                            .put("code", "TOOL_ERROR")
+                                            .put("message", throwable.message ?: throwable.javaClass.simpleName)
+                                            .toString(),
+                                    )
+                                }
+                            }
+                            val elapsedMs = (monotonicNowMs() - toolStartMs).coerceAtLeast(0L)
+                            synchronized(toolBatchLock) {
+                                if (!runController.isCancelled) {
+                                    turnMetrics.recordToolMs(elapsedMs)
+                                    emitToolFinished(round, roundCall, result)
+                                    val updatedUsage = turnMetrics.snapshot()
+                                    if (!updatedUsage.isEmpty) {
+                                        onEvent(AgentEvent.UsageReceived(round = round, usage = updatedUsage))
+                                    }
+                                }
+                            }
+                            ToolOutcome(roundCall, result)
+                        }
+                    }
+                }.awaitAll()
+            }
+        }
+        runController.throwIfCancelled()
+        // awaitAll preserves the model's call order even though the read-only work ran concurrently.
         return outcomes
     }
 

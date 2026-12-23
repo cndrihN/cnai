@@ -59,6 +59,19 @@ class AgentToolRequirementsTest {
     }
 
     @Test
+    fun parallelReadEligibilityResolvesMixedConsolidatedToolsBySelectedAction() {
+        assertTrue(AgentToolRequirements.isParallelSafeRead("personal_search", """{"source":"messages"}"""))
+        assertTrue(AgentToolRequirements.isParallelSafeRead("calendar", """{"action":"search"}"""))
+        assertTrue(AgentToolRequirements.isParallelSafeRead("note", """{"action":"read"}"""))
+        assertFalse(AgentToolRequirements.isParallelSafeRead("calendar", """{"action":"delete","event_id":"1"}"""))
+        assertFalse(AgentToolRequirements.isParallelSafeRead("device_control", """{"action":"setting","namespace":"system"}"""))
+        assertFalse(AgentToolRequirements.isParallelSafeRead("terminal", """{"command":"id"}"""))
+        assertFalse(AgentToolRequirements.isParallelSafeRead("mcp_remote_write", """{"content":"x"}"""))
+        assertFalse(AgentToolRequirements.isParallelSafeRead("calendar", """{"action":"unknown"}"""))
+        assertFalse(AgentToolRequirements.isParallelSafeRead("personal_search", "not-json"))
+    }
+
+    @Test
     fun ordinaryAuthorizationIsIndependentFromRootAndForegroundIntentsDoNotNeedAccessibility() {
         val restricted = AgentToolCapabilities(
             rootAvailable = false, accessibilityAvailable = false,

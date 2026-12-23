@@ -25,6 +25,8 @@ import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.data.model.OpenAiEndpointMode
 import io.github.mangi.eta.data.model.ProviderTypes
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -488,6 +490,45 @@ class AgentModelClientLoopTest {
         )
         assertEquals("call-1", (provider.requests[1].fromEnd(2) as AgentMessage.ToolResult).toolCallId)
         assertEquals("call-2", (provider.requests[1].fromEnd(1) as AgentMessage.ToolResult).toolCallId)
+    }
+
+    @Test
+    fun independentReadOnlyToolCallsRunConcurrentlyAndKeepModelCallOrder() {
+        val entered = CountDownLatch(2)
+        val provider = ScriptedProvider(
+            assistant(
+                finishReason = "tool_calls",
+                toolCalls = listOf(
+                    toolCall("read-context", "get_current_context", "{}"),
+                    toolCall("search-apps", "search_apps", """{"query":"settings"}"""),
+                ),
+            ),
+            { request, _ ->
+                val results = request.messages.filterIsInstance<AgentMessage.ToolResult>().takeLast(2)
+                assertEquals(listOf("read-context", "search-apps"), results.map { it.toolCallId })
+                assertTrue(results.all { it.content.contains("\"ok\":true") })
+                assistant(content = "完成", finishReason = "stop")
+            },
+        )
+
+        AgentModelClient.complete(
+            config = modelConfig(),
+            prompt = "读取当前状态并搜索应用",
+            provider = provider,
+            toolExecutor = AgentModelClient.ToolExecutor { call ->
+                entered.countDown()
+                val bothStarted = entered.await(2, TimeUnit.SECONDS)
+                AgentModelClient.ToolResult(
+                    JSONObject()
+                        .put("ok", bothStarted)
+                        .put("tool", call.name)
+                        .toString(),
+                )
+            },
+        )
+
+        assertEquals(0L, entered.count)
+        assertEquals(2, provider.requests.size)
     }
 
     @Test
