@@ -56,12 +56,40 @@ jobs:
         if: steps.prepare.outputs.skip_build != 'true'
         run: sdkmanager --channel=3 "platforms;android-37.2"
 
-      - name: Enable ARM64 container builds
+      - name: Restore cached Ubuntu ARM64 desktop rootfs
         if: steps.prepare.outputs.skip_build != 'true'
+        id: ubuntu-rootfs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: app/src/ubuntu/assets/ubuntu
+          key: cnai-ubuntu-rootfs-26.04.1-${{ hashFiles('.github/ubuntu/**') }}
+
+      - name: Validate cached Ubuntu rootfs
+        if: steps.prepare.outputs.skip_build != 'true'
+        id: ubuntu-rootfs-check
+        run: |
+          set -euo pipefail
+          ROOTFS_DIR="$SOURCE_DIR/app/src/ubuntu/assets/ubuntu"
+          ARCHIVE="ubuntu-26.04.1-arm64-rootfs.tar.gz"
+          CHECKSUM="$ARCHIVE.sha256"
+          if [[ -s "$ROOTFS_DIR/$ARCHIVE" && -s "$ROOTFS_DIR/$CHECKSUM" ]] && \
+             (cd "$ROOTFS_DIR" && sha256sum --status --check "$CHECKSUM"); then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+            echo "Reusing cached Ubuntu 26.04.1 ARM64 desktop rootfs:"
+            ls -lh "$ROOTFS_DIR/$ARCHIVE"
+          else
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            rm -rf "$ROOTFS_DIR"
+            mkdir -p "$ROOTFS_DIR"
+            echo "Ubuntu rootfs cache is absent or invalid; it will be built once and cached."
+          fi
+
+      - name: Enable ARM64 container builds
+        if: steps.prepare.outputs.skip_build != 'true' && steps.ubuntu-rootfs-check.outputs.valid != 'true'
         uses: docker/setup-qemu-action@v3
 
-      - name: Build the complete Ubuntu desktop rootfs for APK embedding
-        if: steps.prepare.outputs.skip_build != 'true'
+      - name: Build Ubuntu desktop rootfs (cache miss only)
+        if: steps.prepare.outputs.skip_build != 'true' && steps.ubuntu-rootfs-check.outputs.valid != 'true'
         run: |
           set -euo pipefail
           cd "$SOURCE_DIR"
@@ -70,15 +98,30 @@ jobs:
             --tag cnai-ubuntu-rootfs:26.04.1 \
             --file .github/ubuntu/Dockerfile .github/ubuntu
           CONTAINER_ID="$(docker create cnai-ubuntu-rootfs:26.04.1)"
-          mkdir -p app/src/ubuntu/assets/ubuntu
           docker export "$CONTAINER_ID" | gzip -1 \
             > app/src/ubuntu/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
           docker rm "$CONTAINER_ID" >/dev/null
           (cd app/src/ubuntu/assets/ubuntu && \
             sha256sum ubuntu-26.04.1-arm64-rootfs.tar.gz \
               > ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256)
-          echo "Embedded Ubuntu desktop rootfs:"
+          echo "Built Ubuntu ARM64 desktop rootfs:"
           ls -lh app/src/ubuntu/assets/ubuntu/
+
+      - name: Verify Ubuntu rootfs and save cache
+        if: steps.prepare.outputs.skip_build != 'true'
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR/app/src/ubuntu/assets/ubuntu"
+          test -s ubuntu-26.04.1-arm64-rootfs.tar.gz
+          test -s ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256
+          sha256sum --check ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256
+
+      - name: Save Ubuntu ARM64 desktop rootfs cache
+        if: steps.prepare.outputs.skip_build != 'true' && steps.ubuntu-rootfs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/src/ubuntu/assets/ubuntu
+          key: cnai-ubuntu-rootfs-26.04.1-${{ hashFiles('.github/ubuntu/**') }}
 
       - name: Build Debug APK (unit tests skipped)
         if: steps.prepare.outputs.skip_build != 'true'
@@ -137,14 +180,9 @@ jobs:
           ./gradlew "${COMMON_ARGS[@]}" \
             :app:assembleDebug
 
-          UBUNTU_MERGED_ASSET="$(find app/build/intermediates -type f \
-            -name 'ubuntu-26.04.1-arm64-rootfs.tar.gz' -print -quit)"
-          if [[ -z "$UBUNTU_MERGED_ASSET" ]]; then
-            echo "::error::Gradle did not merge the generated Ubuntu rootfs into the Android asset pipeline."
-            find app/build/intermediates -maxdepth 5 -type d -iname '*asset*' -print || true
-            exit 1
-          fi
-          echo "Gradle merged bundled Ubuntu asset: $UBUNTU_MERGED_ASSET"
+          test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
+          test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256
+          echo "Ubuntu asset copied into Android's standard main asset source."
 
       - name: Build signed Release APK (optional)
         if: steps.prepare.outputs.skip_build != 'true' && env.SIGNED_RELEASE_ENABLED == 'true'
@@ -206,8 +244,12 @@ jobs:
 
           asset_name = "assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz"
           with zipfile.ZipFile(apk_path) as package:
-              if asset_name not in package.namelist():
-                  raise SystemExit(f"{apk_path.name} is missing {asset_name}")
+              names = package.namelist()
+              if asset_name not in names:
+                  candidates = [name for name in names if name.endswith("ubuntu-26.04.1-arm64-rootfs.tar.gz")]
+                  raise SystemExit(
+                      f"{apk_path.name} is missing {asset_name}; matching APK entries: {candidates[:10]}"
+                  )
               with package.open(asset_name) as embedded:
                   embedded_digest = digest_stream(embedded)
           if embedded_digest != expected:
