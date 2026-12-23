@@ -13,10 +13,10 @@ internal class AgentRunTiming(
     private val responseStartedAt = mutableMapOf<Int, Long>()
     private val firstDeltaRounds = mutableSetOf<Int>()
 
-    fun preparationFinished(skillCount: Int) {
+    fun preparationFinished(skillCount: Int, mode: String = "agent") {
         logger.debug {
             "Agent runtime preparation finished: elapsed_ms=${elapsedSince(runStartedAt)}, " +
-                "skills=$skillCount"
+                "mode=$mode, skills=$skillCount"
         }
     }
 
