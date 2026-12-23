@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Eta">
+    <style name="Theme.Eta" parent="@style/CNAIBaseTheme">
         <item name="android:windowSplashScreenBackground">#FFFFFFFF</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/avd_splash_mascot</item>
         <item name="android:windowSplashScreenBehavior">icon_preferred</item>

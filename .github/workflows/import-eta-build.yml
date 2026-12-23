@@ -95,6 +95,7 @@ jobs:
           gradle_file = root / "app/build.gradle.kts"
           gradle = gradle_file.read_text(encoding="utf-8")
           replacements = [
+              ('applicationId = "io.github.mangi.eta"', 'applicationId = "com.cndrih.cnai"'),
               ('providers.gradleProperty("eta.buildMetadata")',
                'providers.gradleProperty("cnai.buildMetadata")'),
               ('"eta.buildMetadata 只能包含字母、数字、点和连字符"',
@@ -333,6 +334,13 @@ jobs:
           set -euo pipefail
           cd "$SOURCE_DIR"
 
+          EXPECTED_APPLICATION_ID="com.cndrih.cnai"
+          ACTUAL_APPLICATION_ID="$(sed -nE 's/^[[:space:]]*applicationId[[:space:]]*=[[:space:]]*"([^"]+)".*/\\1/p' app/build.gradle.kts | head -n 1)"
+          if [[ "$ACTUAL_APPLICATION_ID" != "$EXPECTED_APPLICATION_ID" ]]; then
+            echo "::error::Expected applicationId $EXPECTED_APPLICATION_ID, found $ACTUAL_APPLICATION_ID"
+            exit 1
+          fi
+
           VERSION_NAME="4.0.$GITHUB_RUN_NUMBER"
           VERSION_CODE="$((2026121601 + GITHUB_RUN_NUMBER))"
           BUILD_METADATA="${CNAI_IMPORT_COMMIT:0:7}"
@@ -490,7 +498,7 @@ jobs:
               size = apk.stat().st_size
               manifest = {
                   "xapk_version": 1,
-                  "package_name": "io.github.mangi.eta",
+                  "package_name": "com.cndrih.cnai",
                   "name": "CNAI Agent",
                   "version_code": version_code,
                   "version_name": version_name,

@@ -23,7 +23,7 @@ To publish a consistently upgradeable signed release APK, configure the reposito
 
 ## Package compatibility
 
-The Android application ID and internal namespace remain io.github.mangi.eta for compatibility with upstream Android/Xposed integrations. This means CNAI Agent is not installed side-by-side with an existing Eta installation. Debug builds use the CI debug signing key; moving between builds signed by different keys may require uninstalling the old build first.
+The Android application ID is `com.cndrih.cnai`. The internal Kotlin namespace remains `io.github.mangi.eta` to preserve the upstream source and integration package layout. CNAI Agent therefore installs as a separate app from upstream Eta. Debug builds use the CI debug signing key; builds signed with different keys may require uninstalling the previous build before installing an update. Use the persistent release signing key for upgradeable release builds.
 
 ## Ubuntu ARM64 desktop
 
