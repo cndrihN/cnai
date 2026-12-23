@@ -125,7 +125,6 @@ internal object RootlessLinuxInstaller {
             val normalized = source.toPath().normalize()
             require(normalized.startsWith(root.toPath())) { "归档链接越界" }
             require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
-            require(!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) { "重复归档路径" }
             // Ubuntu's /usr/bin/X11 compatibility path is a symlink to ".".
             // Some rootfs tar streams also contain an empty directory placeholder
             // for the same path; the final symlink entry must replace that placeholder.
@@ -180,11 +179,12 @@ internal object RootlessLinuxInstaller {
     private fun removeExistingArchivePathForSymlink(target: File) {
         val path = target.toPath()
         if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return
-        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-            Files.newDirectoryStream(path).use { entries ->
-                if (entries.iterator().hasNext()) {
-                    throw IOException("Symlink archive entry conflicts with non-empty directory: $path")
-                }
+        if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            throw IOException("Symlink archive entry conflicts with an existing non-directory path: $path")
+        }
+        Files.newDirectoryStream(path).use { entries ->
+            if (entries.iterator().hasNext()) {
+                throw IOException("Symlink archive entry conflicts with non-empty directory: $path")
             }
         }
         Files.delete(path)
