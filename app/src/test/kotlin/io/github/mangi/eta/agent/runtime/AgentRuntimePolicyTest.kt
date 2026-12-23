@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.runtime
 
 import android.content.SharedPreferences
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeWire
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.CustomBody
 import io.github.mangi.eta.data.model.ReasoningEffort
@@ -15,6 +16,53 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentRuntimePolicyTest {
+    @Test
+    fun fastChatPolicyRoutesPlainConversationWithoutAgentFeatures() {
+        assertTrue(AgentFastChatPolicy.shouldUse(runRequest("Hey")))
+        assertTrue(AgentFastChatPolicy.shouldUse(runRequest("What is a VLAN?")))
+        assertTrue(AgentFastChatPolicy.shouldUse(runRequest("Why does a computer need RAM?")))
+
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Open Settings and turn on Wi-Fi")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Search my downloads for the PDF")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("What is the latest NVIDIA model today?")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("What did we discuss last time?")))
+    }
+
+    @Test
+    fun fastChatPolicyExcludesAttachmentsToolHistoryAndSpecialSessions() {
+        val image = AgentModelClient.ModelImage(
+            reference = "content://test/image",
+            mimeType = "image/png",
+            bytes = 16,
+        )
+        val toolHistory = listOf(
+            AgentModelClient.ConversationMessage(
+                role = "assistant",
+                toolCallsJson = """[{"id":"call-1","type":"function"}]""",
+            ),
+        )
+
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Describe this", images = listOf(image))))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Continue", history = toolHistory)))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Hey"), roleplayActive = true))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Hey"), projectActive = true))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Hey"), scheduledTask = true))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Hey", operation = AgentRuntimeWire.OP_COMPACT)))
+    }
+
+    private fun runRequest(
+        prompt: String,
+        images: List<AgentModelClient.ModelImage> = emptyList(),
+        history: List<AgentModelClient.ConversationMessage> = emptyList(),
+        operation: String = AgentRuntimeWire.OP_CHAT,
+    ): AgentRuntimeWire.RunRequest = AgentRuntimeWire.RunRequest(
+        runId = "fast-chat-test",
+        prompt = prompt,
+        config = modelConfig(false, false, false),
+        images = images,
+        history = history,
+        operation = operation,
+    )
     @Test
     fun unavailablePreferencesFailClosed() {
         assertEquals(
