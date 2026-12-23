@@ -67,11 +67,11 @@ class LocaleResourcesTest {
         assertEquals("全局浮窗助手", localizedString("zh-CN", R.string.assistant_overlay_settings_title))
         assertEquals("全域浮窗助手", localizedString("zh-TW", R.string.assistant_overlay_settings_title))
         assertEquals(
-            "1 task is running. Return to Eta to check progress.",
+            "1 task is running. Return to CNAI to check progress.",
             localizedQuantity("en-US", R.plurals.execution_summary, 1),
         )
         assertEquals(
-            "2 tasks are running. Return to Eta to check progress.",
+            "2 tasks are running. Return to CNAI to check progress.",
             localizedQuantity("en-US", R.plurals.execution_summary, 2),
         )
         assertEquals(
