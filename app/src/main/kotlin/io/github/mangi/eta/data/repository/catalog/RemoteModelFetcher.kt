@@ -21,6 +21,9 @@ import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.provider.BuiltinProviders
 import io.github.mangi.eta.data.provider.OfficialModelCatalog
+import io.github.mangi.eta.data.provider.NvidiaModelCapabilities
+import io.github.mangi.eta.data.provider.ProviderSourceRegistry
+import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.provider.ProviderConnectionProfile
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -242,7 +245,14 @@ internal object RemoteModelFetcher {
             ProviderConnectionProfile.XAI_GROK -> parseGrokModels(body) { count ->
                 AndroidAgentLogger.info("Provider catalog skipped unsupported protocols: count=$count")
             }
-            else -> OfficialModelCatalog.enrich(provider, parseOpenAiModels(body))
+            else -> {
+                val enriched = OfficialModelCatalog.enrich(provider, parseOpenAiModels(body))
+                if (ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA) {
+                    NvidiaModelCapabilities.enrich(enriched)
+                } else {
+                    enriched
+                }
+            }
         }
     }
 
