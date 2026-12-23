@@ -11,7 +11,8 @@ class AppearanceSettingsTest {
         val settings = AppearanceSettings()
 
         assertEquals(AppearanceThemeMode.SYSTEM, settings.themeMode)
-        assertFalse(settings.monetEnabled)
+        assertEquals(AppearanceAccentColor.GREEN, settings.accentColor)
+        assertTrue(settings.monetEnabled)
         assertTrue(settings.progressiveBlurEnabled)
         assertTrue(settings.swipeDismissEnabled)
         assertTrue(settings.predictiveBackEnabled)
