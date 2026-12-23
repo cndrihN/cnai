@@ -119,20 +119,6 @@ internal class AgentRuntimeRunExecutor(
                     EtaAssistantOverlayService.dismissForForegroundOperation(appContext)
                 },
             )
-            val skillIndexService = SkillRuntime.createIndexService(appContext)
-            val skillLoader = SkillRuntime.createLoader(appContext)
-            val skillResourceReader = SkillRuntime.createResourceReader(appContext)
-            val skillPackageInstaller = SkillRuntime.createPackageInstaller(appContext)
-            val githubSkillSource = PublicGitHubSkillSource(
-                cacheRoot = appContext.cacheDir,
-                baseClient = AgentHttpClient.client,
-                sharedCache = PublicGitHubSkillSource.processCache,
-            )
-            val skillContext = SkillContext(
-                installedSkills = skillIndexService.listInstalledSkills()
-                    .filter { SkillCompatibilityChecker.evaluate(it).available },
-            )
-            val memoryEnabled = runBlocking { AgentMemoryRepository.isEnabled() }
             val uiPayload = request.handoff
                 ?.takeIf { it.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE }
                 ?.let { AgentUiHandoffPayload.from(it.payload) }
@@ -143,14 +129,60 @@ internal class AgentRuntimeRunExecutor(
             val conversationId = uiPayload?.conversationId
                 ?.takeIf { it.isNotBlank() }
             memoryConversationId = conversationId
+            val memoryEnabled = conversationId != null && runBlocking { AgentMemoryRepository.isEnabled() }
             val roleplayContext = conversationId?.let { id ->
                 runBlocking { RoleplayRunContext.resolve(appContext, id, contextWindow, memoryEnabled) }
             }
-            val baseTerminalContext = TerminalExecutionContext.capture(appContext)
-            val projectContext = conversationId?.let { id ->
-                runBlocking { ProjectRunContext.resolve(appContext, id, baseTerminalContext) }
+            val couldUseFastChat = AgentFastChatPolicy.shouldUse(request)
+            val hasProjectContext = if (couldUseFastChat && conversationId != null) {
+                runCatching {
+                    runBlocking {
+                        !EtaDatabase.get(appContext).conversationDao()
+                            .conversationProjectId(conversationId)
+                            .isNullOrBlank()
+                    }
+                }.getOrDefault(true)
+            } else {
+                false
             }
-            val effectiveTerminalContext = projectContext?.applyTo(baseTerminalContext) ?: baseTerminalContext
+            val fastChat = AgentFastChatPolicy.shouldUse(
+                request = request,
+                roleplayActive = roleplayContext != null,
+                projectActive = hasProjectContext,
+                scheduledTask = scheduledRunContext != null,
+            )
+            // Ordinary conversation must not wait for Android/Linux environment discovery.
+            // Project and operational turns retain the full execution context.
+            val baseTerminalContext = if (fastChat) null else TerminalExecutionContext.capture(appContext)
+            val projectContext = if (fastChat) {
+                null
+            } else {
+                conversationId?.let { id ->
+                    runBlocking {
+                        ProjectRunContext.resolve(appContext, id, requireNotNull(baseTerminalContext))
+                    }
+                }
+            }
+            val effectiveTerminalContext = if (fastChat) null else {
+                projectContext?.applyTo(requireNotNull(baseTerminalContext)) ?: baseTerminalContext
+            }
+            val skillIndexService = if (fastChat) null else SkillRuntime.createIndexService(appContext)
+            val skillLoader = if (fastChat) null else SkillRuntime.createLoader(appContext)
+            val skillResourceReader = if (fastChat) null else SkillRuntime.createResourceReader(appContext)
+            val skillPackageInstaller = if (fastChat) null else SkillRuntime.createPackageInstaller(appContext)
+            val githubSkillSource = if (fastChat) null else PublicGitHubSkillSource(
+                cacheRoot = appContext.cacheDir,
+                baseClient = AgentHttpClient.client,
+                sharedCache = PublicGitHubSkillSource.processCache,
+            )
+            val skillContext = if (fastChat) {
+                SkillContext.EMPTY
+            } else {
+                SkillContext(
+                    installedSkills = requireNotNull(skillIndexService).listInstalledSkills()
+                        .filter { SkillCompatibilityChecker.evaluate(it).available },
+                )
+            }
             if (request.operation == AgentRuntimeWire.OP_REWRITE_REPLY) {
                 require(roleplayContext != null) {
                     AppStrings.get(R.string.runtime_err_rewrite_roleplay_only, "只有角色会话可以改写角色回复")
@@ -173,7 +205,7 @@ internal class AgentRuntimeRunExecutor(
                     runBlocking { AgentMemoryRepository.isEnabled() }
                 }
             }
-            val memoryContext = if (memoryEnabled) {
+            val memoryContext = if (memoryEnabled && !fastChat) {
                 runCatching {
                     ConversationMemoryPins.contextFor(
                         conversationId = conversationId,
@@ -189,13 +221,13 @@ internal class AgentRuntimeRunExecutor(
             } else {
                 AgentMemoryContext.DISABLED
             }
-            if (request.config.terminalTools || request.config.deviceDirectTools) {
-                // 启动探测由 App 拥有；模型首轮等待其结果，并在历史曾授权但临时未就绪时自动复检。
+            if (!fastChat && (request.config.terminalTools || request.config.deviceDirectTools)) {
+                // Root readiness is checked only when the full Agent runtime is selected.
                 runController.throwIfCancelled()
                 io.github.mangi.eta.agent.device.RootAccess.awaitOrRetryIfPreviouslyGranted(appContext)
             }
-            val pendingSkillConflict = PendingSkillConflictCapabilityParser.parse(request.history)
-            val mcpSnapshot = if (scheduledRunContext?.capabilities?.mcpTools == false) {
+            val pendingSkillConflict = if (fastChat) null else PendingSkillConflictCapabilityParser.parse(request.history)
+            val mcpSnapshot = if (fastChat || scheduledRunContext?.capabilities?.mcpTools == false) {
                 McpRunSnapshot.EMPTY
             } else {
                 runBlocking {
@@ -209,12 +241,14 @@ internal class AgentRuntimeRunExecutor(
             }
             val mcpTools = JSONArray().also(mcpSnapshot::appendModelTools)
             val browserKey = AgentConversationIdentity.fromHandoff(request.handoff, request.runId)
-            browserBinding = BrowserSessionRegistry.acquireRun(browserKey, request.runId)
-            guiRun = guiControl.openRun(request.runId, runController) { status ->
-                acceptEvent(
-                    session, AgentEvent.GuiControlChanged(status), archivedEvents,
-                    entrySurfaceGuard, checkpointRecorder,
-                )
+            if (!fastChat) {
+                browserBinding = BrowserSessionRegistry.acquireRun(browserKey, request.runId)
+                guiRun = guiControl.openRun(request.runId, runController) { status ->
+                    acceptEvent(
+                        session, AgentEvent.GuiControlChanged(status), archivedEvents,
+                        entrySurfaceGuard, checkpointRecorder,
+                    )
+                }
             }
             fun createLocalTools(
                 targetBrowserRunId: String,
@@ -285,31 +319,40 @@ internal class AgentRuntimeRunExecutor(
                         }
                     }
                 },
-                skillIndexService = skillIndexService,
-                skillLoader = skillLoader,
-                skillResourceReader = skillResourceReader,
-                githubSkillSource = githubSkillSource,
+                skillIndexService = requireNotNull(skillIndexService),
+                skillLoader = requireNotNull(skillLoader),
+                skillResourceReader = requireNotNull(skillResourceReader),
+                githubSkillSource = requireNotNull(githubSkillSource),
                 skillPackageInstaller = skillPackageInstaller,
                 runAvailableSkillIds = skillContext.installedSkills.mapTo(mutableSetOf()) { it.id },
                 pendingSkillConflict = pendingSkillConflict,
                 virtualDisplayEnabled = { currentPermissions().virtualDisplay },
-                terminalExecutionContextOverride = effectiveTerminalContext,
+                terminalExecutionContextOverride = requireNotNull(effectiveTerminalContext),
             )
 
-            val executor = createLocalTools(
-                targetBrowserRunId = request.runId,
-                targetBrowserSession = BrowserSessionRegistry.get(browserKey),
-                targetGuiControl = guiRun,
-            )
-            val routingExecutor = RoutingToolExecutor(
-                local = executor,
-                mcp = McpToolExecutor(mcpSnapshot),
-            )
+            val executor = if (fastChat) {
+                null
+            } else {
+                createLocalTools(
+                    targetBrowserRunId = request.runId,
+                    targetBrowserSession = BrowserSessionRegistry.get(browserKey),
+                    targetGuiControl = guiRun,
+                )
+            }
+            val routingExecutor = executor?.let { local ->
+                RoutingToolExecutor(
+                    local = local,
+                    mcp = McpToolExecutor(mcpSnapshot),
+                )
+            }
             toolExecutor = routingExecutor
-            toolsBinding = runController.register(routingExecutor::close)
-            timing.preparationFinished(skillContext.installedSkills.size)
+            toolsBinding = routingExecutor?.let { routing -> runController.register(routing::close) }
+            timing.preparationFinished(
+                skillContext.installedSkills.size,
+                mode = if (fastChat) "fast_chat" else "agent",
+            )
             // 手动压缩复用主会话工具目录以保持 Provider 前缀缓存，必须暴露与 OP_CHAT 一致的 conversation_history。
-            val historyTool = if (supportsHistoryTool(request.operation)) {
+            val historyTool = if (!fastChat && supportsHistoryTool(request.operation)) {
                 val id = conversationId
                 if (id != null) {
                     ConversationHistoryTool {
@@ -329,13 +372,13 @@ internal class AgentRuntimeRunExecutor(
                 }
             } else null
             val subagentAllowed = {
-                request.config.subagentTools && currentPermissions().subagentTools
+                !fastChat && request.config.subagentTools && currentPermissions().subagentTools
             }
             val scheduledToolExecutor = ScheduledTaskToolExecutor(
                 context = appContext,
                 activeRunContext = scheduledRunContext,
             )
-            val imageGenEnabled = runBlocking {
+            val imageGenEnabled = !fastChat && runBlocking {
                 runCatching { ImageGenSettingsRepository.settings().enabled }.getOrDefault(false)
             } && Prefs.isToolEnabled(ImageGenToolCatalog.TOOL_NAME) &&
                 request.operation == AgentRuntimeWire.OP_CHAT
@@ -351,16 +394,20 @@ internal class AgentRuntimeRunExecutor(
                 },
                 runController = runController,
             )
-            val runTools = buildRunTools(
-                mcpTools = mcpTools,
-                subagentAllowed = subagentAllowed(),
-                includeHistoryTool = historyTool != null,
-                includeCharacterMemoryTools = characterMemoryTools != null && memoryEnabled,
-                includeScheduledManageTool = scheduledRunContext == null &&
-                    supportsHistoryTool(request.operation),
-                includeScheduledSelfRunTools = scheduledRunContext != null,
-                includeImageGenTool = imageGenEnabled,
-            )
+            val runTools = if (fastChat) {
+                JSONArray()
+            } else {
+                buildRunTools(
+                    mcpTools = mcpTools,
+                    subagentAllowed = subagentAllowed(),
+                    includeHistoryTool = historyTool != null,
+                    includeCharacterMemoryTools = characterMemoryTools != null && memoryEnabled,
+                    includeScheduledManageTool = scheduledRunContext == null &&
+                        supportsHistoryTool(request.operation),
+                    includeScheduledSelfRunTools = scheduledRunContext != null,
+                    includeImageGenTool = imageGenEnabled,
+                )
+            }
             val scheduledToolFilter: ((JSONArray) -> JSONArray)? =
                 if (scheduledRunContext != null && !scheduledRunContext.capabilities.guiTools) {
                     { sourceTools ->
@@ -377,7 +424,7 @@ internal class AgentRuntimeRunExecutor(
                 } else {
                     null
                 }
-            val deviceProfile = AgentDeviceProfile.current()
+            val deviceProfile = if (fastChat) null else AgentDeviceProfile.current()
             val extraSystemContext = listOfNotNull(
                 projectContext?.buildSystemGuidance()?.takeIf { it.isNotBlank() },
                 scheduledRunContext?.buildSystemGuidance()?.takeIf { it.isNotBlank() },
@@ -463,7 +510,7 @@ internal class AgentRuntimeRunExecutor(
                 additionalToolsProvider = { JSONArray(runTools.toString()) },
                 parentToolFilter = scheduledToolFilter,
                 forkHistoryProvider = { forkHistoryProviderRef.get().invoke() },
-                executionContext = executor.terminalExecutionContext,
+                executionContext = executor?.terminalExecutionContext,
                 onProgress = { progressEvent ->
                     acceptEvent(
                         session,
@@ -475,7 +522,14 @@ internal class AgentRuntimeRunExecutor(
                 },
             )
             val runToolExecutor = AgentModelClient.ToolExecutor { call ->
-                if (call.name in ImageGenToolCatalog.names) {
+                if (fastChat) {
+                    AgentModelClient.ToolResult(
+                        JSONObject().put("ok", false)
+                            .put("code", "TOOLS_NOT_AVAILABLE_IN_FAST_CHAT")
+                            .put("message", "本轮为轻量对话模式，没有启用 Agent 工具")
+                            .toString(),
+                    )
+                } else if (call.name in ImageGenToolCatalog.names) {
                     if (!Prefs.isToolEnabled(call.name)) {
                         AgentModelClient.ToolResult(
                             JSONObject()
@@ -528,7 +582,7 @@ internal class AgentRuntimeRunExecutor(
                     } else {
                         characterMemoryTools.execute(call)
                     }
-                } else routingExecutor.execute(call).also { result ->
+                } else requireNotNull(routingExecutor).execute(call).also { result ->
                     if (call.name == "memory_write") {
                         runCatching { JSONObject(result.content) }.getOrNull()
                             ?.takeIf { it.optBoolean("ok") }
@@ -562,6 +616,7 @@ internal class AgentRuntimeRunExecutor(
                 extraSystemContext = extraSystemContext,
                 deviceProfile = deviceProfile,
                 toolFilter = scheduledToolFilter,
+                fastChatMode = fastChat,
                 subagentsDigestProvider = {
                     SubagentSessionStore.formatCompactionDigest(appContext, browserKey)
                 },
