@@ -496,19 +496,23 @@ class AgentModelClientLoopTest {
     fun independentReadOnlyToolCallsRunConcurrentlyAndKeepModelCallOrder() {
         val entered = CountDownLatch(2)
         val provider = ScriptedProvider(
-            assistant(
-                finishReason = "tool_calls",
-                toolCalls = listOf(
-                    toolCall("read-context", "get_current_context", "{}"),
-                    toolCall("search-apps", "search_apps", """{"query":"settings"}"""),
-                ),
+            listOf(
+                { _, _ ->
+                    assistant(
+                        finishReason = "tool_calls",
+                        toolCalls = listOf(
+                            toolCall("read-context", "get_current_context", "{}"),
+                            toolCall("search-apps", "search_apps", """{"query":"settings"}"""),
+                        ),
+                    )
+                },
+                { request, _ ->
+                    val results = request.messages.filterIsInstance<AgentMessage.ToolResult>().takeLast(2)
+                    assertEquals(listOf("read-context", "search-apps"), results.map { it.toolCallId })
+                    assertTrue(results.all { it.content.contains("\"ok\":true") })
+                    assistant(content = "完成", finishReason = "stop")
+                },
             ),
-            { request, _ ->
-                val results = request.messages.filterIsInstance<AgentMessage.ToolResult>().takeLast(2)
-                assertEquals(listOf("read-context", "search-apps"), results.map { it.toolCallId })
-                assertTrue(results.all { it.content.contains("\"ok\":true") })
-                assistant(content = "完成", finishReason = "stop")
-            },
         )
 
         AgentModelClient.complete(
