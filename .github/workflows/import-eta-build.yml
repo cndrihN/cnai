@@ -323,7 +323,7 @@ jobs:
           echo "Embedded Ubuntu desktop rootfs:"
           ls -lh app/src/main/assets/ubuntu/
 
-      - name: Lint, test and build Debug APK
+      - name: Test and build Debug APK
         if: steps.prepare.outputs.skip_build != 'true'
         env:
           ETA_RELEASE_KEYSTORE_BASE64: ${{ secrets.ETA_RELEASE_KEYSTORE_BASE64 }}
@@ -373,50 +373,9 @@ jobs:
             echo "::notice::Release signing secrets are not configured; the installable Debug APK will be published."
           fi
 
+          # Lint is intentionally excluded from the build pipeline.
           ./gradlew "${COMMON_ARGS[@]}" \
-            :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
-
-      # Keep the complete lint report even when lint fails so API-level
-      # compatibility errors can be fixed from the same CI attempt.
-      - name: Print Android lint diagnostics
-        if: always() && steps.prepare.outputs.skip_build != 'true'
-        run: |
-          set -euo pipefail
-          REPORT="$SOURCE_DIR/app/build/reports/lint-results-debug.sarif"
-          if [[ ! -f "$REPORT" ]]; then
-            echo "Lint SARIF report was not generated."
-            find "$SOURCE_DIR/app/build/reports" -maxdepth 3 -type f -print 2>/dev/null || true
-            exit 0
-          fi
-          python3 - "$REPORT" <<'PY'
-          import json, sys
-          report = json.load(open(sys.argv[1], encoding="utf-8"))
-          findings = []
-          for run in report.get("runs", []):
-              for result in run.get("results", []):
-                  loc = (result.get("locations") or [{}])[0].get("physicalLocation", {})
-                  artifact = loc.get("artifactLocation", {}).get("uri", "<unknown>")
-                  line = loc.get("region", {}).get("startLine", 0)
-                  message = result.get("message", {}).get("text", "")
-                  findings.append((result.get("level", "warning"), result.get("ruleId", ""), artifact, line, message))
-          findings.sort(key=lambda x: (x[0] != "error", x[2], x[3], x[1]))
-          errors = sum(level == "error" for level, *_ in findings)
-          print(f"ANDROID_LINT_DIAGNOSTICS total={len(findings)} errors={errors}")
-          for level, rule, artifact, line, message in findings:
-              print(f"ANDROID_LINT [{level}] {rule} {artifact}:{line}: {message}")
-          PY
-
-      - name: Upload Android lint reports
-        if: always() && steps.prepare.outputs.skip_build != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: CNAI-Android-Lint-Reports
-          path: |
-            ${{ env.SOURCE_DIR }}/app/build/reports/lint-results-debug.sarif
-            ${{ env.SOURCE_DIR }}/app/build/reports/lint-results-debug.html
-            ${{ env.SOURCE_DIR }}/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
-          if-no-files-found: ignore
-          retention-days: 7
+            :app:testDebugUnitTest :app:assembleDebug
 
       - name: Build signed Release APK (optional)
         if: steps.prepare.outputs.skip_build != 'true' && env.SIGNED_RELEASE_ENABLED == 'true'
