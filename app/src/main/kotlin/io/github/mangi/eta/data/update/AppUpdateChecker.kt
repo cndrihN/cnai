@@ -12,6 +12,7 @@ import org.json.JSONObject
 internal data class AppLatestRelease(
     val version: String,
     val url: String,
+    val versionCode: Int? = null,
 )
 
 /**
@@ -59,9 +60,17 @@ internal object AppUpdateChecker {
                     ),
                 )
             }
-            return AppLatestRelease(version = tag.removePrefix("v"), url = url)
+            val versionCode = Regex("(?im)^\\s*(?:[-*]\\s*)?Version code:\\s*(\\d+)\\s*$")
+                .find(json.optString("body"))
+                ?.groupValues
+                ?.getOrNull(1)
+                ?.toIntOrNull()
+            return AppLatestRelease(version = tag.removePrefix("v"), url = url, versionCode = versionCode)
         }
     }
+
+    fun isNewer(release: AppLatestRelease, currentVersion: String, currentVersionCode: Int): Boolean =
+        release.versionCode?.let { it > currentVersionCode } ?: isNewer(release.version, currentVersion)
 
     fun isNewer(latest: String, current: String): Boolean {
         val latestParts = latest.removePrefix("v").split('.')
