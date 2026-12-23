@@ -420,8 +420,8 @@ class AgentModelClientLoopTest {
             },
         )
 
-        // 签名回合沿用上一轮的目录不再取快照；另一次来自工具执行前的可用性复核。
-        assertEquals(3, captures)
+        // 首轮复用初始目录快照；签名回合沿用上一轮的目录不再取快照；另一次来自工具执行前的可用性复核。
+        assertEquals(2, captures)
     }
 
     @Test
@@ -550,7 +550,7 @@ class AgentModelClientLoopTest {
             ),
             assistant(content = "已按补充完成", finishReason = "stop"),
         )
-        val executed = mutableListOf<String>()
+        val executed = java.util.Collections.synchronizedList(mutableListOf<String>())
 
         val result = AgentModelClient.complete(
             config = modelConfig(),
@@ -564,7 +564,7 @@ class AgentModelClientLoopTest {
             runController = controller,
         )
 
-        assertEquals(listOf("call-1", "call-2"), executed)
+        assertEquals(setOf("call-1", "call-2"), executed.toSet())
         assertEquals(0, cancelledResources.get())
         assertFalse(controller.hasPendingSteering)
         assertEquals("已按补充完成", result.content)
