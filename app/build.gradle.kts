@@ -93,14 +93,6 @@ android {
         compose = true
     }
 
-    // CI-generated Ubuntu rootfs is staged under src/ubuntu/assets before
-    // Gradle starts. Register it as a real Android asset source directory so
-    // AGP snapshots and merges it through its normal asset pipeline.
-    sourceSets {
-        getByName("main") {
-            assets.srcDir("src/ubuntu/assets")
-        }
-    }
 
     androidResources {
         localeFilters += listOf("en", "b+zh+Hans", "b+zh+Hant")
