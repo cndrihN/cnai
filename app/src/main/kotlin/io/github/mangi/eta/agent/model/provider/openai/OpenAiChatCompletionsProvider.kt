@@ -172,9 +172,11 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             .put("model", config.model)
             .put("stream", true)
             .put("messages", wireMessages)
-            .put("tools", wireTools)
-            .put("tool_choice", "auto")
             .also { request ->
+                if (wireTools.length() > 0) {
+                    request.put("tools", wireTools)
+                    request.put("tool_choice", "auto")
+                }
                 if (compat.supportsStreamUsageOptions) {
                     request.put("stream_options", JSONObject().put("include_usage", true))
                 }
