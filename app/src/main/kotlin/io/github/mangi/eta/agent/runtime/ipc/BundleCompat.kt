@@ -19,5 +19,5 @@ internal inline fun <reified T : Parcelable> Bundle.getParcelableArrayListCompat
     } else {
         getParcelableArrayList<Parcelable>(key)
             ?.filterIsInstance<T>()
-            ?.let(::ArrayList)
+            ?.let { ArrayList(it) }
     }

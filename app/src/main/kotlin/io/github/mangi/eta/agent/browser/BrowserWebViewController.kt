@@ -267,10 +267,12 @@ internal object BrowserWebViewController {
                 builder.setArchitecture("arm")
                 builder.setBitness(64)
                 builder.setModel("")
-                runCatching { builder.setFormFactors(listOf(UserAgentMetadata.FORM_FACTOR_DESKTOP)) }.getOrNull()
+                runCatching { builder.setFormFactors(listOf(UserAgentMetadata.FORM_FACTOR_DESKTOP)) }
+                    .logFailure("BrowserWebViewController", "builder.setFormFactors(DESKTOP)")
             } else {
                 builder.setPlatform("Android")
-                runCatching { builder.setFormFactors(listOf(UserAgentMetadata.FORM_FACTOR_MOBILE)) }.getOrNull()
+                runCatching { builder.setFormFactors(listOf(UserAgentMetadata.FORM_FACTOR_MOBILE)) }
+                    .logFailure("BrowserWebViewController", "builder.setFormFactors(MOBILE)")
             }
             WebSettingsCompat.setUserAgentMetadata(settings, builder.build())
         }.logFailure("BrowserWebViewController", "if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_META...")

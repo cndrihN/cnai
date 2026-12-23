@@ -112,7 +112,7 @@ class AgentRunControllerTest {
         controller.pause()
         val worker = thread(name = "controller-pause-test") {
             entered.countDown()
-            runCatching(controller::throwIfCancelled).exceptionOrNull()?.let(failure::set)
+            runCatching(controller::throwIfCancelled).fold(onSuccess = {}, onFailure = {}).exceptionOrNull()?.let(failure::set)
             finished.countDown()
         }
 

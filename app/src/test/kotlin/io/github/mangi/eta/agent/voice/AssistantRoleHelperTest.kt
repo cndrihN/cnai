@@ -50,6 +50,7 @@ class AssistantRoleHelperTest {
                 name = "com.android.settings.FakeSettingsActivity"
             }
         }
+        @Suppress("DEPRECATION")
         shadowOf(context.packageManager).addResolveInfoForIntent(Intent(action), resolveInfo)
     }
 }

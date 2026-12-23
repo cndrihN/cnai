@@ -68,6 +68,8 @@ internal fun readSpeechEvents(response: Response, onEvent: (String, String) -> B
                 AppStrings.get(R.string.voice_i18n_http_response_too_large, "语音服务响应过大"),
             )
         }
+        // A JSON error body is terminal; the callback return value is ignored intentionally.
+        @Suppress("UNUSED_RESULT")
         onEvent("", source.readUtf8())
     } else {
         readSpeechSse(source, onEvent)

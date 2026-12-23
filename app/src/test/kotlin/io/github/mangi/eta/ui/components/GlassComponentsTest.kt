@@ -250,7 +250,7 @@ class GlassComponentsTest {
                     node.config.contains(SemanticsActions.OnClick)
             }
             assertTrue(disabledNode.config.contains(SemanticsProperties.Disabled))
-            disabledNode.config[SemanticsActions.OnClick].action?.invoke()
+            assertFalse(disabledNode.config[SemanticsActions.OnClick].action?.invoke() == true)
             assertEquals(0, clickCount)
 
             enabled = true
@@ -261,7 +261,7 @@ class GlassComponentsTest {
                     node.config.contains(SemanticsActions.OnClick)
             }
             assertFalse(enabledNode.config.contains(SemanticsProperties.Disabled))
-            enabledNode.config[SemanticsActions.OnClick].action?.invoke()
+            assertTrue(enabledNode.config[SemanticsActions.OnClick].action?.invoke() == true)
             assertEquals(1, clickCount)
         } finally {
             recomposer.cancel()
@@ -441,7 +441,7 @@ class GlassComponentsTest {
             assertEquals(TextRange(2), editor.selection)
             assertEquals(TextRange(1, 2), editor.composition)
             connection.finishComposingText()
-            field().config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("a1b2345"))
+            assertTrue(field().config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("a1b2345")))
             pumpFrames(activity, frameClock)
             assertEquals("123", draft)
             draft = "85"
@@ -732,7 +732,7 @@ class GlassComponentsTest {
                             node.children.forEach(::collect)
                         }
                         collect(mergedRoot)
-                    }
+                    }.fold(onSuccess = {}, onFailure = {})
                 }
             }
             if (view is ViewGroup) {

@@ -44,7 +44,7 @@ class ChunkedTextInputStreamTest {
         )
 
         assertThrows(IllegalStateException::class.java) {
-            dao.openTextStream("conversations", "test", "roleplay", stored).use { it.readBytes() }
+            dao.openTextStream("conversations", "test", "roleplay", stored).use { it.readBytes().size }
         }
     }
 }

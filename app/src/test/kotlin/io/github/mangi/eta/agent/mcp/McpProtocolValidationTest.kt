@@ -355,7 +355,7 @@ data: "id":1,"result":{"resultType":"complete","ttlMs":1000,"tools":[]}}
         val server = localServer { exchange ->
             requestStarted.countDown()
             releaseServer.await(5, TimeUnit.SECONDS)
-            runCatching { exchange.respond(200, "{}") }
+            runCatching { exchange.respond(200, "{}") }.fold(onSuccess = {}, onFailure = {})
         }
         val executor = Executors.newSingleThreadExecutor()
         try {

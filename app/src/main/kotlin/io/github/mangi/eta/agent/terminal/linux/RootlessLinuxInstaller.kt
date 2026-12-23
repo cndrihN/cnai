@@ -212,7 +212,8 @@ internal object RootlessLinuxInstaller {
         createLink: (Path, Path) -> Path = { link, existing -> Files.createLink(link, existing) },
     ) {
         try {
-            createLink(target, source)
+            val link = createLink(target, source)
+            check(link == target) { "Hard link created at unexpected path: $link" }
         } catch (linkFailure: IOException) {
             copyHardLinkFallback(target, source, linkFailure)
         } catch (linkFailure: UnsupportedOperationException) {

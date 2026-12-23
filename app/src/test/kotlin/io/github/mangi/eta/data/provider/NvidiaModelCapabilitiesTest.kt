@@ -36,8 +36,9 @@ class NvidiaModelCapabilitiesTest {
                 Model(id = modelId, modelId = modelId, displayName = modelId, source = ModelSource.REMOTE),
             )
             assertTrue(model.supportsReasoning)
-            assertTrue(requireNotNull(model.reasoningCapabilities).canDisable)
-            assertEquals(ReasoningEffort.DEFAULT, model.reasoningCapabilities!!.defaultEffort)
+            val capabilities = requireNotNull(model.reasoningCapabilities)
+            assertTrue(capabilities.canDisable)
+            assertEquals(ReasoningEffort.DEFAULT, capabilities.defaultEffort)
         }
     }
 

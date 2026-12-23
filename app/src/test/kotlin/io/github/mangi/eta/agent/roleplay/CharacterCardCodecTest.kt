@@ -117,6 +117,7 @@ class CharacterCardCodecTest {
         )
         failures.forEach { (expected, operation) ->
             try {
+                @Suppress("UNUSED_RESULT")
                 operation()
                 throw AssertionError("Expected character card failure")
             } catch (failure: CharacterCardException) {

@@ -376,7 +376,7 @@ class AppThemeAndScreensTest {
                             node.children.forEach(::collect)
                         }
                         collect(rootNode)
-                    }
+                    }.fold(onSuccess = {}, onFailure = {})
                 }
             }
             if (view is ViewGroup) {

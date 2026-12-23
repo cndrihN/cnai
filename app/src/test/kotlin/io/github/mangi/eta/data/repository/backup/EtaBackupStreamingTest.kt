@@ -203,7 +203,7 @@ class EtaBackupStreamingTest {
             val input = EtaBackupJsonStreams.LimitedInput(ByteArrayInputStream(ByteArray(65)), 64)
             var rejected = false
             try {
-                if (buffered) input.readBytes() else while (input.read() >= 0) { }
+                if (buffered) input.readBytes().size else while (input.read() >= 0) { }
             } catch (_: EtaBackupException) { rejected = true }
             assertTrue(rejected)
         }

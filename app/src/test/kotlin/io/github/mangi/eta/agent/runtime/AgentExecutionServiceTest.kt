@@ -210,7 +210,9 @@ class AgentExecutionServiceTest {
         assertNull(notification.extras.getString(Notification.EXTRA_TEMPLATE))
         assertFalse(notification.extras.getBoolean(Notification.EXTRA_COLORIZED))
         assertTrue(notification.flags and Notification.FLAG_GROUP_SUMMARY == 0)
+        @Suppress("DEPRECATION")
         assertNull(notification.contentView)
+        @Suppress("DEPRECATION")
         assertNull(notification.bigContentView)
     }
 
