@@ -370,8 +370,8 @@ class AgentModelClientLoopTest {
             },
         )
         assertEquals(listOf("first"), executed)
-        // 每轮一次目录快照，外加每个实际执行的目录工具一次执行前复核。
-        assertEquals(5, captures)
+        // 首轮复用初始目录快照；后续轮次刷新一次，实际工具执行前仍单独复核。
+        assertEquals(4, captures)
     }
 
     @Test

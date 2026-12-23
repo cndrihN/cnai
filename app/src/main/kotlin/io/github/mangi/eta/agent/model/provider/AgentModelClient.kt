@@ -224,7 +224,14 @@ internal object AgentModelClient {
         // Root 授权真正变化时整体重建；其余能力只增不减：短暂不可用的工具仍保留，执行时自行报告错误码。
         var promptRootAvailable = initialCapabilities.rootAvailable
         var publishedTools = tools
+        var firstToolRound = true
         fun toolsForRound(): List<AgentToolDefinition> {
+            // The initial capability snapshot already produced this catalog. Reuse it for
+            // the first request; later rounds still refresh capabilities after tool work.
+            if (firstToolRound) {
+                firstToolRound = false
+                return publishedTools
+            }
             val capabilities = capabilitiesProvider()
             if (capabilities.rootAvailable != promptRootAvailable) {
                 publishedTools = toolsFor(capabilities)
