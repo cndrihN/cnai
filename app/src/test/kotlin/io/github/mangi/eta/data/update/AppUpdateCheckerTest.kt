@@ -45,4 +45,17 @@ class AppUpdateCheckerTest {
         assertFalse(AppUpdateChecker.isNewer("3.0.6", "3.0.6-debug+a1b2c3d"))
         assertTrue(AppUpdateChecker.isNewer("3.0.7", "3.0.6+a1b2c3d"))
     }
+
+    @Test
+    fun releaseVersionCodeDetectsNewBuildsForTheSameAppVersion() {
+        val installedCode = 2_026_122_359
+        val newerBuild = AppLatestRelease(
+            version = "1.0",
+            url = "https://example.invalid/release",
+            versionCode = 2_026_122_360,
+        )
+        assertTrue(AppUpdateChecker.isNewer(newerBuild, "1.0", installedCode))
+        assertFalse(AppUpdateChecker.isNewer(newerBuild.copy(versionCode = installedCode), "1.0", installedCode))
+        assertFalse(AppUpdateChecker.isNewer(newerBuild.copy(versionCode = installedCode - 1), "1.0", installedCode))
+    }
 }
