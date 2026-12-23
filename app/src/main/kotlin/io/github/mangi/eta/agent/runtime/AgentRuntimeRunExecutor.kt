@@ -129,7 +129,7 @@ internal class AgentRuntimeRunExecutor(
             val conversationId = uiPayload?.conversationId
                 ?.takeIf { it.isNotBlank() }
             memoryConversationId = conversationId
-            val memoryEnabled = conversationId != null && runBlocking { AgentMemoryRepository.isEnabled() }
+            val memoryEnabled = runBlocking { AgentMemoryRepository.isEnabled() }
             val roleplayContext = conversationId?.let { id ->
                 runBlocking { RoleplayRunContext.resolve(appContext, id, contextWindow, memoryEnabled) }
             }
@@ -630,7 +630,7 @@ internal class AgentRuntimeRunExecutor(
                 skillContext = skillContext,
                 memoryContext = memoryContext,
                 additionalTools = runTools,
-                executionContext = executor.terminalExecutionContext,
+                executionContext = executor?.terminalExecutionContext,
             ) { event ->
                 timing.accept(event)
                 acceptEvent(
