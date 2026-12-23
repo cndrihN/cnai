@@ -297,6 +297,31 @@ class OpenAiChatCompletionsProviderTest {
     }
 
     @Test
+    fun nvidiaQwenOmitsStreamUsageExtensionButKeepsToolCalling() {
+        val request = OpenAiChatCompletionsProvider.buildRequestJson(
+            config = AgentModelClient.ModelConfig(
+                providerSourceType = "custom",
+                baseUrl = "https://integrate.api.nvidia.com/v1",
+                apiKey = "test-key",
+                model = "qwen/qwen4-35b-a3b",
+                systemPrompt = "",
+            ),
+            messages = listOf(AgentMessage.userText("Can you SSH?")),
+            tools = listOf(
+                AgentToolDefinition.of(
+                    name = "ssh_exec",
+                    description = "Run an authorized SSH command",
+                    parameters = JSONObject().put("type", "object"),
+                ),
+            ),
+        )
+
+        assertTrue(!request.has("stream_options"))
+        assertEquals(1, request.getJSONArray("tools").length())
+        assertEquals("auto", request.getString("tool_choice"))
+    }
+
+    @Test
     fun requestMergesSystemMessagesAtTheBeginningForStrictChatTemplates() {
         val requestBody = AtomicReference<String>()
         val body = buildString {
