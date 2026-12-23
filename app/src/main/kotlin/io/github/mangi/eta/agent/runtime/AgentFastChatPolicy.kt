@@ -29,12 +29,12 @@ internal object AgentFastChatPolicy {
     )
 
     private val resource = Regex(
-        """\b(phone|android|app|application|screen|device|terminal|shell|command|file|files|folder|directory|document|repo|repository|github|server|network|router|mikrotik|wifi|bluetooth|location|notification|notifications|sms|calendar|contact|contacts|photo|photos|image|images|video|audio|microphone|camera|mcp|plugin|plugins|skill|skills|project|database|api|website|browser|internet|email|message|messages|alarm|timer|ubuntu|linux|download|downloads|clipboard|settings|battery|hotspot|vpn|call history|conversation history)\b""",
+        """\b(phone|android|app|application|screen|device|terminal|shell|command|file|files|folder|directory|document|repo|repository|github|server|network|router|mikrotik|wifi|bluetooth|location|notification|notifications|sms|calendar|contact|contacts|photo|photos|image|images|video|audio|microphone|camera|mcp|plugin|plugins|skill|skills|project|database|api|website|browser|internet|email|message|messages|alarm|timer|ubuntu|linux|download|downloads|clipboard|settings|battery|hotspot|vpn|call history|conversation history|code|source|script|apk|package|config|configuration|provider|model|branch|commit|release|test|tests|pull request|this|that|it)\b""",
         RegexOption.IGNORE_CASE,
     )
 
     private val personalContext = Regex(
-        """\b(remember|memory|my history|previous conversation|last conversation|what did i ask|what did we discuss|what do you know about me|my notifications|my calendar|my files|my downloads|my location|my device|on my phone|in my phone|on this device)\b""",
+        """\b(remember|memory|recall|my history|previous conversation|last conversation|what did i ask|what did we discuss|what do you remember|what do you know about me|who am i|my profile|my preferences|from our chats|in previous chats|my notifications|my calendar|my files|my downloads|my location|my device|on my phone|in my phone|on this device)\b""",
         RegexOption.IGNORE_CASE,
     )
 
