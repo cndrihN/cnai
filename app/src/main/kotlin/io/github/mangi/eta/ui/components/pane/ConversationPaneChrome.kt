@@ -1,7 +1,11 @@
 package io.github.mangi.eta.ui.components.pane
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,6 +26,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -277,18 +282,31 @@ internal fun ConversationPaneTopBar(
 
 @Composable
 private fun PaneBrandHeader(modifier: Modifier = Modifier) {
+    val logoTransition = rememberInfiniteTransition(label = "CNAI drawer logo")
+    val logoScale by logoTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(durationMillis = 1_100),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "CNAI drawer logo pulse",
+    )
     Row(
         modifier = modifier.padding(start = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(30.dp).clip(CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_splash_mascot),
+                painter = painterResource(R.drawable.ic_cnai_logo),
                 contentDescription = null,
-                modifier = Modifier.requiredSize(48.dp),
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = logoScale
+                    scaleY = logoScale
+                },
             )
         }
         Spacer(Modifier.width(8.dp))
