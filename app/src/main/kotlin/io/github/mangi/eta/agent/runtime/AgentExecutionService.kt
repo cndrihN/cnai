@@ -21,7 +21,6 @@ import androidx.core.content.ContextCompat
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.overlay.AgentOverlayStatus
 import io.github.mangi.eta.core.AndroidAgentLogger
-import io.github.mangi.eta.core.NotificationBranding
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.ui.MainActivity
 import java.util.concurrent.atomic.AtomicLong
@@ -178,7 +177,6 @@ internal class AgentExecutionService : Service() {
         }
         val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setLargeIcon(NotificationBranding.appLargeIcon(this))
             .setColor(BRAND_COLOR)
             .setContentTitle(if (lockScreenRedacted) content.publicTitle else content.title)
             .setContentText(if (lockScreenRedacted) content.publicText else content.text)
@@ -189,7 +187,6 @@ internal class AgentExecutionService : Service() {
 
         val publicBuilder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setLargeIcon(NotificationBranding.appLargeIcon(this))
             .setColor(BRAND_COLOR)
             .setContentTitle(content.publicTitle)
             .setContentText(content.publicText)
