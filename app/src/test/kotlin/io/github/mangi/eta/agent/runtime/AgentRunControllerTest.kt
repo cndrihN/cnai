@@ -112,7 +112,7 @@ class AgentRunControllerTest {
         controller.pause()
         val worker = thread(name = "controller-pause-test") {
             entered.countDown()
-            runCatching(controller::throwIfCancelled).fold(onSuccess = {}, onFailure = {}).exceptionOrNull()?.let(failure::set)
+            runCatching(controller::throwIfCancelled).exceptionOrNull()?.let(failure::set)
             finished.countDown()
         }
 
@@ -137,7 +137,7 @@ class AgentRunControllerTest {
         controller.pause()
         val worker = thread(name = "controller-paused-steering-test", isDaemon = true) {
             entered.countDown()
-            runCatching(controller::throwIfCancelled)
+            runCatching(controller::throwIfCancelled).fold(onSuccess = {}, onFailure = {})
             finished.countDown()
         }
 
