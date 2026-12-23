@@ -107,6 +107,7 @@ internal fun EtaAssistantWave(
         }
         if (!active) waveVisible = false
     }
+    val currentEffect = effect
     Canvas(
         modifier
             .fillMaxWidth()
@@ -115,7 +116,7 @@ internal fun EtaAssistantWave(
     ) {
         if (!entranceReachedBottom || !waveVisible || waveAlpha <= 0.005f) return@Canvas
         // 部分 ROM 在窗口切换时使用软件画布，RuntimeShader 只能提交到硬件画布。
-        if (effect == null) {
+        if (currentEffect == null) {
             if (active) {
                 drawRect(
                     brush = Brush.horizontalGradient(
@@ -129,8 +130,8 @@ internal fun EtaAssistantWave(
             }
         } else if (!unavailable && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
             try {
-                effect.update(elapsed, active, smoothedLevel, size.width, size.height)
-                drawRect(effect.brush)
+                currentEffect.update(elapsed, active, smoothedLevel, size.width, size.height)
+                drawRect(currentEffect.brush)
             } catch (error: RuntimeException) {
                 unavailable = true
                 AndroidAgentLogger.warn("Eta assistant wave draw failed: type=${error.javaClass.simpleName}")
