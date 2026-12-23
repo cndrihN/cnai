@@ -93,6 +93,15 @@ android {
         compose = true
     }
 
+    // CI-generated Ubuntu rootfs is staged under src/ubuntu/assets before
+    // Gradle starts. Register it as a real Android asset source directory so
+    // AGP snapshots and merges it through its normal asset pipeline.
+    sourceSets {
+        getByName("main") {
+            assets.srcDir("src/ubuntu/assets")
+        }
+    }
+
     androidResources {
         localeFilters += listOf("en", "b+zh+Hans", "b+zh+Hant")
     }
@@ -139,23 +148,6 @@ android {
                 "--enable-native-access=ALL-UNNAMED",
             )
         }
-    }
-}
-
-// CI generates the (large) Ubuntu archive outside the checked-in Android
-// source tree. Copy it into the standard main assets directory immediately
-// before AGP merges variant assets. This avoids depending on an extra source
-// set being picked up by incremental asset merging.
-val prepareUbuntuAssets = tasks.register<org.gradle.api.tasks.Copy>("prepareUbuntuAssets") {
-    val generatedAssets = layout.projectDirectory.dir("src/ubuntu/assets")
-    from(generatedAssets)
-    into(layout.projectDirectory.dir("src/main/assets"))
-    onlyIf { generatedAssets.asFile.isDirectory }
-}
-
-tasks.configureEach {
-    if (name == "mergeDebugAssets" || name == "mergeReleaseAssets") {
-        dependsOn(prepareUbuntuAssets)
     }
 }
 
