@@ -373,9 +373,9 @@ internal object SettingsDataStore {
         ),
         appearance = AppearanceSettings(
             themeMode = AppearanceThemeMode.fromPersistedValue(this[APPEARANCE_THEME_MODE]),
-            monetEnabled = this[APPEARANCE_MONET_ENABLED] ?: false,
+            monetEnabled = true,
             paletteStyle = AppearancePaletteStyle.fromPersistedValue(this[APPEARANCE_PALETTE_STYLE]),
-            accentColor = AppearanceAccentColor.fromPersistedValue(this[APPEARANCE_ACCENT_COLOR]),
+            accentColor = AppearanceAccentColor.GREEN,
             pureBlackEnabled = this[APPEARANCE_PURE_BLACK_ENABLED] ?: false,
             progressiveBlurEnabled = this[APPEARANCE_PROGRESSIVE_BLUR_ENABLED] ?: true,
             swipeDismissEnabled = this[APPEARANCE_SWIPE_DISMISS_ENABLED] ?: true,
