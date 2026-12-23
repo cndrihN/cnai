@@ -18,6 +18,7 @@ internal object NvidiaModelCapabilities {
         "content-safety",
         "riva-translate",
         "embedding",
+        "embedqa",
         "rerank",
         "text-to-speech",
         "speech-to-text",
