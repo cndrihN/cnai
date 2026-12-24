@@ -167,8 +167,8 @@ internal data class TerminalExecutionContext(
                 "ss" to "usr/bin/ss", "ping" to "usr/bin/ping", "dig" to "usr/bin/dig",
                 "nslookup" to "usr/bin/nslookup", "host" to "usr/bin/host", "nc" to "usr/bin/nc",
                 "socat" to "usr/bin/socat", "nmap" to "usr/bin/nmap", "mtr" to "usr/bin/mtr",
-                "iperf3" to "usr/bin/iperf3", "tcpdump" to "usr/sbin/tcpdump",
-                "traceroute" to "usr/sbin/traceroute", "whois" to "usr/bin/whois",
+                "iperf3" to "usr/bin/iperf3", "tcpdump" to "usr/bin/tcpdump",
+                "traceroute" to "usr/bin/traceroute", "whois" to "usr/bin/whois",
                 "rsync" to "usr/bin/rsync", "lsof" to "usr/bin/lsof",
             ),
             "development" to linkedMapOf(
@@ -196,7 +196,7 @@ internal data class TerminalExecutionContext(
         if (available.isEmpty()) return null
         return buildString {
             appendLine("linux_cli_available: verified command paths in the selected rootfs; this does not imply service reachability, authentication or mount/packet-capture privileges.")
-            available.forEach(::appendLine)
+            available.forEach { appendLine(it) }
         }.trim()
     }
 
