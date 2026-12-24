@@ -521,7 +521,7 @@ internal class UbuntuEnvironmentInstaller(
             "htop", "iperf3", "iproute2", "iputils-ping", "jq", "less", "libc6-dev",
             "lftp", "lz4", "lsof", "moreutils", "mtr-tiny", "nano", "net-tools",
             "netcat-openbsd", "nfs-common", "nmap", "nodejs", "npm", "openjdk-21-jdk-headless",
-            "openssh-client", "patch", "pdfinfo", "poppler-utils", "pigz", "pkg-config",
+            "openssh-client", "patch", "poppler-utils", "pigz", "pkg-config",
             "procps", "psmisc", "python3", "python3-pip", "python3-venv", "qpdf",
             "rename", "ripgrep", "rsync", "sed", "smbclient", "socat", "sqlite3",
             "strace", "tar", "tcpdump", "telnet", "tnftp", "traceroute", "tree",

@@ -121,7 +121,12 @@ class TerminalExecutionContextTest {
         File(rootfs, ".cnai-ubuntu-tools-ready").writeText("toolset=prebundled\n")
         val expectedPaths = listOf(
             "usr/bin/java", "usr/bin/javac", "usr/bin/qemu-x86_64",
-            "usr/local/bin/gradle", "usr/local/bin/sdkmanager",
+            "usr/lib/jvm/java-21-openjdk-arm64/bin/java",
+            "usr/lib/jvm/java-21-openjdk-arm64/bin/javac",
+            "usr/local/bin/gradle", "usr/local/bin/kotlinc",
+            "usr/local/bin/kotlin", "usr/local/bin/kapt", "usr/local/bin/sdkmanager",
+            "opt/gradle-9.9.4/bin/gradle",
+            "opt/kotlin-compiler-2.4.21/kotlinc/lib/kotlin-compiler.jar",
             "usr/local/bin/aapt", "usr/local/bin/aapt2", "usr/local/bin/aidl",
             "usr/local/bin/zipalign", "usr/local/bin/apksigner",
             "usr/local/bin/d8", "usr/local/bin/cnai-android-sdk-tool",
@@ -131,7 +136,8 @@ class TerminalExecutionContextTest {
         expectedPaths.forEach { relative ->
             val entry = File(rootfs, relative)
             if (relative.endsWith("android.jar") || relative.endsWith("/java") ||
-                relative.endsWith("/javac") || relative.startsWith("usr/local/bin/") ||
+                relative.endsWith("/javac") || relative.endsWith("/bin/gradle") ||
+                relative.endsWith("kotlin-compiler.jar") || relative.startsWith("usr/local/bin/") ||
                 relative == "usr/bin/qemu-x86_64"
             ) {
                 entry.parentFile?.mkdirs()
@@ -153,6 +159,10 @@ class TerminalExecutionContextTest {
         assertTrue(description.contains("aapt2"))
         assertTrue(description.contains("apksigner"))
         assertTrue(description.contains("build_tools=37.0.0"))
+        assertTrue(description.contains("jdk=OpenJDK 21"))
+        assertTrue(description.contains("gradle=9.9.4"))
+        assertTrue(description.contains("kotlin_cli=2.4.21"))
+        assertTrue(description.contains("kotlinc"))
     }
 
     @Test fun descriptionAdvertisesOnlyVerifiedLinuxCliCommands() {
@@ -162,6 +172,11 @@ class TerminalExecutionContextTest {
             "usr/bin/gh", "usr/bin/git", "usr/bin/python3", "usr/bin/node",
             "usr/bin/ssh", "usr/bin/sftp", "usr/bin/ftp", "usr/bin/lftp",
             "usr/bin/smbclient", "usr/bin/nmap", "usr/bin/dig",
+            "usr/local/bin/kotlinc", "usr/local/bin/kotlin",
+            "usr/bin/7zz", "usr/bin/pdfinfo", "usr/bin/pdftotext",
+            "usr/bin/qpdf", "usr/bin/gs", "usr/bin/yq", "usr/bin/xml",
+            "usr/bin/lz4", "usr/bin/brotli", "usr/bin/pigz", "usr/bin/cpio",
+            "usr/bin/dos2unix", "usr/bin/xxd",
         )
         installed.forEach { relative ->
             File(rootfs, relative).apply {
@@ -182,6 +197,13 @@ class TerminalExecutionContextTest {
         assertTrue(description.contains("ftp"))
         assertTrue(description.contains("smbclient"))
         assertTrue(description.contains("nmap"))
+        assertTrue(description.contains("kotlinc"))
+        assertTrue(description.contains("7zip"))
+        assertTrue(description.contains("pdfinfo"))
+        assertTrue(description.contains("qpdf"))
+        assertTrue(description.contains("ghostscript"))
+        assertTrue(description.contains("yq"))
+        assertTrue(description.contains("xmlstarlet"))
         assertFalse(description.contains("iperf3"))
         assertFalse(description.contains("tcpdump"))
     }

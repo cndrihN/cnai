@@ -17,6 +17,11 @@ class UbuntuEnvironmentInstallerTest {
         assertTrue(notice.contains("SSH/SCP/SFTP"))
         assertTrue(notice.contains("FTP/FTPS"))
         assertTrue(notice.contains("SMB/CIFS"))
+        assertTrue(notice.contains("OpenJDK 21"))
+        assertTrue(notice.contains("Gradle 9.9.4"))
+        assertTrue(notice.contains("Kotlin CLI 2.4.21"))
+        assertTrue(notice.contains("7zz"))
+        assertTrue(notice.contains("PDF utilities"))
         assertTrue(notice.contains("./gradlew assembleDebug"))
         assertFalse(notice.contains("not provisioned"))
     }
