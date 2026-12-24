@@ -36,6 +36,7 @@ internal class RootShellTerminalController(
     companion object {
         private const val USER_STORAGE = "/storage/emulated/0"
         private const val MAX_TIMEOUT_SECONDS = 180
+        private const val SESSION_OPEN_TIMEOUT_MS = 15_000
         private const val MAX_OUTPUT_CHARS = 16_000
         private const val MAX_COMMAND_OUTPUT_BYTES = 256 * 1024
 
@@ -200,10 +201,20 @@ internal class RootShellTerminalController(
         val mkdirDefault = if (shouldAutoCreateDir(safeCwd, normalizedEnvironment, normalizedIdentity)) "mkdir -p ${shellQuote(safeCwd)} && " else ""
         val probeMarker = TerminalExecutionProbe.marker()
         val setup = "${mkdirDefault}cd ${shellQuote(safeCwd)} && export TERM=dumb NO_COLOR=1 && {\n${TerminalExecutionProbe.script(probeMarker)}\n}"
-        val setupResult = runSessionCommand(session, setup, timeoutMs = 5_000)
+        val setupResult = runSessionCommand(session, setup, timeoutMs = SESSION_OPEN_TIMEOUT_MS)
         if (setupResult.exitCode != 0 || setupResult.timedOut) {
             closeSession(id)
-            return errorJson("SESSION_OPEN_FAILED", setupResult.stderr.ifBlank { "exit=${setupResult.exitCode}" })
+            val details = listOf(setupResult.stderr.trim(), setupResult.stdout.trim())
+                .filter { it.isNotBlank() }
+                .joinToString("\\n")
+                .take(300)
+            return errorJson(
+                "SESSION_OPEN_FAILED",
+                details.ifBlank {
+                    if (setupResult.timedOut) "Terminal session startup probe timed out after ${SESSION_OPEN_TIMEOUT_MS}ms"
+                    else "Terminal session setup exited with code ${setupResult.exitCode}"
+                },
+            )
         }
         session.cwd = setupResult.cwd ?: safeCwd
         session.runtime = TerminalExecutionProbe.extract(setupResult.stdout, probeMarker, normalizedIdentity, normalizedEnvironment).runtime

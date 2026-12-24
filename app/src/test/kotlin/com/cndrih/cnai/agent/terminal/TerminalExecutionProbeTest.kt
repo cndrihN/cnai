@@ -7,12 +7,16 @@ import org.junit.Test
 
 class TerminalExecutionProbeTest {
     @Test
-    fun scriptDiscoversCommandsFromPathInsteadOfAClosedAllowlist() {
+    fun scriptUsesFastTargetedCommandChecksWithoutWalkingEveryPathEntry() {
         val script = TerminalExecutionProbe.script("probe-token")
 
-        assertTrue(script.contains("eta_probe_file in"))
         assertTrue(script.contains("command -v"))
-        assertTrue(script.contains("for eta_probe_dir do"))
+        assertTrue(script.contains("for cnai_probe_command in"))
+        assertTrue(script.contains("cn-android-build"))
+        assertTrue(script.contains("aapt2"))
+        assertTrue(script.contains("apksigner"))
+        assertFalse(script.contains("for eta_probe_dir do"))
+        assertFalse(script.contains("eta_probe_file"))
         assertTrue(script.contains("procfs_uid"))
         assertTrue(script.contains("ps_usable"))
     }
@@ -35,7 +39,7 @@ class TerminalExecutionProbeTest {
             command=git
             command=node
             command=git
-            command=eta-ps
+            command=cn-ps
             $marker:end
             visible-after
         """.trimIndent()
@@ -53,9 +57,9 @@ class TerminalExecutionProbeTest {
         assertEquals(10359, runtime.getInt("procfs_uid"))
         assertFalse(runtime.getBoolean("uid_map_available"))
         assertFalse(runtime.getBoolean("ps_usable"))
-        assertEquals("eta-ps", runtime.getString("process_inspector"))
+        assertEquals("cn-ps", runtime.getString("process_inspector"))
         assertEquals("4.14.186", runtime.getString("kernel_release"))
         assertTrue(runtime.getString("kernel_scope").contains("Android host kernel"))
-        assertEquals(listOf("eta-ps", "git", "node", "sh"), commands)
+        assertEquals(listOf("cn-ps", "git", "node", "sh"), commands)
     }
 }

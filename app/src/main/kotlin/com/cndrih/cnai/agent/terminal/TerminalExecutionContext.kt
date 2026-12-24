@@ -2,6 +2,8 @@ package com.cndrih.cnai.agent.terminal
 
 import android.content.Context
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import org.json.JSONObject
 import com.cndrih.cnai.agent.terminal.linux.LinuxEnvironmentPaths
 import com.cndrih.cnai.agent.terminal.linux.LinuxPackageProfiles
@@ -78,6 +80,59 @@ internal data class TerminalExecutionContext(
             }
         }
 
+    /**
+     * Report only files verified in the selected Ubuntu rootfs. These paths describe the
+     * bundled Android SDK; Android shells and other Linux distributions do not inherit it.
+     */
+    private fun androidBuildToolchainDescription(): String? {
+        if (linuxEnvironment != TerminalEnvironment.UBUNTU || !linuxReady || linuxRootfsPath.isNullOrBlank()) {
+            return null
+        }
+        val rootfs = File(linuxRootfsPath)
+        fun exists(relativePath: String): Boolean =
+            Files.exists(File(rootfs, relativePath).toPath(), LinkOption.NOFOLLOW_LINKS)
+
+        val commandPaths = linkedMapOf(
+            "java" to "usr/bin/java",
+            "javac" to "usr/bin/javac",
+            "gradle" to "usr/local/bin/gradle",
+            "sdkmanager" to "usr/local/bin/sdkmanager",
+            "aapt" to "usr/local/bin/aapt",
+            "aapt2" to "usr/local/bin/aapt2",
+            "aidl" to "usr/local/bin/aidl",
+            "zipalign" to "usr/local/bin/zipalign",
+            "apksigner" to "usr/local/bin/apksigner",
+            "d8" to "usr/local/bin/d8",
+        )
+        val available = commandPaths.filterValues(::exists).keys.toList()
+        val missing = commandPaths.filterValues { !exists(it) }.keys.toMutableList()
+        val sdkPresent = exists("opt/android-sdk")
+        val qemuPresent = exists("usr/bin/qemu-x86_64")
+        val sdkWrapperPresent = exists("usr/local/bin/cnai-android-sdk-tool")
+        val buildTools = File(rootfs, "opt/android-sdk/build-tools").listFiles()
+            ?.filter { it.isDirectory }?.maxByOrNull { it.name }?.name
+        val platform = File(rootfs, "opt/android-sdk/platforms").listFiles()
+            ?.filter { it.isDirectory }?.maxByOrNull { it.name }?.name
+        val platformJarPresent = platform != null &&
+            exists("opt/android-sdk/platforms/$platform/android.jar")
+
+        if (!sdkPresent) missing += "ANDROID_HOME"
+        if (!qemuPresent) missing += "qemu-x86_64"
+        if (!sdkWrapperPresent) missing += "cnai-android-sdk-tool"
+        if (!platformJarPresent) missing += "android.jar"
+
+        val ready = missing.isEmpty() && buildTools != null && platform != null
+        return buildString {
+            append("android_build_toolchain: status=").append(if (ready) "ready" else "partial")
+            append(", android_home=").append(if (sdkPresent) "/opt/android-sdk" else "missing")
+            append(", build_tools=").append(buildTools ?: "missing")
+            append(", platform=").append(platform ?: "missing")
+            append(", commands=").append(available.joinToString(",").ifBlank { "none" })
+            append(", missing=").append(missing.ifEmpty { listOf("none") }.joinToString(","))
+            append(", proot_exports=ANDROID_HOME,ANDROID_SDK_ROOT,ANDROID_BUILD_TOOLS,ANDROID_PLATFORM,REPO_OS_OVERRIDE")
+        }
+    }
+
     fun identityFor(environment: TerminalEnvironment, rootAvailable: Boolean): String =
         if (environment.isLinux) linuxIdentity else if (rootAvailable) "root" else "user"
 
@@ -96,6 +151,7 @@ internal data class TerminalExecutionContext(
             .append(", cwd=").append(JSONObject.quote(effectiveLinuxCwd))
             .also { if (!projectLinuxCwd.isNullOrBlank()) it.append(" [project]") }
             .appendLine(")")
+        androidBuildToolchainDescription()?.let { appendLine(it) }
         append("android (default): identity=")
             .append(androidIdentity)
             .append(", cwd=").append(JSONObject.quote(androidCwd))
