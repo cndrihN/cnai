@@ -154,6 +154,13 @@ internal object ProtocolCompat {
         ReasoningEffort.HIGH to ReasoningEffort.HIGH,
     )
 
+    fun isNvidiaQwenThinkingModel(modelId: String): Boolean {
+        val familyId = modelId.trim().lowercase().removePrefix("qwen/")
+        return familyId.startsWith("qwen3") ||
+            familyId.startsWith("qwen4") ||
+            familyId.startsWith("qwq")
+    }
+
     fun sourceType(config: AgentModelClient.ModelConfig): String =
         ProviderConnectionProfile.forAuthMode(config.authMode)?.sourceType
             ?: ProviderSourceRegistry.resolve(
@@ -387,7 +394,7 @@ internal object ProtocolCompat {
                 label = "Mistral",
                 format = OpenAiChatThinkingFormat.OPENAI_EFFORT,
             )
-            ProviderSourceTypes.NVIDIA -> if (com.cndrih.cnai.data.provider.NvidiaModelCapabilities.isQwenThinkingModel(model)) {
+            ProviderSourceTypes.NVIDIA -> if (ProtocolCompat.isNvidiaQwenThinkingModel(model)) {
                 DialectSpec(
                     label = "NVIDIA Qwen",
                     format = OpenAiChatThinkingFormat.NVIDIA_QWEN_TOGGLE,

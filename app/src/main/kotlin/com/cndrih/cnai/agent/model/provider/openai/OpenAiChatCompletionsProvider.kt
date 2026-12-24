@@ -218,7 +218,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
     ) {
         val host = config.baseUrl.toHttpUrlOrNull()?.host ?: return
         if (host != "integrate.api.nvidia.com" ||
-            !com.cndrih.cnai.data.provider.NvidiaModelCapabilities.isQwenThinkingModel(config.model)
+            !ProtocolCompat.isNvidiaQwenThinkingModel(config.model)
         ) return
 
         val options = request.optJSONObject("chat_template_kwargs") ?: JSONObject()
