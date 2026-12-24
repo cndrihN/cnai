@@ -45,7 +45,13 @@ internal class UbuntuEnvironmentInstaller(
                 "usr/bin/tree", "usr/bin/htop", "usr/bin/strace", "usr/bin/tcpdump",
                 "usr/bin/gh", "usr/bin/ssh", "usr/bin/sftp", "usr/bin/ftp", "usr/bin/lftp",
                 "usr/bin/smbclient", "usr/sbin/mount.cifs", "usr/bin/nmap", "usr/bin/mtr",
-                "usr/bin/iperf3")
+                "usr/bin/iperf3", "usr/local/bin/kotlinc", "usr/local/bin/kotlin",
+                "usr/local/bin/kapt", "usr/local/bin/gradle",
+                "opt/kotlin-compiler-2.4.21/kotlinc/lib/kotlin-compiler.jar",
+                "opt/gradle-9.9.4/bin/gradle",
+                "usr/bin/7zz", "usr/bin/pdfinfo", "usr/bin/pdftotext", "usr/bin/qpdf",
+                "usr/bin/gs", "usr/bin/yq", "usr/bin/xml", "usr/bin/dos2unix",
+                "usr/bin/lz4", "usr/bin/brotli", "usr/bin/pigz", "usr/bin/cpio")
                 .all { hasRootfsEntry(it) },
         desktopReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER), "version", DESKTOP_REVISION) &&
             listOf("usr/bin/tigervncserver", "usr/bin/websockify", "usr/bin/startxfce4", "usr/bin/dbus-launch")
@@ -97,8 +103,8 @@ internal class UbuntuEnvironmentInstaller(
         writeExecutable(targetRoot, "usr/local/bin/cnai-install-gradle", """
             #!/bin/sh
             set -eu
-            version=9.9.3
-            sha=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
+            version=9.9.4
+            sha=b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b
             archive="/tmp/gradle-¤version-bin.zip"
             if [ -x "/opt/gradle-¤version/bin/gradle" ]; then
               ln -sfn "/opt/gradle-¤version/bin/gradle" /usr/local/bin/gradle
@@ -111,6 +117,40 @@ internal class UbuntuEnvironmentInstaller(
             unzip -q "¤archive" -d /opt
             ln -sfn "/opt/gradle-¤version/bin/gradle" /usr/local/bin/gradle
             gradle --version
+        """.replace('¤', 36.toChar()))
+        writeExecutable(targetRoot, "usr/local/bin/cnai-install-kotlin", """
+            #!/bin/sh
+            set -eu
+            version=2.4.21
+            sha=7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd
+            archive="/tmp/kotlin-compiler-¤version.zip"
+            install_root="/opt/kotlin-compiler-¤version"
+            compiler_home="¤install_root/kotlinc"
+            if [ -x "¤compiler_home/bin/kotlinc" ] && [ -f "¤compiler_home/lib/kotlin-compiler.jar" ]; then
+              ln -sfn "¤compiler_home/bin/kotlinc" /usr/local/bin/kotlinc
+              ln -sfn "¤compiler_home/bin/kotlin" /usr/local/bin/kotlin
+              ln -sfn "¤compiler_home/bin/kapt" /usr/local/bin/kapt
+              ln -sfn "¤compiler_home/bin/kotlinc-js" /usr/local/bin/kotlinc-js
+              ln -sfn "¤compiler_home/bin/kotlin-dce-js" /usr/local/bin/kotlin-dce-js
+              ln -sfn "¤compiler_home/bin/kotlinp" /usr/local/bin/kotlinp
+              exit 0
+            fi
+            mkdir -p "¤install_root"
+            trap 'rm -f "¤archive"' EXIT
+            curl -fL --retry 3 --retry-delay 2 \
+              "https://github.com/JetBrains/kotlin/releases/download/v¤version/kotlin-compiler-¤version.zip" \
+              -o "¤archive"
+            printf '%s  %s\n' "¤sha" "¤archive" | sha256sum -c -
+            unzip -q "¤archive" -d "¤install_root"
+            test -x "¤compiler_home/bin/kotlinc"
+            test -f "¤compiler_home/lib/kotlin-compiler.jar"
+            ln -sfn "¤compiler_home/bin/kotlinc" /usr/local/bin/kotlinc
+            ln -sfn "¤compiler_home/bin/kotlin" /usr/local/bin/kotlin
+            ln -sfn "¤compiler_home/bin/kapt" /usr/local/bin/kapt
+            ln -sfn "¤compiler_home/bin/kotlinc-js" /usr/local/bin/kotlinc-js
+            ln -sfn "¤compiler_home/bin/kotlin-dce-js" /usr/local/bin/kotlin-dce-js
+            ln -sfn "¤compiler_home/bin/kotlinp" /usr/local/bin/kotlinp
+            kotlinc -version
         """.replace('¤', 36.toChar()))
         writeExecutable(targetRoot, "usr/local/bin/cn-android-build", ANDROID_BUILD_NOTICE)
     }
@@ -352,7 +392,8 @@ internal class UbuntuEnvironmentInstaller(
         onProgress(UbuntuInstallProgress("Installing Java, Gradle and Ubuntu command-line tools"))
         writeRuntimeHelpers(rootfs)
         val command = "/usr/local/bin/cn-apt install " + AGENT_PACKAGES.joinToString(" ") +
-            " && /usr/local/bin/cn-apt install-gh && /usr/local/bin/cnai-install-gradle"
+            " && /usr/local/bin/cn-apt install-gh && /usr/local/bin/cnai-install-gradle" +
+            " && /usr/local/bin/cnai-install-kotlin"
         val result = InstallerShellRunner.run(
             command = command,
             timeoutSeconds = 2_400,
@@ -451,6 +492,8 @@ internal class UbuntuEnvironmentInstaller(
               ANDROID_HOME=/opt/android-sdk
               sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8, android.jar (API 37.2)
               GitHub CLI (gh) from GitHub's official APT repository
+              OpenJDK 21 (ARM64), Gradle 9.9.4 and Kotlin CLI 2.4.21 (kotlinc/kotlin/kapt)
+              File tools: 7zz, file, jq/yq, XMLStarlet, PDF utilities, qpdf, tar/zip and compression tools
               SSH/SCP/SFTP, FTP/FTPS, SMB/CIFS and network diagnostic clients
 
             Google's Linux build-tools binaries are x86-64 only, so native tools are run
@@ -467,21 +510,23 @@ internal class UbuntuEnvironmentInstaller(
             Source checkout helper: run cnai-checkout for the CNAI repository.
             NOTICE
         """.trimIndent() + "\n"
-        private const val TOOLSET_REVISION = "4"
+        private const val TOOLSET_REVISION = "5"
         private const val DESKTOP_REVISION = "2"
         private val installMutex = Mutex()
         private val AGENT_PACKAGES = listOf(
-            "adb", "apktool", "bash", "bash-completion", "binutils", "build-essential",
-            "ca-certificates", "cifs-utils", "clang", "cmake", "coreutils", "curl",
-            "diffutils", "dnsutils", "fd-find", "file", "findutils", "gawk", "git",
-            "git-lfs", "grep", "gzip", "htop", "iperf3", "iproute2", "iputils-ping",
-            "jq", "less", "libc6-dev", "lftp", "lsof", "mtr-tiny", "nano", "net-tools",
+            "7zip", "adb", "apktool", "bash", "bash-completion", "binutils", "brotli",
+            "build-essential", "bzip2", "ca-certificates", "cifs-utils", "clang", "cmake",
+            "coreutils", "cpio", "curl", "diffutils", "dos2unix", "dnsutils", "fd-find",
+            "file", "findutils", "gawk", "ghostscript", "git", "git-lfs", "grep", "gzip",
+            "htop", "iperf3", "iproute2", "iputils-ping", "jq", "less", "libc6-dev",
+            "lftp", "lz4", "lsof", "moreutils", "mtr-tiny", "nano", "net-tools",
             "netcat-openbsd", "nfs-common", "nmap", "nodejs", "npm", "openjdk-21-jdk-headless",
-            "openssh-client", "patch", "pkg-config", "procps", "psmisc", "python3",
-            "python3-pip", "python3-venv", "ripgrep", "rsync", "sed", "smbclient",
-            "socat", "sqlite3", "strace", "tar", "tcpdump", "telnet", "tnftp",
-            "traceroute", "tree", "unzip", "util-linux", "vim-tiny", "wget", "whois",
-            "xz-utils", "zip", "zstd", "ninja-build",
+            "openssh-client", "patch", "pdfinfo", "poppler-utils", "pigz", "pkg-config",
+            "procps", "psmisc", "python3", "python3-pip", "python3-venv", "qpdf",
+            "rename", "ripgrep", "rsync", "sed", "smbclient", "socat", "sqlite3",
+            "strace", "tar", "tcpdump", "telnet", "tnftp", "traceroute", "tree",
+            "unzip", "util-linux", "vim-tiny", "wget", "whois", "xmlstarlet", "xxd",
+            "xz-utils", "yq", "zip", "zstd", "ninja-build",
         )
         private val DESKTOP_PACKAGES = listOf(
             "xfce4", "xfce4-terminal", "dbus-x11", "tigervnc-standalone-server",

@@ -6,25 +6,29 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
 ENV ANDROID_HOME=/opt/android-sdk
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-arm64
+ENV KOTLIN_HOME=/opt/kotlin-compiler-2.4.21/kotlinc
 ENV ANDROID_SDK_ROOT=/opt/android-sdk
 ENV ANDROID_BUILD_TOOLS=37.0.0
 ENV ANDROID_PLATFORM=android-37.2
 ENV REPO_OS_OVERRIDE=linux
-ENV PATH=/usr/local/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/build-tools/37.0.0:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+ENV PATH=/usr/local/bin:/opt/kotlin-compiler-2.4.21/kotlinc/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/build-tools/37.0.0:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
 
 RUN test "$(dpkg --print-architecture)" = "arm64" \
     && . /etc/os-release && test "$VERSION_ID" = "26.04" \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
-       adb apktool bash bash-completion binutils build-essential ca-certificates cifs-utils clang cmake \
-       coreutils curl dbus dbus-x11 diffutils dnsutils fd-find file findutils fonts-dejavu-core \
-       gawk git git-lfs grep gzip htop iperf3 iproute2 iputils-ping jq less lftp libc6-amd64-cross \
-       libgcc-s1-amd64-cross locales lsof mtr-tiny nano net-tools netcat-openbsd nfs-common nmap \
-       ninja-build novnc openjdk-21-jdk-headless openssh-client patch pkg-config procps psmisc \
-       python3 python3-pip python3-venv qemu-user nodejs npm ripgrep rsync sed smbclient socat \
-       sqlite3 strace sudo tar tcpdump telnet tigervnc-standalone-server tnftp traceroute tree \
-       unzip util-linux vim-tiny websockify wget whois xfce4 xfce4-terminal xfonts-base \
-       x11-xserver-utils xz-utils zip zstd \
+       7zip adb apktool bash bash-completion binutils brotli build-essential bzip2 ca-certificates \
+       cifs-utils clang cmake coreutils cpio curl dbus dbus-x11 diffutils dnsutils dos2unix \
+       fd-find file findutils fonts-dejavu-core gawk ghostscript git git-lfs grep gzip htop \
+       iperf3 iproute2 iputils-ping jq less lftp libc6-amd64-cross libgcc-s1-amd64-cross \
+       locales lsof lz4 moreutils mtr-tiny nano net-tools netcat-openbsd nfs-common nmap \
+       ninja-build novnc openjdk-21-jdk-headless openssh-client patch pdfinfo pigz pkg-config \
+       poppler-utils procps psmisc python3 python3-pip python3-venv qemu-user qpdf rename \
+       nodejs npm ripgrep rsync sed smbclient socat sqlite3 strace sudo tar tcpdump telnet \
+       tigervnc-standalone-server tnftp traceroute tree unzip util-linux vim-tiny websockify \
+       wget whois xfce4 xfce4-terminal xfonts-base x11-xserver-utils xmlstarlet xxd xz-utils \
+       yq zip zstd \
     && mkdir -p /etc/apt/apt.conf.d /etc/apt/keyrings /usr/local/bin /root/.vnc /workspace /opt \
     && curl -fsSL --retry 3 --retry-delay 2 https://cli.github.com/packages/githubcli-archive-keyring.gpg \
        -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
@@ -40,11 +44,23 @@ RUN test "$(dpkg --print-architecture)" = "arm64" \
     && printf '#!/bin/sh\nset -eu\nexport LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive\ncase "${1:-}" in install) shift; apt-get update; apt-get install -y --no-install-recommends "$@";; update) apt-get update;; *) echo "usage: cn-apt install PACKAGE... | update" >&2; exit 64;; esac\n' \
        > /usr/local/bin/cn-apt \
     && chmod 0755 /usr/local/bin/cn-apt \
-    && curl -fL --retry 3 --retry-delay 2 https://services.gradle.org/distributions/gradle-9.9.3-bin.zip -o /tmp/gradle-9.9.3-bin.zip \
-    && echo '4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b  /tmp/gradle-9.9.3-bin.zip' | sha256sum -c - \
-    && unzip -q /tmp/gradle-9.9.3-bin.zip -d /opt \
-    && ln -sfn /opt/gradle-9.9.3/bin/gradle /usr/local/bin/gradle \
-    && rm -f /tmp/gradle-9.9.3-bin.zip \
+    && curl -fL --retry 3 --retry-delay 2 https://services.gradle.org/distributions/gradle-9.9.4-bin.zip -o /tmp/gradle-9.9.4-bin.zip \
+    && echo 'b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  /tmp/gradle-9.9.4-bin.zip' | sha256sum -c - \
+    && unzip -q /tmp/gradle-9.9.4-bin.zip -d /opt \
+    && ln -sfn /opt/gradle-9.9.4/bin/gradle /usr/local/bin/gradle \
+    && rm -f /tmp/gradle-9.9.4-bin.zip \
+    && curl -fL --retry 3 --retry-delay 2 https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-compiler-2.4.21.zip -o /tmp/kotlin-compiler-2.4.21.zip \
+    && echo '7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd  /tmp/kotlin-compiler-2.4.21.zip' | sha256sum -c - \
+    && mkdir -p /opt/kotlin-compiler-2.4.21 \
+    && unzip -q /tmp/kotlin-compiler-2.4.21.zip -d /opt/kotlin-compiler-2.4.21 \
+    && test -x /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinc \
+    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinc /usr/local/bin/kotlinc \
+    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlin /usr/local/bin/kotlin \
+    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kapt /usr/local/bin/kapt \
+    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinc-js /usr/local/bin/kotlinc-js \
+    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlin-dce-js /usr/local/bin/kotlin-dce-js \
+    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinp /usr/local/bin/kotlinp \
+    && rm -f /tmp/kotlin-compiler-2.4.21.zip \
     && printf '#!/bin/sh\nunset SESSION_MANAGER\nunset DBUS_SESSION_BUS_ADDRESS\nexec dbus-launch --exit-with-session startxfce4 >>/root/.vnc/xfce.log 2>&1\n' \
        > /root/.vnc/xstartup \
     && chmod 0755 /root/.vnc/xstartup \
