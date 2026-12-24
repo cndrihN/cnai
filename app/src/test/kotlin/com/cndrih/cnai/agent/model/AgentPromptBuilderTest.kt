@@ -71,6 +71,8 @@ class AgentPromptBuilderTest {
         assertTrue(terminal.contains("ffprobe"))
         assertTrue(terminal.contains("command -v"))
         assertTrue(terminal.contains("cn-apt install PACKAGE"))
+        assertTrue(terminal.contains("apt-file update"))
+        assertTrue(terminal.contains("find /usr/bin"))
         assertTrue(terminal.contains("apk add PACKAGE"))
         assertTrue(terminal.contains("uname -m"))
         assertTrue(terminal.contains("bind mount 同一文件夹"))

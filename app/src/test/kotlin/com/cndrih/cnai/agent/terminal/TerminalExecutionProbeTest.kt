@@ -58,6 +58,7 @@ class TerminalExecutionProbeTest {
         assertTrue(script.contains("oggenc"))
         assertTrue(script.contains("opusenc"))
         assertTrue(script.contains("lame"))
+        assertTrue(script.contains("apt-file"))
         assertFalse(script.contains("for eta_probe_dir do"))
         assertFalse(script.contains("eta_probe_file"))
         assertTrue(script.contains("procfs_uid"))

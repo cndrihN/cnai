@@ -56,7 +56,7 @@ internal class UbuntuEnvironmentInstaller(
                 "usr/bin/mdb-tables", "usr/bin/mdb-export", "usr/bin/mdb-schema",
                 "usr/bin/sox", "usr/bin/flac", "usr/bin/oggenc", "usr/bin/opusenc",
                 "usr/lib/python3/dist-packages/docx", "usr/lib/python3/dist-packages/openpyxl",
-                "usr/lib/python3/dist-packages/xlrd",
+                "usr/lib/python3/dist-packages/xlrd", "usr/lib/python3/dist-packages/xlwt",
                 "usr/lib/python3/dist-packages/odf", "usr/lib/python3/dist-packages/pandas")
                 .all { hasRootfsEntry(it) },
         desktopReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER), "version", DESKTOP_REVISION) &&

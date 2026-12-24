@@ -179,7 +179,7 @@ class TerminalExecutionContextTest {
             "usr/bin/dos2unix", "usr/bin/xxd",
             "usr/bin/soffice", "usr/bin/mdb-tables", "usr/bin/mdb-schema",
             "usr/bin/mdb-export", "usr/bin/mdb-json", "usr/bin/mdb-sql",
-            "usr/bin/mdb-import", "usr/bin/ffmpeg", "usr/bin/ffprobe",
+            "usr/bin/mdb-import", "usr/bin/apt-file", "usr/bin/ffmpeg", "usr/bin/ffprobe",
             "usr/bin/mediainfo", "usr/bin/sox", "usr/bin/flac", "usr/bin/metaflac",
             "usr/bin/oggenc", "usr/bin/oggdec", "usr/bin/opusenc", "usr/bin/opusdec",
             "usr/bin/lame", "usr/lib/python3/dist-packages/docx",
@@ -220,6 +220,7 @@ class TerminalExecutionContextTest {
         assertTrue(description.contains("database_processing"))
         assertTrue(description.contains("mdb-tables"))
         assertTrue(description.contains("mdb-export"))
+        assertTrue(description.contains("apt-file"))
         assertTrue(description.contains("media_processing"))
         assertTrue(description.contains("ffmpeg"))
         assertTrue(description.contains("ffprobe"))

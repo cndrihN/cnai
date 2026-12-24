@@ -28,6 +28,7 @@ class UbuntuEnvironmentInstallerTest {
         assertTrue(notice.contains("PPT/PPTX/ODP"))
         assertTrue(notice.contains("mdbtools"))
         assertTrue(notice.contains("FFmpeg/ffprobe"))
+        assertTrue(notice.contains("apt-file package ownership search"))
         assertTrue(notice.contains("MediaInfo"))
         assertTrue(notice.contains("./gradlew assembleDebug"))
         assertFalse(notice.contains("not provisioned"))
