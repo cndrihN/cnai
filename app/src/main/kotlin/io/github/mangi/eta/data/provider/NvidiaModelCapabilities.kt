@@ -6,6 +6,7 @@ import io.github.mangi.eta.data.model.ReasoningEffort
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * NVIDIA's hosted NIM model list is an OpenAI-compatible discovery response and commonly
