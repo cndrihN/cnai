@@ -98,7 +98,7 @@ internal fun UbuntuEnvironmentScreen(
         }
         withContext(Dispatchers.Main.immediate) {
             message = if (ok) context.getString(R.string.ubuntu_tools_installed)
-            else context.getString(R.string.ubuntu_install_failed)
+            else installer.lastErrorMessage() ?: context.getString(R.string.ubuntu_install_failed)
             updateStatus()
         }
     }
