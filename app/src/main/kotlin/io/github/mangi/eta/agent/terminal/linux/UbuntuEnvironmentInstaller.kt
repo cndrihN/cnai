@@ -107,20 +107,7 @@ internal class UbuntuEnvironmentInstaller(
             ln -sfn "/opt/gradle-¤version/bin/gradle" /usr/local/bin/gradle
             gradle --version
         """.replace('¤', 36.toChar()))
-        writeExecutable(targetRoot, "usr/local/bin/eta-android-build", """
-            #!/bin/sh
-            cat <<'NOTICE'
-            Java 21, Gradle 9.9.3, Kotlin's Gradle plugin runtime, adb, apktool and native build tools
-            are installed in this Ubuntu environment.
-
-            The full Android SDK command-line tools/Android Studio are not provisioned on ARM64:
-            Google's Android Studio Linux host requirements currently exclude ARM CPUs. Use the
-            CNAI GitHub Actions Android build workflow for APK builds:
-            https://github.com/cndrihN/cnai/actions
-            Source checkout helper: run cnai-checkout, then use ./gradlew for supported Gradle tasks.
-            NOTICE
-            exit 69
-        """)
+        writeExecutable(targetRoot, "usr/local/bin/eta-android-build", ANDROID_BUILD_NOTICE)
     }
 
     private fun writeExecutable(targetRoot: File, relativePath: String, script: String) {
@@ -434,6 +421,27 @@ internal class UbuntuEnvironmentInstaller(
     """.trimIndent().replace('§', 36.toChar()) + "\n"
     companion object {
         const val VERSION_LABEL = UbuntuEnvironmentPaths.VERSION
+        internal const val ANDROID_BUILD_NOTICE = """
+            #!/bin/sh
+            cat <<'NOTICE'
+            CNAI's embedded Ubuntu includes the Android SDK command-line build chain:
+              ANDROID_HOME=/opt/android-sdk
+              sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8, android.jar (API 37.2)
+
+            Google's Linux build-tools binaries are x86-64 only, so native tools are run
+            through qemu-user-static on ARM64. Java tools (sdkmanager, apksigner, d8,
+            Gradle, Kotlin) run natively on ARM64.
+
+            Build an APK from a Gradle project:
+              cd /workspace/<project> && ./gradlew assembleDebug
+              apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
+
+            Install additional SDK components (for example an NDK or another platform):
+              sdkmanager "ndk;27.2.12479018"
+
+            Source checkout helper: run cnai-checkout for the CNAI repository.
+            NOTICE
+        """.trimIndent() + "\n"
         private const val TOOLSET_REVISION = "2"
         private const val DESKTOP_REVISION = "2"
         private val installMutex = Mutex()

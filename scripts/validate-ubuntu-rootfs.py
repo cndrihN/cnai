@@ -11,6 +11,23 @@ import tarfile
 MAX_ENTRIES = 200_000
 MAX_EXPANDED_BYTES = 3 * 1024 * 1024 * 1024
 
+# The embedded Ubuntu rootfs must carry the offline APK build chain.
+REQUIRED_APK_BUILD_PATHS = (
+    "usr/bin/qemu-x86_64-static",
+    "usr/x86_64-linux-gnu/lib/ld-linux-x86-64.so.2",
+    "usr/local/bin/aapt2",
+    "usr/local/bin/zipalign",
+    "usr/local/bin/aidl",
+    "usr/local/bin/apksigner",
+    "usr/local/bin/d8",
+    "usr/local/bin/sdkmanager",
+    "opt/android-sdk/build-tools/37.0.0/aapt2",
+    "opt/android-sdk/build-tools/37.0.0/source.properties",
+    "opt/android-sdk/platforms/android-37.2/android.jar",
+    "opt/android-sdk/platforms/android-37.2/source.properties",
+    "opt/android-sdk/cmdline-tools/latest/bin/sdkmanager",
+)
+
 
 def normalize_root_path(raw: str, *, base: str = "", absolute_is_root: bool = False) -> str:
     if "\\x00" in raw:
@@ -114,6 +131,11 @@ def main() -> int:
             )
 
         available_paths = set(records)
+        missing_build_paths = [path for path in REQUIRED_APK_BUILD_PATHS if path not in available_paths]
+        if missing_build_paths:
+            raise ValueError(
+                "missing Android APK build tools in Ubuntu rootfs: " + ", ".join(missing_build_paths)
+            )
         for path, target in hardlinks:
             if target not in available_paths:
                 raise ValueError(f"hardlink '{path}' references missing archive path '{target}'")
