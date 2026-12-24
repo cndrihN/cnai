@@ -41,7 +41,7 @@ class ProotCommandBuilderTest {
     @Test fun bundledUbuntuSdkEnvironmentIsPassedThroughTheCleanProotEnvironment() {
         val native = temporary.newFolder("native-sdk")
         File(native, "libproot_exec.so").apply {
-            writeText("#!/bin/sh\nprintf '%s\\n' "\$@"\n")
+            writeText("#!/bin/sh\nprintf '%s\\n' \"\$@\"\n")
             setExecutable(true)
         }
         File(native, "libproot_loader.so").apply { writeText("loader"); setExecutable(true) }
