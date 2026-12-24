@@ -503,8 +503,8 @@ internal class UbuntuEnvironmentInstaller(
               Office tooling: LibreOffice Writer/Calc/Impress/Base and Python docx/openpyxl/xlrd/pptx/odf/pandas
               Access MDB: mdbtools (mdb-tables/schema/export/json/sql/import; import support is format-limited)
               Media: FFmpeg/ffprobe, MediaInfo, SoX, FLAC, Ogg/Vorbis, Opus and MP3 tools
-              File tools: 7zz, file, jq/yq, XMLStarlet, PDF utilities, qpdf, tar/zip and compression tools
-              SSH/SCP/SFTP, FTP/FTPS, SMB/CIFS and network diagnostic clients
+              File tools: 7z, file, jq/yq, XMLStarlet, PDF utilities, qpdf, tar/zip and compression tools
+              apt-file package ownership search; SSH/SCP/SFTP, FTP/FTPS, SMB/CIFS and network diagnostic clients
 
             Google's Linux build-tools binaries are x86-64 only, so native tools are run
             through qemu-user on ARM64. Java tools (sdkmanager, apksigner, d8,
