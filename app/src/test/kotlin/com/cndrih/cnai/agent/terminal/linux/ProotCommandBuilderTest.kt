@@ -38,6 +38,34 @@ class ProotCommandBuilderTest {
         assertFalse(script.contains("su -c"))
     }
 
+    @Test fun bundledUbuntuSdkEnvironmentIsPassedThroughTheCleanProotEnvironment() {
+        val native = temporary.newFolder("native-sdk")
+        File(native, "libproot_exec.so").apply {
+            writeText("#!/bin/sh\\nprintf '%s\\n' \"\\$@\"\\n")
+            setExecutable(true)
+        }
+        File(native, "libproot_loader.so").apply { writeText("loader"); setExecutable(true) }
+        val rootfs = temporary.newFolder("ubuntu-sdk-rootfs")
+        File(rootfs, "opt/android-sdk/build-tools/37.0.0").mkdirs()
+        File(rootfs, "opt/android-sdk/platforms/android-37.2").mkdirs()
+
+        val script = ProotCommandBuilder.payload(
+            rootfsPath = rootfs.path,
+            command = "echo sdk",
+            nativeDirectory = native,
+            workspace = File(temporary.root, "sdk-workspace").path,
+            tempDirectory = File(temporary.root, "sdk-tmp"),
+        )
+        val process = ProcessBuilder("sh", "-c", script).redirectErrorStream(true).start()
+        val args = process.inputStream.bufferedReader().readLines()
+        assertEquals(args.joinToString("\\n"), 0, process.waitFor())
+        assertTrue(args.contains("ANDROID_HOME=/opt/android-sdk"))
+        assertTrue(args.contains("ANDROID_SDK_ROOT=/opt/android-sdk"))
+        assertTrue(args.contains("ANDROID_BUILD_TOOLS=37.0.0"))
+        assertTrue(args.contains("ANDROID_PLATFORM=android-37.2"))
+        assertTrue(args.contains("REPO_OS_OVERRIDE=linux"))
+    }
+
     @Test fun publicSharesRequireExplicitAndroidStorageGrant() {
         assertFalse(ProotCommandBuilder.permittedSharedSource("/storage/emulated/0/Documents", false))
         assertFalse(ProotCommandBuilder.permittedSharedSource("/sdcard/Documents", false))

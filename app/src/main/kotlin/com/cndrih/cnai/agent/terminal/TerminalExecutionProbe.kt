@@ -6,7 +6,14 @@ import org.json.JSONObject
 
 /** 在实际命令 Shell 内采样；结果仅描述该进程，不作为后续调用的授权凭据。 */
 internal object TerminalExecutionProbe {
-    private val shellCommands = listOf("sh", "toybox", "busybox", "cmd", "am", "pm", "dumpsys", "settings", "rg", "grep", "find", "python3", "git", "node", "npm", "curl", "wget", "jq", "sqlite3", "pip3", "apt-get", "ps", "pgrep", "java", "javac", "gradle", "adb", "sdkmanager", "kotlinc", "gcc", "clang", "make", "cmake", "ninja", "apktool", "eta-ps", "cnai-checkout", "eta-android-build")
+    private val shellCommands = listOf(
+        "sh", "toybox", "busybox", "cmd", "am", "pm", "dumpsys", "settings",
+        "rg", "grep", "find", "python3", "git", "node", "npm", "curl", "wget",
+        "jq", "sqlite3", "pip3", "apt-get", "ps", "pgrep", "java", "javac",
+        "gradle", "adb", "sdkmanager", "aapt", "aapt2", "aidl", "zipalign",
+        "apksigner", "d8", "qemu-x86_64", "kotlinc", "gcc", "clang", "make",
+        "cmake", "ninja", "apktool", "cn-ps", "cnai-checkout", "cn-android-build",
+    )
 
     fun marker(): String = "__ETA_RUNTIME_${UUID.randomUUID().toString().replace("-", "")}"
 
@@ -23,26 +30,10 @@ internal object TerminalExecutionProbe {
         elif [ -n "${'$'}{BASH_VERSION-}" ]; then printf 'provider=bash\n';
         elif [ -n "${'$'}{ETA_BUSYBOX-}" ] && [ "${'$'}{ASH_STANDALONE-}" = 1 ]; then printf 'provider=busybox_ash\n';
         else printf 'provider=sh\n'; fi
-        for eta_probe_command in ${shellCommands.joinToString(" ")}; do
-          command -v "${'$'}eta_probe_command" >/dev/null 2>&1 && printf 'command=%s\n' "${'$'}eta_probe_command"
+        for cnai_probe_command in ${shellCommands.joinToString(" ")}; do
+          command -v "${'$' }cnai_probe_command" >/dev/null 2>&1 && printf 'command=%s\\n' "${'$' }cnai_probe_command"
         done
-        unset eta_probe_command
-        eta_probe_old_ifs=${'$'}IFS
-        IFS=:
-        set -- ${'$'}{PATH:-/usr/local/bin:/usr/bin:/bin}
-        IFS=${'$'}eta_probe_old_ifs
-        eta_probe_count=0
-        for eta_probe_dir do
-          [ -d "${'$'}eta_probe_dir" ] || continue
-          for eta_probe_file in "${'$'}eta_probe_dir"/*; do
-            [ -f "${'$'}eta_probe_file" ] && [ -x "${'$'}eta_probe_file" ] || continue
-            eta_probe_name=${'$'}{eta_probe_file##*/}
-            case "${'$'}eta_probe_name" in ""|*[!A-Za-z0-9_.+-]*) continue ;; esac
-            printf 'command=%s\n' "${'$'}eta_probe_name"
-            eta_probe_count=${'$'}((eta_probe_count + 1))
-            [ "${'$'}eta_probe_count" -ge 256 ] && break 2
-          done
-        done
+        unset cnai_probe_command
         printf '$marker:end\n'
     """.trimIndent()
 
@@ -83,7 +74,7 @@ internal object TerminalExecutionProbe {
             .put(
                 "process_inspector",
                 when {
-                    entries.any { it == "command=eta-ps" } -> "eta-ps"
+                    entries.any { it == "command=cn-ps" } -> "cn-ps"
                     value("ps_usable") == "true" -> "ps"
                     else -> "/proc status fallback (permission-limited)"
                 },

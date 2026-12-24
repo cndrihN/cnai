@@ -47,6 +47,7 @@ internal object ProotCommandBuilder {
         }
         args += listOf("/usr/bin/env", "-i", "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=$shell", "TERM=$effectiveTermType",
             "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "TMPDIR=/tmp", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+        androidSdkEnvironment(rootfsPath).forEach(args::add)
         if (command != null) args += "NO_COLOR=1"
         args += shell
         if (command != null) args += listOf("-lc", command)
@@ -58,6 +59,32 @@ internal object ProotCommandBuilder {
             "export PROOT_LOADER=${shellQuote(loader)} PROOT_TMP_DIR=${shellQuote(tempDirectory.absolutePath)}; " +
             "unset LD_PRELOAD; " + args.joinToString(" ", transform = ::shellQuote)
     }
+    /** PRoot uses env -i, so restore SDK variables only when this rootfs contains the bundled SDK. */
+    private fun androidSdkEnvironment(rootfsPath: String): List<String> {
+        val sdkRoot = File(rootfsPath, "opt/android-sdk")
+        if (!sdkRoot.isDirectory) return emptyList()
+
+        return buildList {
+            add("ANDROID_HOME=/opt/android-sdk")
+            add("ANDROID_SDK_ROOT=/opt/android-sdk")
+            add("REPO_OS_OVERRIDE=linux")
+            newestDirectoryName(File(sdkRoot, "build-tools"))?.let {
+                add("ANDROID_BUILD_TOOLS=$it")
+            }
+            newestDirectoryName(File(sdkRoot, "platforms"))?.let {
+                add("ANDROID_PLATFORM=$it")
+            }
+        }
+    }
+
+    private fun newestDirectoryName(directory: File): String? =
+        directory.listFiles()
+            ?.asSequence()
+            ?.filter { it.isDirectory }
+            ?.map { it.name }
+            ?.sorted()
+            ?.lastOrNull()
+
     /**
      * 交互式 PTY 控制台优先选用 rootfs 内的 bash，避免 Debian 默认 /bin/sh (dash) 缺少行编辑与历史；
      * Alpine 等不含 bash 的 rootfs 回退到 /bin/sh。校验目标位于 rootfs 内，防止绝对符号链接误命中宿主文件。
