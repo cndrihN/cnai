@@ -23,7 +23,7 @@ RUN test "$(dpkg --print-architecture)" = "arm64" \
        fd-find file findutils fonts-dejavu-core gawk ghostscript git git-lfs grep gzip htop \
        iperf3 iproute2 iputils-ping jq less lftp libc6-amd64-cross libgcc-s1-amd64-cross \
        locales lsof lz4 moreutils mtr-tiny nano net-tools netcat-openbsd nfs-common nmap \
-       ninja-build novnc openjdk-21-jdk-headless openssh-client patch pdfinfo pigz pkg-config \
+       ninja-build novnc openjdk-21-jdk-headless openssh-client patch pigz pkg-config \
        poppler-utils procps psmisc python3 python3-pip python3-venv qemu-user qpdf rename \
        nodejs npm ripgrep rsync sed smbclient socat sqlite3 strace sudo tar tcpdump telnet \
        tigervnc-standalone-server tnftp traceroute tree unzip util-linux vim-tiny websockify \

@@ -11,10 +11,13 @@ import tarfile
 MAX_ENTRIES = 200_000
 MAX_EXPANDED_BYTES = 3 * 1024 * 1024 * 1024
 
-# The embedded Ubuntu rootfs must carry the offline APK build chain.
-REQUIRED_APK_BUILD_PATHS = (
+# The embedded Ubuntu rootfs must carry the pinned ARM64 development toolchain,
+# Android SDK build chain and the advertised document/archive processing utilities.
+REQUIRED_TOOL_PATHS = (
     "usr/bin/java",
     "usr/bin/javac",
+    "usr/lib/jvm/java-21-openjdk-arm64/bin/java",
+    "usr/lib/jvm/java-21-openjdk-arm64/bin/javac",
     "usr/local/bin/gradle",
     "opt/gradle-9.9.4/bin/gradle",
     "usr/local/bin/kotlinc",
@@ -25,6 +28,7 @@ REQUIRED_APK_BUILD_PATHS = (
     "usr/bin/7zz",
     "usr/bin/pdfinfo",
     "usr/bin/pdftotext",
+    "usr/bin/pdftoppm",
     "usr/bin/qpdf",
     "usr/bin/gs",
     "usr/bin/yq",
@@ -34,6 +38,8 @@ REQUIRED_APK_BUILD_PATHS = (
     "usr/bin/brotli",
     "usr/bin/pigz",
     "usr/bin/cpio",
+    "usr/bin/sponge",
+    "usr/bin/xxd",
     "usr/bin/qemu-x86_64",
     "usr/x86_64-linux-gnu/lib/ld-linux-x86-64.so.2",
     "usr/local/bin/aapt2",
@@ -152,10 +158,10 @@ def main() -> int:
             )
 
         available_paths = set(records)
-        missing_build_paths = [path for path in REQUIRED_APK_BUILD_PATHS if path not in available_paths]
+        missing_build_paths = [path for path in REQUIRED_TOOL_PATHS if path not in available_paths]
         if missing_build_paths:
             raise ValueError(
-                "missing Android APK build tools in Ubuntu rootfs: " + ", ".join(missing_build_paths)
+                "missing required JDK/Gradle/Kotlin/Android/file tools in Ubuntu rootfs: " + ", ".join(missing_build_paths)
             )
         for path, target in hardlinks:
             if target not in available_paths:
