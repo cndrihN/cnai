@@ -12,6 +12,7 @@ MAX_ENTRIES = 200_000
 MAX_EXPANDED_BYTES = 3 * 1024 * 1024 * 1024
 
 # The embedded Ubuntu rootfs must carry the pinned ARM64 development toolchain,
+    "usr/bin/apt-file",
     "usr/bin/soffice",
     "usr/bin/mdb-tables",
     "usr/bin/mdb-schema",

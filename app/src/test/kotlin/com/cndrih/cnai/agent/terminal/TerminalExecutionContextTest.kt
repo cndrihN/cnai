@@ -177,6 +177,15 @@ class TerminalExecutionContextTest {
             "usr/bin/qpdf", "usr/bin/gs", "usr/bin/yq", "usr/bin/xml",
             "usr/bin/lz4", "usr/bin/brotli", "usr/bin/pigz", "usr/bin/cpio",
             "usr/bin/dos2unix", "usr/bin/xxd",
+            "usr/bin/soffice", "usr/bin/mdb-tables", "usr/bin/mdb-schema",
+            "usr/bin/mdb-export", "usr/bin/mdb-json", "usr/bin/mdb-sql",
+            "usr/bin/mdb-import", "usr/bin/ffmpeg", "usr/bin/ffprobe",
+            "usr/bin/mediainfo", "usr/bin/sox", "usr/bin/flac", "usr/bin/metaflac",
+            "usr/bin/oggenc", "usr/bin/oggdec", "usr/bin/opusenc", "usr/bin/opusdec",
+            "usr/bin/lame", "usr/lib/python3/dist-packages/docx",
+            "usr/lib/python3/dist-packages/openpyxl", "usr/lib/python3/dist-packages/xlrd",
+            "usr/lib/python3/dist-packages/xlwt", "usr/lib/python3/dist-packages/odf",
+            "usr/lib/python3/dist-packages/pandas",
         )
         installed.forEach { relative ->
             File(rootfs, relative).apply {
@@ -202,6 +211,20 @@ class TerminalExecutionContextTest {
         assertTrue(description.contains("pdfinfo"))
         assertTrue(description.contains("qpdf"))
         assertTrue(description.contains("ghostscript"))
+        assertTrue(description.contains("office_processing"))
+        assertTrue(description.contains("LibreOffice"))
+        assertTrue(description.contains("python-docx"))
+        assertTrue(description.contains("openpyxl"))
+        assertTrue(description.contains("xlrd"))
+        assertTrue(description.contains("odfpy"))
+        assertTrue(description.contains("database_processing"))
+        assertTrue(description.contains("mdb-tables"))
+        assertTrue(description.contains("mdb-export"))
+        assertTrue(description.contains("media_processing"))
+        assertTrue(description.contains("ffmpeg"))
+        assertTrue(description.contains("ffprobe"))
+        assertTrue(description.contains("mediainfo"))
+        assertTrue(description.contains("opusenc"))
         assertTrue(description.contains("yq"))
         assertTrue(description.contains("xmlstarlet"))
         assertFalse(description.contains("iperf3"))
