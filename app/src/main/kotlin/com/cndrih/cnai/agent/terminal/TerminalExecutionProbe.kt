@@ -11,8 +11,15 @@ internal object TerminalExecutionProbe {
         "rg", "grep", "find", "python3", "git", "node", "npm", "curl", "wget",
         "jq", "sqlite3", "pip3", "apt-get", "ps", "pgrep", "java", "javac",
         "gradle", "adb", "sdkmanager", "aapt", "aapt2", "aidl", "zipalign",
-        "apksigner", "d8", "qemu-x86_64", "kotlinc", "gcc", "clang", "make",
-        "cmake", "ninja", "apktool", "cn-ps", "cnai-checkout", "cn-android-build",
+        "apksigner", "d8", "qemu-x86_64", "kotlinc", "gcc", "g++", "clang", "clang++",
+        "make", "cmake", "ninja", "apktool", "awk", "sed", "cut", "sort", "uniq",
+        "xargs", "head", "tail", "wc", "tr", "base64", "sha256sum", "openssl",
+        "tar", "gzip", "unzip", "zip", "rsync", "ssh", "scp", "sftp",
+        "ip", "ss", "ping", "dig", "nslookup", "host", "netstat", "ifconfig",
+        "nc", "socat", "lsof", "fuser", "tree", "htop", "top", "free", "df",
+        "du", "vmstat", "strace", "tcpdump", "traceroute", "whois", "telnet",
+        "nano", "vi", "vim", "man", "readelf", "objdump", "nm", "file", "which",
+        "cn-apt", "cn-ps", "cnai-checkout", "cn-android-build",
     )
 
     fun marker(): String = "__ETA_RUNTIME_${UUID.randomUUID().toString().replace("-", "")}"
