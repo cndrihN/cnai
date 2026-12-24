@@ -22,6 +22,10 @@ import org.tukaani.xz.XZOutputStream
 class RootlessLinuxInstallerTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun expandedArchiveLimitSupportsBundledDesktopRootfs() {
+        assertEquals(8L * 1024 * 1024 * 1024, RootlessLinuxInstaller.MAX_EXPANDED_BYTES)
+    }
+
     @Test fun gzipExtractionPreservesExecutableHardlinksAndGuestAbsoluteLinks() = runBlocking {
         val archive = archive(false) {
             file("bin/tool", "hello", 493)
