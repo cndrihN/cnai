@@ -345,7 +345,7 @@ internal class UbuntuEnvironmentInstaller(
         }
 
         File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER).writeText(
-            "distribution=ubuntu\\nversion=${UbuntuEnvironmentPaths.VERSION}\\ntoolset=$TOOLSET_REVISION\\n",
+            "distribution=ubuntu\nversion=${UbuntuEnvironmentPaths.VERSION}\ntoolset=$TOOLSET_REVISION\n",
         )
         onProgress(UbuntuInstallProgress("All bundled Ubuntu command-line tools are ready (offline)"))
         true
@@ -368,15 +368,15 @@ internal class UbuntuEnvironmentInstaller(
         File(rootfs, "root/.vnc/xstartup").apply {
             parentFile?.mkdirs()
             writeText(
-                "#!/bin/sh\\n" +
-                    "unset SESSION_MANAGER\\n" +
-                    "unset DBUS_SESSION_BUS_ADDRESS\\n" +
-                    "exec dbus-launch --exit-with-session startxfce4 >>/root/.vnc/xfce.log 2>&1\\n",
+                "#!/bin/sh\n" +
+                    "unset SESSION_MANAGER\n" +
+                    "unset DBUS_SESSION_BUS_ADDRESS\n" +
+                    "exec dbus-launch --exit-with-session startxfce4 >>/root/.vnc/xfce.log 2>&1\n",
             )
             setExecutable(true, false)
         }
         File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER).writeText(
-            "desktop=xfce4\\ndisplay=tigervnc+novnc\\nversion=$DESKTOP_REVISION\\n",
+            "desktop=xfce4\ndisplay=tigervnc+novnc\nversion=$DESKTOP_REVISION\n",
         )
         onProgress(UbuntuInstallProgress("Bundled Ubuntu desktop is ready (offline)"))
         true
