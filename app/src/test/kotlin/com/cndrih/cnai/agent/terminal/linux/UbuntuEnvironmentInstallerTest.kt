@@ -33,4 +33,36 @@ class UbuntuEnvironmentInstallerTest {
         assertTrue(notice.contains("./gradlew assembleDebug"))
         assertFalse(notice.contains("not provisioned"))
     }
+    @Test
+    fun ubuntuReadinessChecksMatchTheBundledRootfsToolNames() {
+        val paths = UbuntuEnvironmentInstaller.BUNDLED_TOOL_PATHS
+
+        assertTrue(paths.contains("usr/bin/7z"))
+        assertFalse(paths.contains("usr/bin/7zz"))
+        assertTrue(paths.contains("usr/bin/xmlstarlet"))
+        assertTrue(paths.contains("usr/bin/java"))
+        assertTrue(paths.contains("opt/gradle-9.9.4/bin/gradle"))
+        assertTrue(paths.contains("opt/kotlin-compiler-2.4.21/kotlinc/lib/kotlin-compiler.jar"))
+        assertTrue(paths.contains("opt/android-sdk/platforms/android-37.2/android.jar"))
+        assertTrue(paths.contains("usr/bin/soffice"))
+        assertTrue(paths.contains("usr/bin/mdb-tables"))
+        assertTrue(paths.contains("usr/bin/ffmpeg"))
+        assertTrue(UbuntuEnvironmentInstaller.BUNDLED_DESKTOP_PATHS.contains("usr/bin/startxfce4"))
+    }
+
+    @Test
+    fun compilerRecoveryHelpersNeverDownloadMissingToolchains() {
+        val scripts = listOf(
+            UbuntuEnvironmentInstaller.OFFLINE_GRADLE_INSTALLER_SCRIPT,
+            UbuntuEnvironmentInstaller.OFFLINE_KOTLIN_INSTALLER_SCRIPT,
+        )
+
+        scripts.forEach { script ->
+            assertTrue(script.contains("runtime downloads are disabled"))
+            assertFalse(script.contains("curl"))
+            assertFalse(script.contains("wget"))
+            assertFalse(script.contains("apt-get"))
+        }
+    }
+
 }
