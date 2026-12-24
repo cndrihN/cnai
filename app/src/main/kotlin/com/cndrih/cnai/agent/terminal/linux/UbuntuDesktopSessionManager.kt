@@ -168,7 +168,9 @@ internal fun ubuntuDesktopLaunchCommand(): String = """
     export DISPLAY=:1
 
     # Keep the guest hostname and PRoot-visible kernel hostname resolvable for TigerVNC.
-    mkdir -p /etc /root/.vnc /tmp/.X11-unix
+    # TigerVNC migrates ~/.vnc into ~/.config/tigervnc on first startup.
+    # Its migration fails if ~/.config does not exist in the fresh rootfs.
+    mkdir -p /etc /root/.config /root/.vnc /tmp/.X11-unix
     desktop_hostname=cnai-ubuntu
     runtime_hostname="¤(hostname 2>/dev/null || true)"
     if [ -z "¤runtime_hostname" ]; then
