@@ -41,7 +41,9 @@ class ProotCommandBuilderTest {
     @Test fun bundledUbuntuSdkEnvironmentIsPassedThroughTheCleanProotEnvironment() {
         val native = temporary.newFolder("native-sdk")
         File(native, "libproot_exec.so").apply {
-            writeText("#!/bin/sh\\nprintf '%s\\n' \"\\$@\"\\n")
+            writeText("#!/bin/sh
+printf '%s\n' "\$@"
+")
             setExecutable(true)
         }
         File(native, "libproot_loader.so").apply { writeText("loader"); setExecutable(true) }
@@ -58,7 +60,7 @@ class ProotCommandBuilderTest {
         )
         val process = ProcessBuilder("sh", "-c", script).redirectErrorStream(true).start()
         val args = process.inputStream.bufferedReader().readLines()
-        assertEquals(args.joinToString("\\n"), 0, process.waitFor())
+        assertEquals(args.joinToString("\n"), 0, process.waitFor())
         assertTrue(args.contains("ANDROID_HOME=/opt/android-sdk"))
         assertTrue(args.contains("ANDROID_SDK_ROOT=/opt/android-sdk"))
         assertTrue(args.contains("ANDROID_BUILD_TOOLS=37.0.0"))
