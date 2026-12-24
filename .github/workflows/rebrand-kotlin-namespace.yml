@@ -1,0 +1,33 @@
+name: Rebrand Kotlin Namespace
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/rebrand-kotlin-namespace.sh"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: cnai-kotlin-namespace-rebrand
+  cancel-in-progress: false
+
+jobs:
+  rebrand:
+    name: Move Kotlin namespace to com.cndrih.cnai
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Apply namespace migration and dispatch validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/rebrand-kotlin-namespace.sh
