@@ -150,9 +150,12 @@ internal object RemoteModelFetcher {
             ProviderCredentialRepository.accessToken(providerId, authMode, controller, rejected)
     }
 
+    internal fun parseOpenAiModels(body: String): List<Model> =
+        parseOpenAiModels(body) { true }
+
     internal fun parseOpenAiModels(
         body: String,
-        entryFilter: (JsonObject) -> Boolean = { true },
+        entryFilter: (JsonObject) -> Boolean,
     ): List<Model> =
         modelArray(body, "data").mapNotNull { element ->
             val entry = element.jsonObjectOrNull()
