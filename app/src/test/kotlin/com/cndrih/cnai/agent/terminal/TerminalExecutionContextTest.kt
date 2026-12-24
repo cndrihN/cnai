@@ -117,8 +117,8 @@ class TerminalExecutionContextTest {
 
     @Test fun ubuntuContextReportsOnlyVerifiedBundledAndroidBuildTools() {
         val rootfs = temporary.newFolder("ubuntu-build-tools")
-        File(rootfs, ".cnai-ubuntu-ready").writeText("version=26.04.1\\n")
-        File(rootfs, ".cnai-ubuntu-tools-ready").writeText("toolset=prebundled\\n")
+        File(rootfs, ".cnai-ubuntu-ready").writeText("version=26.04.1\n")
+        File(rootfs, ".cnai-ubuntu-tools-ready").writeText("toolset=prebundled\n")
         val expectedPaths = listOf(
             "usr/bin/java", "usr/bin/javac", "usr/bin/qemu-x86_64",
             "usr/local/bin/gradle", "usr/local/bin/sdkmanager",
