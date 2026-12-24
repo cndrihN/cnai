@@ -12,6 +12,8 @@ MAX_ENTRIES = 200_000
 MAX_EXPANDED_BYTES = 3 * 1024 * 1024 * 1024
 
 # The embedded Ubuntu rootfs must carry the pinned ARM64 development toolchain,
+# document, database and multimedia processing dependencies.
+REQUIRED_TOOL_PATHS = (
     "usr/bin/apt-file",
     "usr/bin/soffice",
     "usr/bin/mdb-tables",
@@ -37,9 +39,6 @@ MAX_EXPANDED_BYTES = 3 * 1024 * 1024 * 1024
     "usr/lib/python3/dist-packages/xlwt",
     "usr/lib/python3/dist-packages/odf",
     "usr/lib/python3/dist-packages/pandas",
-
-# Android SDK build chain and the advertised document/archive processing utilities.
-REQUIRED_TOOL_PATHS = (
     "usr/bin/java",
     "usr/bin/javac",
     "usr/lib/jvm/java-21-openjdk-arm64/bin/java",
@@ -83,7 +82,7 @@ REQUIRED_TOOL_PATHS = (
 
 
 def normalize_root_path(raw: str, *, base: str = "", absolute_is_root: bool = False) -> str:
-    if "\\x00" in raw:
+    if "\x00" in raw:
         raise ValueError("path contains NUL")
     if raw.startswith("/") and not absolute_is_root:
         raise ValueError("absolute archive path")
@@ -187,7 +186,7 @@ def main() -> int:
         missing_build_paths = [path for path in REQUIRED_TOOL_PATHS if path not in available_paths]
         if missing_build_paths:
             raise ValueError(
-                "missing required JDK/Gradle/Kotlin/Android/file tools in Ubuntu rootfs: " + ", ".join(missing_build_paths)
+                "missing required toolchain or Office/database/media dependencies in Ubuntu rootfs: " + ", ".join(missing_build_paths)
             )
         for path, target in hardlinks:
             if target not in available_paths:
