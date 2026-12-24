@@ -149,19 +149,33 @@ internal class ShellFileToolBackend(
         expectedRevision?.let {
             if (stat(path).revision != it) fail("FILE_CHANGED", "文件已变化，请重新读取后编辑")
         }
-        val hashCheck = expectedSha256?.let {
-            "eta_hash=${'$'}(sha256sum < $quoted) || exit 45; " +
-                "[ \"${'$'}{eta_hash%% *}\" = ${shellQuote(it)} ] || exit 44; "
-        }.orEmpty()
-        // 保留既有 inode 的属主、模式和 SELinux 标签；如实报告非原子写入。
-        run(
-            "mkdir -p -- $parent || exit 43; " +
-                "if [ -e $quoted ] && [ ! -f $quoted ]; then exit 42; fi; " +
-                hashCheck + "cat ${if (append) ">>" else ">"} $quoted",
-            stdin = bytes,
-            maxOutputBytes = 8192,
-        )
-        return FileToolWriteResult(stat(path), atomic = false)
+        val script = buildString {
+            append("set -e; ")
+            append("mkdir -p -- $parent || exit 43; ")
+            append("if [ -L $quoted ] || { [ -e $quoted ] && [ ! -f $quoted ]; }; then exit 42; fi; ")
+            append("eta_tmp=${'$'}(mktemp -- $parent/.cnai-write.XXXXXX) || exit 46; ")
+            append("trap 'rm -f -- \"${'$'}eta_tmp\"' EXIT; ")
+            append("if [ -f $quoted ]; then ")
+            append("eta_mode=${'$'}(LC_ALL=C stat -c '%a' -- $quoted) || exit 43; ")
+            append("chmod \"${'$'}eta_mode\" \"${'$'}eta_tmp\" || exit 43; ")
+            if (append) append("cat -- $quoted > \"${'$'}eta_tmp\" || exit 46; ")
+            append("fi; ")
+            append("cat ${if (append) ">>" else ">"} \"${'$'}eta_tmp\" || exit 46; ")
+            expectedRevision?.let { revision ->
+                append("eta_meta=${'$'}(LC_ALL=C stat -c '%d:%i:%s:%Y:%Z:%y:%z' -- $quoted) || exit 45; ")
+                append("eta_revision=${'$'}(printf '%s' \"${'$'}eta_meta\" | sha256sum) || exit 45; ")
+                append("[ \"${'$'}{eta_revision%% *}\" = ${shellQuote(revision)} ] || exit 44; ")
+            }
+            expectedSha256?.let { hash ->
+                append("eta_hash=${'$'}(sha256sum < $quoted) || exit 45; ")
+                append("[ \"${'$'}{eta_hash%% *}\" = ${shellQuote(hash)} ] || exit 44; ")
+            }
+            append("mv -f -- \"${'$'}eta_tmp\" $quoted || exit 46; ")
+            append("trap - EXIT")
+        }
+        // A same-directory temporary file plus rename gives readers an all-or-nothing replacement.
+        run(script, stdin = bytes, maxOutputBytes = 8192)
+        return FileToolWriteResult(stat(path), atomic = true)
     }
 
     private fun run(
@@ -183,6 +197,7 @@ internal class ShellFileToolBackend(
             43 -> fail("FILE_ACCESS_DENIED", "当前身份没有文件访问权限")
             44 -> fail("FILE_CHANGED", "文件内容已变化，请重新读取后编辑")
             45 -> fail("FILE_HASH_UNAVAILABLE", "当前环境无法验证文件内容版本")
+            46 -> fail("FILE_WRITE_FAILED", "无法安全创建或替换临时文件；原文件保持不变")
             0 -> Unit
             else -> if (!allowFailure || result.exitCode != 1) fail("FILE_COMMAND_FAILED", "文件操作失败（exit=${result.exitCode}）")
         }

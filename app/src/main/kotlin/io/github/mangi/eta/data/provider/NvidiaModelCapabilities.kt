@@ -45,7 +45,7 @@ internal object NvidiaModelCapabilities {
 
     fun enrich(model: Model): Model {
         val id = model.modelId.trim().lowercase()
-        val supportsVisionByFamily = visionMarkers.any(id::contains)
+        val supportsVisionByFamily = visionMarkers.any(id::contains) || id.startsWith("z-ai/glm-5.3-flash")
         val qwenThinking = isQwenThinkingModel(id)
         val supportsReasoningByFamily = qwenThinking ||
             id == "poolside/laguna-xs-2.1" ||

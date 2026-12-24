@@ -235,7 +235,11 @@ internal fun UbuntuEnvironmentScreen(
                                     message = if (ok) {
                                         context.getString(R.string.ubuntu_desktop_starting)
                                     } else {
-                                        context.getString(R.string.ubuntu_desktop_start_failed)
+                                        val detail = UbuntuDesktopSessionManager.lastStartErrorMessage()
+                                        buildString {
+                                            append(context.getString(R.string.ubuntu_desktop_start_failed))
+                                            if (!detail.isNullOrBlank()) append("\n\n").append(detail)
+                                        }
                                     }
                                     if (ok) {
                                         context.startActivity(Intent(context, UbuntuDesktopActivity::class.java))

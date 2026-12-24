@@ -210,7 +210,7 @@ class ShellFileToolBackendTest {
     }
 
     @Test
-    fun writesCheckHashBeforeRedirectionAndKeepReplacementOutOfScript() {
+    fun writesUseAtomicSameDirectoryReplacementAndProtectOriginalOnHashMismatch() {
         val file = temporaryFolder.newFile("-a'b\n\$(printf injected)").apply { writeText("original") }
         val expectedHash = "a".repeat(64)
         val replacement = "replacement\n\$(printf should_stay_literal)".toByteArray()
@@ -227,14 +227,22 @@ class ShellFileToolBackendTest {
                 runShell(stub + command, input)
             }
         }
-        assertFailure("FILE_CHANGED") { backend.write(file.absolutePath, replacement, false, expectedSha256 = expectedHash) }
+
+        assertFailure("FILE_CHANGED") {
+            backend.write(file.absolutePath, replacement, false, expectedSha256 = expectedHash)
+        }
         assertEquals("original", file.readText())
-        assertTrue(writeCommand.indexOf("sha256sum") < writeCommand.indexOf("cat >"))
+        assertTrue(writeCommand.contains("mktemp"))
+        assertTrue(writeCommand.contains("mv -f"))
+        assertTrue(writeCommand.contains("trap"))
+
         match = true
         val written = backend.write(file.absolutePath, replacement, false, expectedSha256 = expectedHash)
-        assertFalse(written.atomic)
+        assertTrue(written.atomic)
         assertArrayEquals(replacement, file.readBytes())
-        backend.write(file.absolutePath, replacement, true)
+
+        val appended = backend.write(file.absolutePath, replacement, true)
+        assertTrue(appended.atomic)
         assertArrayEquals(replacement + replacement, file.readBytes())
     }
 

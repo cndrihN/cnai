@@ -37,9 +37,96 @@ internal class UbuntuEnvironmentInstaller(
 
     fun status(): UbuntuEnvironmentStatus = UbuntuEnvironmentStatus(
         baseReady = File(rootfs, UbuntuEnvironmentPaths.READY_MARKER).isFile,
-        toolsReady = File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER).isFile,
-        desktopReady = File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER).isFile,
+        toolsReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER), "toolset", TOOLSET_REVISION) &&
+            listOf("usr/bin/java", "usr/bin/javac", "usr/local/bin/gradle", "usr/bin/git", "usr/bin/node",
+                "usr/bin/gcc", "usr/bin/clang", "usr/bin/cmake", "usr/bin/ninja", "usr/bin/adb", "usr/bin/apktool")
+                .all { File(rootfs, it).exists() },
+        desktopReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER), "version", DESKTOP_REVISION) &&
+            listOf("usr/bin/tigervncserver", "usr/bin/websockify", "usr/bin/startxfce4", "usr/bin/dbus-launch")
+                .all { File(rootfs, it).exists() },
     )
+
+    private fun markerMatches(file: File, key: String, expected: String): Boolean =
+        file.isFile && runCatching { file.useLines { lines -> lines.any { it.trim() == "$key=$expected" } } }
+            .getOrDefault(false)
+
+    private fun writeRuntimeHelpers(targetRoot: File) {
+        writeExecutable(targetRoot, "usr/local/bin/eta-apt", aptHelperScript())
+        writeExecutable(targetRoot, "usr/local/bin/eta-ps", """
+            #!/bin/sh
+            printf '%-7s %-7s %-12s %s\n' PID PPID STATE NAME
+            for status_file in /proc/[0-9]*/status; do
+              [ -r "¤status_file" ] || continue
+              awk '
+                /^Name:/ { name=substr(¤0, 7) }
+                /^Pid:/ { pid=¤2 }
+                /^PPid:/ { ppid=¤2 }
+                /^State:/ { state=substr(¤0, 8) }
+                END {
+                  if (pid != "") printf "%-7s %-7s %-12s %s\n", pid, ppid, state, name
+                }
+              ' "¤status_file" 2>/dev/null
+            done
+        """.replace('¤', 36.toChar()))
+        writeExecutable(targetRoot, "usr/local/bin/cnai-checkout", """
+            #!/bin/sh
+            set -eu
+            target=/workspace/cnai
+            repo=https://github.com/cndrihN/cnai.git
+            mkdir -p /workspace
+            if [ -d "¤target/.git" ]; then
+              git -C "¤target" pull --ff-only origin main
+            elif [ -e "¤target" ]; then
+              echo "Refusing to overwrite ¤target because it is not a Git checkout." >&2
+              exit 73
+            else
+              git clone --depth 1 --single-branch --branch main "¤repo" "¤target"
+            fi
+            printf 'CNAI source is ready at %s\n' "¤target"
+        """.replace('¤', 36.toChar()))
+        writeExecutable(targetRoot, "usr/local/bin/cnai-install-gradle", """
+            #!/bin/sh
+            set -eu
+            version=9.9.3
+            sha=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
+            archive="/tmp/gradle-¤version-bin.zip"
+            if [ -x "/opt/gradle-¤version/bin/gradle" ]; then
+              ln -sfn "/opt/gradle-¤version/bin/gradle" /usr/local/bin/gradle
+              exit 0
+            fi
+            mkdir -p /opt
+            trap 'rm -f "¤archive"' EXIT
+            curl -fL --retry 3 --retry-delay 2 "https://services.gradle.org/distributions/gradle-¤version-bin.zip" -o "¤archive"
+            printf '%s  %s\n' "¤sha" "¤archive" | sha256sum -c -
+            unzip -q "¤archive" -d /opt
+            ln -sfn "/opt/gradle-¤version/bin/gradle" /usr/local/bin/gradle
+            gradle --version
+        """.replace('¤', 36.toChar()))
+        writeExecutable(targetRoot, "usr/local/bin/eta-android-build", """
+            #!/bin/sh
+            cat <<'NOTICE'
+            Java 21, Gradle 9.9.3, Kotlin's Gradle plugin runtime, adb, apktool and native build tools
+            are installed in this Ubuntu environment.
+
+            The full Android SDK command-line tools/Android Studio are not provisioned on ARM64:
+            Google's Android Studio Linux host requirements currently exclude ARM CPUs. Use the
+            CNAI GitHub Actions Android build workflow for APK builds:
+            https://github.com/cndrihN/cnai/actions
+            Source checkout helper: run cnai-checkout, then use ./gradlew for supported Gradle tasks.
+            NOTICE
+            exit 69
+        """)
+    }
+
+    private fun writeExecutable(targetRoot: File, relativePath: String, script: String) {
+        File(targetRoot, relativePath).apply {
+            parentFile?.mkdirs()
+            writeText(script.trimIndent() + "\n")
+            setExecutable(true, false)
+        }
+    }
+
+
 
     suspend fun installBase(
         onProgress: suspend (UbuntuInstallProgress) -> Unit = {},
@@ -194,16 +281,17 @@ internal class UbuntuEnvironmentInstaller(
                 )
             }
 
+            writeRuntimeHelpers(staging)
             File(staging, UbuntuEnvironmentPaths.READY_MARKER).writeText(
                 "version=${UbuntuEnvironmentPaths.VERSION}\n" +
                     "architecture=arm64\n" +
                     "source=embedded Ubuntu desktop rootfs\nsha256=$actualSha256\n",
             )
             File(staging, UbuntuEnvironmentPaths.TOOLS_MARKER).writeText(
-                "distribution=ubuntu\nversion=${UbuntuEnvironmentPaths.VERSION}\ntoolset=prebundled\n",
+                "distribution=ubuntu\nversion=${UbuntuEnvironmentPaths.VERSION}\ntoolset=$TOOLSET_REVISION\n",
             )
             File(staging, UbuntuEnvironmentPaths.DESKTOP_MARKER).writeText(
-                "desktop=xfce4\ndisplay=tigervnc+novnc\nversion=prebundled\n",
+                "desktop=xfce4\ndisplay=tigervnc+novnc\nversion=$DESKTOP_REVISION\n",
             )
             if (rootfs.exists()) {
                 throw RootlessInstallFailure(
@@ -256,17 +344,19 @@ internal class UbuntuEnvironmentInstaller(
     ): Boolean = installMutex.withLockIo {
         if (!status().baseReady) return@withLockIo false
         if (status().toolsReady) return@withLockIo true
-        onProgress(UbuntuInstallProgress("Installing Ubuntu command-line tools"))
-        val command = "/usr/local/bin/eta-apt install " + AGENT_PACKAGES.joinToString(" ")
+        onProgress(UbuntuInstallProgress("Installing Java, Gradle and Ubuntu command-line tools"))
+        writeRuntimeHelpers(rootfs)
+        val command = "/usr/local/bin/eta-apt install " + AGENT_PACKAGES.joinToString(" ") +
+            " && /usr/local/bin/cnai-install-gradle"
         val result = InstallerShellRunner.run(
             command = command,
-            timeoutSeconds = 1_200,
+            timeoutSeconds = 2_400,
             environment = TerminalEnvironment.UBUNTU,
             linuxRootfsPath = rootfs.absolutePath,
         )
         if (result.exitCode != 0) return@withLockIo false
         File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER).writeText(
-            "distribution=ubuntu\nversion=${UbuntuEnvironmentPaths.VERSION}\ntoolset=1\n",
+            "distribution=ubuntu\nversion=${UbuntuEnvironmentPaths.VERSION}\ntoolset=$TOOLSET_REVISION\n",
         )
         onProgress(UbuntuInstallProgress("Ubuntu command-line tools are ready"))
         true
@@ -292,12 +382,12 @@ internal class UbuntuEnvironmentInstaller(
                 "#!/bin/sh\n" +
                     "unset SESSION_MANAGER\n" +
                     "unset DBUS_SESSION_BUS_ADDRESS\n" +
-                    "exec dbus-launch --exit-with-session startxfce4\n",
+                    "exec dbus-launch --exit-with-session startxfce4 >>/root/.vnc/xfce.log 2>&1\n",
             )
             setExecutable(true, false)
         }
         File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER).writeText(
-            "desktop=xfce4\ndisplay=tigervnc+novnc\nversion=1\n",
+            "desktop=xfce4\ndisplay=tigervnc+novnc\nversion=$DESKTOP_REVISION\n",
         )
         onProgress(UbuntuInstallProgress("Ubuntu XFCE desktop is ready"))
         true
@@ -307,12 +397,26 @@ internal class UbuntuEnvironmentInstaller(
         #!/bin/sh
         set -eu
         export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
-        case "${'$'}{1:-}" in
+        # Earlier embedded images removed the apt source file after package installation.
+        # Recreate Ubuntu 26.04 ARM64 ports sources so existing installs can be upgraded.
+        if [ ! -s /etc/apt/sources.list.d/ubuntu.sources ] && [ ! -s /etc/apt/sources.list ]; then
+          . /etc/os-release
+          suite="§{VERSION_CODENAME:-resolute}"
+          mkdir -p /etc/apt/sources.list.d
+          cat > /etc/apt/sources.list.d/ubuntu.sources <<SOURCES
+        Types: deb
+        URIs: http://ports.ubuntu.com/ubuntu-ports
+        Suites: §suite §suite-updates §suite-security
+        Components: main universe restricted multiverse
+        Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+        SOURCES
+        fi
+        case "§{1:-}" in
           install)
             shift
-            [ "${'$'}#" -gt 0 ] || exit 64
+            [ "§#" -gt 0 ] || exit 64
             apt-get -o Acquire::Retries=2 update
-            apt-get -o Acquire::Retries=2 install -y --no-install-recommends "${'$'}@"
+            apt-get -o Acquire::Retries=2 install -y --no-install-recommends "§@"
             ;;
           update)
             apt-get -o Acquire::Retries=2 update
@@ -322,17 +426,19 @@ internal class UbuntuEnvironmentInstaller(
             exit 64
             ;;
         esac
-    """.trimIndent() + "\n"
-
+    """.trimIndent().replace('§', 36.toChar()) + "\n"
     companion object {
         const val VERSION_LABEL = UbuntuEnvironmentPaths.VERSION
+        private const val TOOLSET_REVISION = "2"
+        private const val DESKTOP_REVISION = "2"
         private val installMutex = Mutex()
         private val AGENT_PACKAGES = listOf(
-            "bash", "ca-certificates", "coreutils", "curl", "diffutils", "fd-find", "file",
-            "findutils", "gawk", "git", "grep", "gzip", "jq", "less", "openssh-client",
-            "patch", "procps", "ripgrep", "rsync", "sed", "sqlite3", "tar", "unzip",
-            "util-linux", "wget", "xz-utils", "zip", "zstd", "python3", "python3-venv",
-            "python3-pip", "nodejs", "npm",
+            "adb", "apktool", "bash", "build-essential", "ca-certificates", "clang", "cmake",
+            "coreutils", "curl", "diffutils", "fd-find", "file", "findutils", "gawk", "git",
+            "grep", "gzip", "jq", "less", "libc6-dev", "openjdk-21-jdk-headless",
+            "openssh-client", "patch", "pkg-config", "procps", "python3", "python3-pip",
+            "python3-venv", "ripgrep", "rsync", "sed", "sqlite3", "tar", "unzip",
+            "util-linux", "wget", "xz-utils", "zip", "zstd", "ninja-build", "nodejs", "npm",
         )
         private val DESKTOP_PACKAGES = listOf(
             "xfce4", "xfce4-terminal", "dbus-x11", "tigervnc-standalone-server",

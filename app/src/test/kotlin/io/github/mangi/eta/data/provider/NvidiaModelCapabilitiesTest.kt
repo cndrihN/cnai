@@ -124,6 +124,24 @@ class NvidiaModelCapabilitiesTest {
     }
 
     @Test
+    fun glm53FlashFamilyKeepsImageAttachmentsEnabled() {
+        listOf("z-ai/glm-5.3-flash", "z-ai/glm-5.3-flashx").forEach { modelId ->
+            val model = NvidiaModelCapabilities.enrich(
+                Model(
+                    id = modelId,
+                    modelId = modelId,
+                    displayName = modelId,
+                    source = ModelSource.REMOTE,
+                    inputModalities = listOf(Model.TEXT_MODALITY),
+                ),
+            )
+            assertTrue("$modelId should accept image input", model.supportsVision)
+            assertTrue("$modelId should advertise attachments", model.attachment == true)
+            assertTrue("$modelId should include image modality", Model.IMAGE_MODALITY in model.inputModalities)
+        }
+    }
+
+    @Test
     fun explicitCatalogCapabilitiesAreNeverOverridden() {
         val model = NvidiaModelCapabilities.enrich(
             Model(
