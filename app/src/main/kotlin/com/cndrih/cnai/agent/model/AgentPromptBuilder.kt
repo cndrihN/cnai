@@ -97,27 +97,6 @@ internal object AgentPromptBuilder {
             "- launch_app 与 open_uri 默认使用智能画布分流（display=auto）：目标应用已在主屏前台时直接操作主屏，跨应用任务优先在后台虚拟屏静默执行（observe_screen 返回 canvas=virtual）；仅在用户明确要求当面打开时设 display=main。后台到达付款确认/二维码/安全窗口或需用户查看接管时再调用 present_to_user，纯后台查询勿调用。\n" +
             "- 同一手机的 GUI 阶段由 Runtime 排队独占，完成后调用 release_gui 主动释放；释放、用户接管、或返回 ACTION_OUTCOME_UNKNOWN / DIRECTION_MISMATCH / DISPLAY_UNAVAILABLE 后旧观察与坐标失效，必须重新观察或重启目标应用；返回无障碍不可用错误时动作未执行，不要改用坐标或 Shell 重放。"
 
-    /**
-     * Minimal system prefix for ordinary conversation. It preserves the configured
-     * provider/persona prompt but deliberately omits device, Skills, memory, browser
-     * and tool-operation guidance because none of those capabilities are advertised
-     * for a fast-chat turn.
-     */
-    fun buildFastChatSystemMessages(
-        config: AgentModelClient.ModelConfig,
-    ): List<AgentMessage.System> = buildList {
-        if (config.systemPrompt.isNotBlank()) {
-            add(AgentMessage.system(config.systemPrompt))
-        }
-        add(
-            AgentMessage.system(
-                "You are CNAI in lightweight conversation mode. Answer naturally and directly using the user's message and visible conversation history. " +
-                    "No tools, device access, web lookup, terminal, MCP, Skills or personal-memory retrieval are available in this turn. " +
-                    "Never claim to have performed an external action or checked live information. If the user asks for an operation or live lookup, explain what information or permission is needed instead of pretending it was done.",
-            ),
-        )
-    }
-
     fun buildInitialMessages(
         config: AgentModelClient.ModelConfig,
         prompt: String,
