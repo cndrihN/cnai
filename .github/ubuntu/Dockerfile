@@ -105,7 +105,7 @@ ln -sfn /opt/android-sdk/build-tools/37.0.0/d8 /usr/local/bin/d8
 printf '#!/bin/sh\nexec /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "$@"\n' > /usr/local/bin/sdkmanager
 chmod 0755 /usr/local/bin/sdkmanager
 
-cat > /usr/local/bin/eta-android-build <<'NOTICE'
+cat > /usr/local/bin/cn-android-build <<'NOTICE'
 CNAI's embedded Ubuntu includes the Android SDK command-line build chain:
   ANDROID_HOME=/opt/android-sdk
   sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8, android.jar (API 37.2)
@@ -123,7 +123,9 @@ Install additional SDK components (for example an NDK or another platform):
 
 Source checkout helper: run cnai-checkout for the CNAI repository.
 NOTICE
-chmod 0755 /usr/local/bin/eta-android-build
+chmod 0755 /usr/local/bin/cn-android-build
+ln -sfn /usr/local/bin/cn-android-build /usr/local/bin/eta-android-build
+ln -sfn /usr/local/bin/eta-apt /usr/local/bin/cn-apt
 CNAI_SDK_SETUP
 
 WORKDIR /workspace
