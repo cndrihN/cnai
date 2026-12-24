@@ -429,7 +429,7 @@ internal class UbuntuEnvironmentInstaller(
               sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8, android.jar (API 37.2)
 
             Google's Linux build-tools binaries are x86-64 only, so native tools are run
-            through qemu-user-static on ARM64. Java tools (sdkmanager, apksigner, d8,
+            through qemu-user on ARM64. Java tools (sdkmanager, apksigner, d8,
             Gradle, Kotlin) run natively on ARM64.
 
             Build an APK from a Gradle project:

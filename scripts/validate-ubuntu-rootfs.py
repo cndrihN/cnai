@@ -13,7 +13,7 @@ MAX_EXPANDED_BYTES = 3 * 1024 * 1024 * 1024
 
 # The embedded Ubuntu rootfs must carry the offline APK build chain.
 REQUIRED_APK_BUILD_PATHS = (
-    "usr/bin/qemu-x86_64-static",
+    "usr/bin/qemu-x86_64",
     "usr/x86_64-linux-gnu/lib/ld-linux-x86-64.so.2",
     "usr/local/bin/aapt2",
     "usr/local/bin/zipalign",

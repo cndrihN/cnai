@@ -20,7 +20,7 @@ RUN test "$(dpkg --print-architecture)" = "arm64" \
        dbus dbus-x11 diffutils fd-find file findutils fonts-dejavu-core gawk git grep \
        gzip jq less libc6-amd64-cross libgcc-s1-amd64-cross locales net-tools ninja-build \
        novnc openjdk-21-jdk-headless openssh-client patch pkg-config procps python3 \
-       python3-pip python3-venv qemu-user-static nodejs npm ripgrep rsync sed sqlite3 \
+       python3-pip python3-venv qemu-user nodejs npm ripgrep rsync sed sqlite3 \
        sudo tar tigervnc-standalone-server unzip util-linux websockify wget xfce4 \
        xfce4-terminal xfonts-base x11-xserver-utils xz-utils zip zstd \
     && mkdir -p /etc/apt/apt.conf.d /usr/local/bin /root/.vnc /workspace /opt \
@@ -48,7 +48,7 @@ RUN test "$(dpkg --print-architecture)" = "arm64" \
     && ln -sf /etc/machine-id /var/lib/dbus/machine-id
 
 # Android SDK command-line tools, build-tools and platform for offline APK builds.
-# Google publishes Linux build-tools native binaries for x86-64 only; qemu-user-static
+# Google publishes Linux build-tools native binaries for x86-64 only; qemu-user
 # runs aapt/aapt2/aidl/zipalign on ARM64 via the wrappers installed below.
 RUN <<'CNAI_SDK_SETUP'
 set -eu
@@ -93,7 +93,7 @@ cat > /usr/local/bin/cnai-android-sdk-tool <<'WRAPPER'
 #!/bin/sh
 set -eu
 tool="$(basename "$0")"
-exec /usr/bin/qemu-x86_64-static -L /usr/x86_64-linux-gnu \
+exec /usr/bin/qemu-x86_64 -L /usr/x86_64-linux-gnu \
   "/opt/android-sdk/build-tools/${ANDROID_BUILD_TOOLS:-37.0.0}/$tool" "$@"
 WRAPPER
 chmod 0755 /usr/local/bin/cnai-android-sdk-tool
@@ -111,7 +111,7 @@ CNAI's embedded Ubuntu includes the Android SDK command-line build chain:
   sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8, android.jar (API 37.2)
 
 Google's Linux build-tools binaries are x86-64 only, so native tools are run
-through qemu-user-static on ARM64. Java tools (sdkmanager, apksigner, d8,
+through qemu-user on ARM64. Java tools (sdkmanager, apksigner, d8,
 Gradle, Kotlin) run natively on ARM64.
 
 Build an APK from a Gradle project:
