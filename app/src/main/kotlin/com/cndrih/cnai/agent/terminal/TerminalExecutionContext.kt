@@ -131,7 +131,11 @@ internal data class TerminalExecutionContext(
             append(", platform=").append(platform ?: "missing")
             append(", commands=").append(available.joinToString(",").ifBlank { "none" })
             append(", missing=").append(missing.ifEmpty { listOf("none") }.joinToString(","))
-            append(", proot_exports=ANDROID_HOME,ANDROID_SDK_ROOT,ANDROID_BUILD_TOOLS,ANDROID_PLATFORM,REPO_OS_OVERRIDE")
+            append(", exports=ANDROID_HOME=/opt/android-sdk; ANDROID_SDK_ROOT=/opt/android-sdk; ANDROID_BUILD_TOOLS=")
+                .append(buildTools ?: "missing")
+                .append("; ANDROID_PLATFORM=")
+                .append(platform ?: "missing")
+                .append("; REPO_OS_OVERRIDE=linux")
         }
     }
 
