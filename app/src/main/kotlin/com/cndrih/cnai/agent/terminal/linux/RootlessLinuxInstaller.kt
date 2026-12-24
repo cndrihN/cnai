@@ -19,7 +19,7 @@ internal class RootlessInstallFailure(val code: String, override val message: St
 
 /** rootfs 的归属始终是 App UID；解包不创建设备节点，也不跟随归档中的链接写文件。 */
 internal object RootlessLinuxInstaller {
-    private const val MAX_EXPANDED_BYTES = 3L * 1024 * 1024 * 1024
+    internal const val MAX_EXPANDED_BYTES = 8L * 1024 * 1024 * 1024
     private const val MAX_ENTRIES = 200_000
 
     suspend fun extract(archive: File, destination: File, xz: Boolean, stripComponents: Int = 0) {
@@ -57,7 +57,7 @@ internal object RootlessLinuxInstaller {
                         val target = withArchiveEntryContext(path, entry) { safePath(root, path) }
                         withArchiveEntryContext(path, entry) {
                             require(entry.size >= 0 && entry.size <= MAX_EXPANDED_BYTES - bytes) {
-                                "expanded archive size exceeds the 3 GiB safety limit"
+                                "expanded archive size exceeds the 8 GiB safety limit"
                             }
                             bytes += entry.size
                             when {
