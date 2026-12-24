@@ -10,10 +10,11 @@ internal object AgentTerminalToolCatalog {
         tools.put(
             AgentToolSchema.function(
                 name = "terminal",
-                description = "执行 Shell 命令，直接提供 command 即可。environment=linux 使用应用当前选中的 Linux 发行版（Ubuntu、Debian 或 Alpine）；默认环境、身份和工作目录见本次运行上下文。" +
-                    "需要保留 cd、环境变量等 Shell 状态时，先 action=open，再通过 session_id 执行命令，最后 action=close。" +
-                    "单次命令结束后进程会回收，勿用 & 挂后台；耗时或后台命令使用 terminal_job，跨运行的后台服务使用 terminal_daemon。" +
-                    "已知文件的读写、编辑和搜索优先使用对应文件工具。",
+                description = "Execute shell commands. Default to action=exec for diagnostics, checks, command discovery and other one-off work; combine related read-only checks into one command. " +
+                    "Set environment=linux for the currently selected Linux distribution; the default is Android. The Ubuntu PRoot launcher automatically exports the embedded Android SDK variables when that SDK is present. " +
+                    "Do not open a persistent shell just to inspect tools or run independent commands. Use action=open only when shell state (such as cd or exported variables) must persist across calls. " +
+                    "If action=open returns ok=false or SESSION_OPEN_FAILED, do not repeat the same open call; use one-shot exec and diagnose the returned error. Reuse only the session_id returned by a successful open, then close it when finished. " +
+                    "Do not retry an identical failed command/session repeatedly. Use terminal_job for long-running work and terminal_daemon for services. Prefer file tools for known file reads, writes and searches.",
                 parameters = parameters(
                     commandProperties()
                         .put("action", action("exec", "open", "close", "check_root")

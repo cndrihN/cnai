@@ -163,6 +163,20 @@ class AgentToolCatalogTest {
     }
 
     @Test
+    fun terminalPrefersOneShotCommandsAndAvoidsRetryingFailedSessionOpens() {
+        val terminal = AgentToolCatalog.build(
+            terminalTools = true,
+            browserTools = false,
+        ).function("terminal")
+        val description = terminal.getString("description")
+
+        assertTrue(description.contains("action=exec"))
+        assertTrue(description.contains("Do not open a persistent shell just to inspect tools"))
+        assertTrue(description.contains("do not repeat the same open call"))
+        assertTrue(description.contains("environment=linux"))
+    }
+
+    @Test
     fun memoryToolsAreExposedOnlyWhenEnabledAndDeclareBoundedOperations() {
         val disabled = AgentToolCatalog.build(
             terminalTools = false,

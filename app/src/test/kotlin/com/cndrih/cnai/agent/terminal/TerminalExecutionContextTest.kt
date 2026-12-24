@@ -115,6 +115,46 @@ class TerminalExecutionContextTest {
         assertTrue(context.description(rootAvailable = false).contains("linux: ubuntu (backend=proot"))
     }
 
+    @Test fun ubuntuContextReportsOnlyVerifiedBundledAndroidBuildTools() {
+        val rootfs = temporary.newFolder("ubuntu-build-tools")
+        File(rootfs, ".cnai-ubuntu-ready").writeText("version=26.04.1\\n")
+        File(rootfs, ".cnai-ubuntu-tools-ready").writeText("toolset=prebundled\\n")
+        val expectedPaths = listOf(
+            "usr/bin/java", "usr/bin/javac", "usr/bin/qemu-x86_64",
+            "usr/local/bin/gradle", "usr/local/bin/sdkmanager",
+            "usr/local/bin/aapt", "usr/local/bin/aapt2", "usr/local/bin/aidl",
+            "usr/local/bin/zipalign", "usr/local/bin/apksigner",
+            "usr/local/bin/d8", "usr/local/bin/cnai-android-sdk-tool",
+            "opt/android-sdk/build-tools/37.0.0",
+            "opt/android-sdk/platforms/android-37.2/android.jar",
+        )
+        expectedPaths.forEach { relative ->
+            val entry = File(rootfs, relative)
+            if (relative.endsWith("android.jar") || relative.endsWith("/java") ||
+                relative.endsWith("/javac") || relative.startsWith("usr/local/bin/") ||
+                relative == "usr/bin/qemu-x86_64"
+            ) {
+                entry.parentFile?.mkdirs()
+                entry.writeText("present")
+            } else {
+                entry.mkdirs()
+            }
+        }
+
+        val context = TerminalExecutionContext(
+            linuxEnvironment = TerminalEnvironment.UBUNTU,
+            linuxRootfsPath = rootfs.path,
+            userWorkspacePath = File(temporary.root, "ubuntu-workspace").path,
+        )
+        val description = context.description(rootAvailable = false)
+
+        assertTrue(description.contains("android_build_toolchain: status=ready"))
+        assertTrue(description.contains("ANDROID_HOME=/opt/android-sdk"))
+        assertTrue(description.contains("aapt2"))
+        assertTrue(description.contains("apksigner"))
+        assertTrue(description.contains("build_tools=37.0.0"))
+    }
+
     @Test fun descriptionIncludesConfiguredSharedFolderMappings() {
         val context = TerminalExecutionContext(
             linuxEnvironment = TerminalEnvironment.DEBIAN,
