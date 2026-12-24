@@ -9,7 +9,7 @@ import sys
 import tarfile
 
 MAX_ENTRIES = 200_000
-MAX_EXPANDED_BYTES = 3 * 1024 * 1024 * 1024
+MAX_EXPANDED_BYTES = 8 * 1024 * 1024 * 1024
 
 # The embedded Ubuntu rootfs must carry the pinned ARM64 development toolchain,
 # document, database and multimedia processing dependencies.
