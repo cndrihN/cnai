@@ -298,7 +298,11 @@ internal fun LinuxEnvironmentScreen(
                 summary = when {
                     requiresRoot -> stringResource(R.string.capability_linux_root_lost)
                     busyTarget != null -> activeProgress ?: stringResource(R.string.linux_installing)
-                    selectedToolsReady -> stringResource(R.string.linux_environment_tools_ready)
+                    selectedToolsReady -> if (selectedDistribution == LinuxDistribution.UBUNTU) {
+                        stringResource(R.string.ubuntu_environment_all_ready)
+                    } else {
+                        stringResource(R.string.linux_environment_tools_ready)
+                    }
                     selectedBaseReady -> stringResource(R.string.linux_environment_base_ready)
                     else -> stringResource(R.string.linux_not_installed) + "\n" + stringResource(
                         when {
