@@ -326,6 +326,7 @@ internal class UbuntuEnvironmentInstaller(
         onProgress: suspend (UbuntuInstallProgress) -> Unit = {},
     ): Boolean = installMutex.withLockIo {
         if (!status().baseReady) return@withLockIo false
+        installationError = null
         if (status().toolsReady) return@withLockIo true
 
         // Every standard Ubuntu tool is already inside the rootfs shipped in the APK.
@@ -355,6 +356,7 @@ internal class UbuntuEnvironmentInstaller(
         onProgress: suspend (UbuntuInstallProgress) -> Unit = {},
     ): Boolean = installMutex.withLockIo {
         if (!status().baseReady || !status().toolsReady) return@withLockIo false
+        installationError = null
         if (status().desktopReady) return@withLockIo true
 
         // XFCE, TigerVNC and noVNC are embedded in the same APK rootfs.
@@ -407,21 +409,11 @@ internal class UbuntuEnvironmentInstaller(
             apt-get -o Acquire::Retries=2 update
             apt-get -o Acquire::Retries=2 install -y --no-install-recommends "§@"
             ;;
-          install-gh)
-            mkdir -p /etc/apt/keyrings /etc/apt/sources.list.d
-            curl -fsSL --retry 3 --retry-delay 2 https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-              -o /etc/apt/keyrings/githubcli-archive-keyring.gpg
-            chmod 0644 /etc/apt/keyrings/githubcli-archive-keyring.gpg
-            printf 'deb [arch=%s signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\n' "$(dpkg --print-architecture)" \
-              > /etc/apt/sources.list.d/github-cli.list
-            apt-get -o Acquire::Retries=2 update
-            apt-get install -y --no-install-recommends gh
-            ;;
           update)
             apt-get -o Acquire::Retries=2 update
             ;;
           *)
-            echo "usage: cn-apt install PACKAGE... | install-gh | update" >&2
+            echo "usage: cn-apt install PACKAGE... | update" >&2
             exit 64
             ;;
         esac
