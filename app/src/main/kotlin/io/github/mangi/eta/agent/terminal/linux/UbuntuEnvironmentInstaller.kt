@@ -9,6 +9,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -40,15 +41,19 @@ internal class UbuntuEnvironmentInstaller(
         toolsReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER), "toolset", TOOLSET_REVISION) &&
             listOf("usr/bin/java", "usr/bin/javac", "usr/local/bin/gradle", "usr/bin/git", "usr/bin/node",
                 "usr/bin/gcc", "usr/bin/clang", "usr/bin/cmake", "usr/bin/ninja", "usr/bin/adb", "usr/bin/apktool")
-                .all { File(rootfs, it).exists() },
+                .all { hasRootfsEntry(it) },
         desktopReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER), "version", DESKTOP_REVISION) &&
             listOf("usr/bin/tigervncserver", "usr/bin/websockify", "usr/bin/startxfce4", "usr/bin/dbus-launch")
-                .all { File(rootfs, it).exists() },
+                .all { hasRootfsEntry(it) },
     )
 
     private fun markerMatches(file: File, key: String, expected: String): Boolean =
         file.isFile && runCatching { file.useLines { lines -> lines.any { it.trim() == "$key=$expected" } } }
             .getOrDefault(false)
+
+    // Android host path resolution must not follow absolute Linux symlinks out of this rootfs.
+    private fun hasRootfsEntry(relativePath: String): Boolean =
+        Files.exists(File(rootfs, relativePath).toPath(), LinkOption.NOFOLLOW_LINKS)
 
     private fun writeRuntimeHelpers(targetRoot: File) {
         writeExecutable(targetRoot, "usr/local/bin/eta-apt", aptHelperScript())
