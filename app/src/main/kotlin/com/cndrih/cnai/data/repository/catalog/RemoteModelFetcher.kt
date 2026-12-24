@@ -610,13 +610,12 @@ internal object RemoteModelFetcher {
         )
         val hasAudio = metadataBoolean("supports_audio_in", "supports_audio_input", "audio_input")
         val hasVideo = metadataBoolean("supports_video_in", "supports_video_input", "video_input")
+        val textCapableType = type == null || type in setOf(
+            "llm", "text", "language", "chat", "chat-completion", "vlm",
+            "vision-language", "multimodal", "audio-language", "video-language",
+        )
         return buildList {
-            if (hasText == true || type in setOf(
-                    "llm", "text", "language", "chat", "chat-completion", "vlm",
-                    "vision-language", "multimodal", "asr", "speech-to-text", "tts",
-                    "text-to-speech", "audio-language",
-                )
-            ) add(Model.TEXT_MODALITY)
+            if (hasText == true || (hasText != false && textCapableType)) add(Model.TEXT_MODALITY)
             if (hasImage == true || type in setOf("vlm", "vision-language", "multimodal", "video-language")) {
                 add(Model.IMAGE_MODALITY)
             }

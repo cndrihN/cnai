@@ -125,7 +125,7 @@ class AlpineEnvironmentInstallerTest {
             assertTrue(LinuxPackageProfiles.SSH.spec(distribution).packages.isNotEmpty())
         }
         LinuxPackageProfiles.ALL.forEach { profile ->
-            assertTrue(profile.markerName.startsWith(".cn-"))
+            assertTrue(profile.markerName.startsWith(".cnai-"))
             profile.specs.values.forEach { spec ->
                 assertEquals(spec.packages.distinct(), spec.packages)
             }
