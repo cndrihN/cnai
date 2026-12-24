@@ -1778,6 +1778,7 @@
     <string name="ubuntu_environment_entry_title" translatable="false">Ubuntu 26.04 (ARM64)</string>
     <string name="ubuntu_environment_entry_summary" translatable="false">Ubuntu 26.04.1 desktop is bundled in CNAI Agent and launches inside the app</string>
     <string name="ubuntu_environment_description" translatable="false">Complete Ubuntu 26.04.1 ARM64 user space and XFCE desktop bundled in this app. First launch unpacks it locally; no OS download is required.</string>
+    <string name="ubuntu_environment_all_ready" translatable="false">Ubuntu, developer tools and XFCE desktop are ready (bundled in CNAI).</string>
     <string name="ubuntu_installation_title" translatable="false">Bundled Ubuntu environment</string>
     <string name="ubuntu_base_title" translatable="false">Embedded Ubuntu 26.04.1</string>
     <string name="ubuntu_base_summary" translatable="false">The full Ubuntu ARM64 system, developer tools and XFCE desktop are included in the app package. First use only extracts the bundled files into private app storage.</string>
