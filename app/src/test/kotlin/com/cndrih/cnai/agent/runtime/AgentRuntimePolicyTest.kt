@@ -30,6 +30,11 @@ class AgentRuntimePolicyTest {
         assertFalse(AgentFastChatPolicy.shouldUse(runRequest("What do you remember about my preferences?")))
         assertFalse(AgentFastChatPolicy.shouldUse(runRequest("What is the latest NVIDIA model today?")))
         assertFalse(AgentFastChatPolicy.shouldUse(runRequest("What did we discuss last time?")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Please do this for me.")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Can you do it?")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Use tools to inspect my Ubuntu environment.")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Use the terminal and run pwd.")))
+        assertFalse(AgentFastChatPolicy.shouldUse(runRequest("Could you use CLI commands?")))
     }
 
     @Test

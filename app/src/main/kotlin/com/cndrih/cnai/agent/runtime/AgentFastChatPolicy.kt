@@ -33,6 +33,16 @@ internal object AgentFastChatPolicy {
         RegexOption.IGNORE_CASE,
     )
 
+    private val explicitToolIntent = Regex(
+        """\\b(tool|tools|tooling|terminal|shell|cli|command line|command execution)\\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val anaphoricAction = Regex(
+        """\\b(do|make|handle|complete|perform|carry out|take care of|fix|check|run|execute|build|open|modify|update|inspect)\\s+(?:this|that|it|these|those)\\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
     private val personalContext = Regex(
         """\b(remember|memory|recall|my history|previous conversation|last conversation|what did i ask|what did we discuss|what do you remember|what do you know about me|who am i|my profile|my preferences|from our chats|in previous chats|my notifications|my calendar|my files|my downloads|my location|my device|on my phone|in my phone|on this device)\b""",
         RegexOption.IGNORE_CASE,
@@ -67,7 +77,9 @@ internal object AgentFastChatPolicy {
         ) return false
 
         val normalized = request.prompt.trim().replace(Regex("\\s+"), " ").lowercase()
-        if (liveLookup.containsMatchIn(normalized) ||
+        if (explicitToolIntent.containsMatchIn(normalized) ||
+            anaphoricAction.containsMatchIn(normalized) ||
+            liveLookup.containsMatchIn(normalized) ||
             lookupAction.containsMatchIn(normalized) ||
             personalContext.containsMatchIn(normalized)
         ) return false
