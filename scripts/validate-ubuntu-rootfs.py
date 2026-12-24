@@ -12,6 +12,31 @@ MAX_ENTRIES = 200_000
 MAX_EXPANDED_BYTES = 3 * 1024 * 1024 * 1024
 
 # The embedded Ubuntu rootfs must carry the pinned ARM64 development toolchain,
+    "usr/bin/soffice",
+    "usr/bin/mdb-tables",
+    "usr/bin/mdb-schema",
+    "usr/bin/mdb-export",
+    "usr/bin/mdb-json",
+    "usr/bin/mdb-sql",
+    "usr/bin/mdb-import",
+    "usr/bin/ffmpeg",
+    "usr/bin/ffprobe",
+    "usr/bin/mediainfo",
+    "usr/bin/sox",
+    "usr/bin/flac",
+    "usr/bin/metaflac",
+    "usr/bin/oggenc",
+    "usr/bin/oggdec",
+    "usr/bin/opusenc",
+    "usr/bin/opusdec",
+    "usr/bin/lame",
+    "usr/lib/python3/dist-packages/docx",
+    "usr/lib/python3/dist-packages/openpyxl",
+    "usr/lib/python3/dist-packages/xlrd",
+    "usr/lib/python3/dist-packages/xlwt",
+    "usr/lib/python3/dist-packages/odf",
+    "usr/lib/python3/dist-packages/pandas",
+
 # Android SDK build chain and the advertised document/archive processing utilities.
 REQUIRED_TOOL_PATHS = (
     "usr/bin/java",

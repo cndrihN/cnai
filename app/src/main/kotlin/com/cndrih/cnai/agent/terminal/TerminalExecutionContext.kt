@@ -1,296 +1,87 @@
-package com.cndrih.cnai.agent.terminal
+package com.cndrih.cnai.agent.model.catalog
 
-import android.content.Context
-import java.io.File
-import java.nio.file.Files
-import java.nio.file.LinkOption
+import org.json.JSONArray
 import org.json.JSONObject
-import com.cndrih.cnai.agent.terminal.linux.LinuxEnvironmentPaths
-import com.cndrih.cnai.agent.terminal.linux.LinuxPackageProfiles
-import com.cndrih.cnai.agent.terminal.linux.SharedFolderMount
-import com.cndrih.cnai.agent.terminal.linux.SharedFolderMounts
-import com.cndrih.cnai.agent.terminal.linux.linuxApkAnalysisReady
-import com.cndrih.cnai.agent.terminal.linux.linuxPackageProfileReady
-import com.cndrih.cnai.data.repository.LinuxEnvironmentSettingsRepository
 
-/** 同一次运行固定目录和 Linux 环境；Android 默认身份根据已确认的授权选择。 */
-internal data class TerminalExecutionContext(
-    val linuxEnvironment: TerminalEnvironment,
-    val linuxRootfsPath: String?,
-    val userWorkspacePath: String = TerminalRuntime.userWorkspacePath,
-    val sharedMounts: List<SharedFolderMount> = emptyList(),
-    val projectAndroidCwd: String? = null,
-    val projectLinuxCwd: String? = null,
-    /** 所有文件访问权限；null 表示按当前系统授权实时判断，只在换算 PRoot 共享存储路径时读取。 */
-    val publicStorageGranted: Boolean? = null,
-) {
-    init {
-        require(linuxEnvironment.isLinux)
-    }
+internal object AgentTerminalToolCatalog {
+    val names = setOf("terminal", "terminal_job", "terminal_daemon")
 
-    val linuxBackend: LinuxExecutionBackend
-        get() = LinuxEnvironmentPaths.backendOf(linuxRootfsPath)
-
-    val linuxIdentity: String
-        get() = if (linuxBackend == LinuxExecutionBackend.PROOT) "user" else "root"
-
-    val linuxWorkspacePath: String
-        get() = TerminalRuntime.LINUX_WORKSPACE_PATH
-
-    /** Linux 中能否看到宿主共享存储：chroot 始终挂载，PRoot 仅在授予所有文件访问权限后挂载。 */
-    val sharedStorageVisible: Boolean
-        get() = linuxBackend == LinuxExecutionBackend.CHROOT || (publicStorageGranted ?: TerminalRuntime.publicStorageGranted)
-
-    val effectiveLinuxCwd: String
-        get() = projectLinuxCwd?.takeIf { it.isNotBlank() } ?: linuxWorkspacePath
-
-    /** Linux /workspace 绑定的宿主物理目录：chroot 为 Root 工作区，PRoot 或未配置 Linux 时为 App 私有工作区。 */
-    val linuxHostWorkspacePath: String
-        get() = if (linuxBackend == LinuxExecutionBackend.CHROOT && !linuxRootfsPath.isNullOrBlank()) {
-            TerminalRuntime.ROOT_WORKSPACE_PATH
-        } else {
-            userWorkspacePath
-        }
-
-    /**
-     * Android Shell 的默认工作区。Root 身份与 Linux /workspace 共用同一物理目录，
-     * 两个环境始终看到同一份文件；App 身份无权访问 Root 工作区，只能使用私有工作区。
-     */
-    fun androidWorkspaceFor(identity: String): String =
-        if (identity == "root") linuxHostWorkspacePath else userWorkspacePath
-
-    fun androidCwdFor(identity: String): String =
-        projectAndroidCwd?.takeIf { it.isNotBlank() } ?: androidWorkspaceFor(identity)
-
-    val linuxReady: Boolean
-        get() = LinuxEnvironmentPaths.rootfsReady(linuxRootfsPath)
-
-    val linuxCommonToolsReady: Boolean
-        get() = LinuxEnvironmentPaths.commonToolsReady(linuxRootfsPath)
-
-    val linuxInstalledProfiles: List<String>
-        get() {
-            if (!linuxReady || linuxRootfsPath.isNullOrBlank()) return emptyList()
-            val rootfs = File(linuxRootfsPath)
-            return buildList {
-                LinuxPackageProfiles.ALL.forEach { profile ->
-                    if (linuxPackageProfileReady(rootfs, profile)) add(profile.id)
-                }
-                if (linuxApkAnalysisReady(rootfs)) add(APK_ANALYSIS_PROFILE_ID)
-            }
-        }
-
-    /**
-     * Report only files verified in the selected Ubuntu rootfs. These paths describe the
-     * bundled Android SDK; Android shells and other Linux distributions do not inherit it.
-     */
-    private fun androidBuildToolchainDescription(): String? {
-        if (linuxEnvironment != TerminalEnvironment.UBUNTU || !linuxReady || linuxRootfsPath.isNullOrBlank()) {
-            return null
-        }
-        val rootfs = File(linuxRootfsPath)
-        fun exists(relativePath: String): Boolean =
-            Files.exists(File(rootfs, relativePath).toPath(), LinkOption.NOFOLLOW_LINKS)
-
-        val commandPaths = linkedMapOf(
-            "java" to "usr/bin/java",
-            "javac" to "usr/bin/javac",
-            "gradle" to "usr/local/bin/gradle",
-            "kotlinc" to "usr/local/bin/kotlinc",
-            "kotlin" to "usr/local/bin/kotlin",
-            "kapt" to "usr/local/bin/kapt",
-            "sdkmanager" to "usr/local/bin/sdkmanager",
-            "aapt" to "usr/local/bin/aapt",
-            "aapt2" to "usr/local/bin/aapt2",
-            "aidl" to "usr/local/bin/aidl",
-            "zipalign" to "usr/local/bin/zipalign",
-            "apksigner" to "usr/local/bin/apksigner",
-            "d8" to "usr/local/bin/d8",
-        )
-        val available = commandPaths.filterValues(::exists).keys.toList()
-        val missing = commandPaths.filterValues { !exists(it) }.keys.toMutableList()
-        val sdkPresent = exists("opt/android-sdk")
-        val qemuPresent = exists("usr/bin/qemu-x86_64")
-        val sdkWrapperPresent = exists("usr/local/bin/cnai-android-sdk-tool")
-        val buildTools = File(rootfs, "opt/android-sdk/build-tools").listFiles()
-            ?.filter { it.isDirectory }?.maxByOrNull { it.name }?.name
-        val platform = File(rootfs, "opt/android-sdk/platforms").listFiles()
-            ?.filter { it.isDirectory }?.maxByOrNull { it.name }?.name
-        val platformJarPresent = platform != null &&
-            exists("opt/android-sdk/platforms/$platform/android.jar")
-        val openJdk21Present = exists("usr/lib/jvm/java-21-openjdk-arm64/bin/java") &&
-            exists("usr/lib/jvm/java-21-openjdk-arm64/bin/javac")
-        val gradle994Present = exists("opt/gradle-9.9.4/bin/gradle")
-        val kotlin2421Present = exists("opt/kotlin-compiler-2.4.21/kotlinc/lib/kotlin-compiler.jar")
-
-        if (!sdkPresent) missing += "ANDROID_HOME"
-        if (buildTools == null) missing += "build-tools"
-        if (platform == null) missing += "platform"
-        if (!qemuPresent) missing += "qemu-x86_64"
-        if (!sdkWrapperPresent) missing += "cnai-android-sdk-tool"
-        if (!platformJarPresent) missing += "android.jar"
-        if (!openJdk21Present) missing += "OpenJDK 21"
-        if (!gradle994Present) missing += "Gradle 9.9.4"
-        if (!kotlin2421Present) missing += "Kotlin CLI 2.4.21"
-
-        val ready = missing.isEmpty() && buildTools != null && platform != null
-        return buildString {
-            append("android_build_toolchain: status=").append(if (ready) "ready" else "partial")
-            append(", android_home=").append(if (sdkPresent) "/opt/android-sdk" else "missing")
-            append(", build_tools=").append(buildTools ?: "missing")
-            append(", platform=").append(platform ?: "missing")
-            append(", jdk=").append(if (openJdk21Present) "OpenJDK 21" else "missing")
-            append(", gradle=").append(if (gradle994Present) "9.9.4" else "missing")
-            append(", kotlin_cli=").append(if (kotlin2421Present) "2.4.21" else "missing")
-            append(", commands=").append(available.joinToString(",").ifBlank { "none" })
-            append(", missing=").append(missing.ifEmpty { listOf("none") }.joinToString(","))
-            append(", exports=ANDROID_HOME=/opt/android-sdk; ANDROID_SDK_ROOT=/opt/android-sdk; ANDROID_BUILD_TOOLS=")
-                .append(buildTools ?: "missing")
-                .append("; ANDROID_PLATFORM=")
-                .append(platform ?: "missing")
-                .append("; REPO_OS_OVERRIDE=linux")
-        }
-    }
-
-    fun identityFor(environment: TerminalEnvironment, rootAvailable: Boolean): String =
-        if (environment.isLinux) linuxIdentity else if (rootAvailable) "root" else "user"
-
-    /**
-     * Advertise only command paths verified in this selected rootfs. This reports
-     * installed command availability, not service reachability or granted privileges.
-     */
-    private fun linuxCliToolingDescription(): String? {
-        if (!linuxReady || linuxRootfsPath.isNullOrBlank()) return null
-        val rootfs = File(linuxRootfsPath)
-        val groups = linkedMapOf(
-            "source_control" to linkedMapOf(
-                "git" to "usr/bin/git", "git-lfs" to "usr/bin/git-lfs", "gh" to "usr/bin/gh",
-            ),
-            "remote_access" to linkedMapOf(
-                "ssh" to "usr/bin/ssh", "scp" to "usr/bin/scp", "sftp" to "usr/bin/sftp",
-                "ftp" to "usr/bin/ftp", "lftp" to "usr/bin/lftp", "telnet" to "usr/bin/telnet",
-            ),
-            "file_sharing" to linkedMapOf(
-                "smbclient" to "usr/bin/smbclient", "smbget" to "usr/bin/smbget",
-                "mount.cifs" to "usr/sbin/mount.cifs", "showmount" to "usr/sbin/showmount",
-                "nfsstat" to "usr/sbin/nfsstat",
-            ),
-            "network_diagnostics" to linkedMapOf(
-                "curl" to "usr/bin/curl", "wget" to "usr/bin/wget", "ip" to "usr/sbin/ip",
-                "ss" to "usr/bin/ss", "ping" to "usr/bin/ping", "dig" to "usr/bin/dig",
-                "nslookup" to "usr/bin/nslookup", "host" to "usr/bin/host", "nc" to "usr/bin/nc",
-                "socat" to "usr/bin/socat", "nmap" to "usr/bin/nmap", "mtr" to "usr/bin/mtr",
-                "iperf3" to "usr/bin/iperf3", "tcpdump" to "usr/bin/tcpdump",
-                "traceroute" to "usr/bin/traceroute", "whois" to "usr/bin/whois",
-                "rsync" to "usr/bin/rsync", "lsof" to "usr/bin/lsof",
-            ),
-            "development" to linkedMapOf(
-                "python3" to "usr/bin/python3", "pip3" to "usr/bin/pip3",
-                "node" to "usr/bin/node", "npm" to "usr/bin/npm",
-                "java" to "usr/bin/java", "javac" to "usr/bin/javac",
-                "gradle" to "usr/local/bin/gradle", "kotlinc" to "usr/local/bin/kotlinc",
-                "kotlin" to "usr/local/bin/kotlin", "kapt" to "usr/local/bin/kapt",
-                "gcc" to "usr/bin/gcc", "g++" to "usr/bin/g++", "clang" to "usr/bin/clang",
-                "cmake" to "usr/bin/cmake", "ninja" to "usr/bin/ninja",
-                "adb" to "usr/bin/adb", "apktool" to "usr/bin/apktool",
-            ),
-            "file_processing" to linkedMapOf(
-                "file" to "usr/bin/file", "find" to "usr/bin/find", "rg" to "usr/bin/rg",
-                "jq" to "usr/bin/jq", "yq" to "usr/bin/yq", "xmlstarlet" to "usr/bin/xml",
-                "pdfinfo" to "usr/bin/pdfinfo", "pdftotext" to "usr/bin/pdftotext",
-                "pdftoppm" to "usr/bin/pdftoppm", "qpdf" to "usr/bin/qpdf",
-                "ghostscript" to "usr/bin/gs", "7zip" to "usr/bin/7zz",
-                "tar" to "usr/bin/tar", "zip" to "usr/bin/zip", "unzip" to "usr/bin/unzip",
-                "gzip" to "usr/bin/gzip", "bzip2" to "usr/bin/bzip2", "xz" to "usr/bin/xz",
-                "zstd" to "usr/bin/zstd", "lz4" to "usr/bin/lz4", "brotli" to "usr/bin/brotli",
-                "pigz" to "usr/bin/pigz", "cpio" to "usr/bin/cpio",
-                "dos2unix" to "usr/bin/dos2unix", "rename" to "usr/bin/rename",
-                "sponge" to "usr/bin/sponge", "xxd" to "usr/bin/xxd",
-            ),
-            "android_sdk" to linkedMapOf(
-                "sdkmanager" to "usr/local/bin/sdkmanager", "aapt" to "usr/local/bin/aapt",
-                "aapt2" to "usr/local/bin/aapt2", "aidl" to "usr/local/bin/aidl",
-                "zipalign" to "usr/local/bin/zipalign", "apksigner" to "usr/local/bin/apksigner",
-                "d8" to "usr/local/bin/d8",
+    fun appendTo(tools: JSONArray) {
+        tools.put(
+            AgentToolSchema.function(
+                name = "terminal",
+                description = "Execute shell commands in the selected environment. Default to action=exec for one-shot work; combine related read-only checks into one command. Set environment=linux for development, GitHub, network protocols and /workspace; Android is only for host commands. The execution context lists commands and file-processing modules verified in the selected Linux rootfs; use only those installed and check command -v/import availability when needed. Discover missing tools before guessing: run command -v NAME, type -a NAME, whereis NAME, print PATH, inspect /usr/bin /usr/sbin /usr/local/bin /opt with ls/find, and query package ownership with dpkg -S or dpkg-query -L. Use find /usr/bin /usr/sbin /usr/local/bin /opt -maxdepth 3 -type f -executable -print for a bounded binary inventory; do not blindly scan /proc or /sys. " +
+                    "Network clients include SSH/SCP/SFTP (ssh, scp, sftp), FTP/FTPS (ftp, lftp), SMB/CIFS (smbclient, smbget, mount.cifs), Telnet, NFS utilities, DNS/IP diagnostics, curl/wget, netcat, socat, nmap, mtr, iperf3, tcpdump and traceroute when present. PRoot may not permit kernel mounts or packet capture; use smbclient/lftp/ssh clients when mount/capture privileges are unavailable. Only access systems the user is authorized to use. Never put passwords, tokens or private keys in command arguments or output. " +
+                    "For missing Linux tools: identify the distribution using /etc/os-release and check its package manager. In CNAI Ubuntu use cn-apt install PACKAGE (and cn-apt update); Debian/Ubuntu use apt-get update && apt-get install PACKAGE; Alpine uses apk add PACKAGE; Fedora/RHEL uses dnf install PACKAGE; Arch uses pacman -S PACKAGE; openSUSE uses zypper install PACKAGE. Check the package with apt-cache search/policy or the equivalent first. If the package is unavailable, prefer an official upstream release for the correct uname -m architecture; download to /tmp, verify the published SHA-256/signature, extract under /opt or ~/.local/opt, add a symlink in ~/.local/bin or /usr/local/bin where permitted, then verify --version and command -v. Never blindly run curl | sh, never assume a download is executable or compatible, and never put credentials in URLs. Re-probe after installation and report privilege/network failures honestly. For GitHub use gh (repos, clone, issues, pull requests, checks/runs, releases and gh api) alongside git; first check gh auth status and do not assume the CLI is authenticated. For development, use git status/diff/log before edits; Python with python3/venv/pip; Node.js with node/npm; OpenJDK 21 with java/javac; Gradle 9.9.4 (prefer a project's ./gradlew wrapper); and standalone Kotlin 2.4.21 CLI (kotlinc, kotlin, kapt, kotlinc-js) on the ARM64 JVM. The embedded Android SDK provides sdkmanager, aapt/aapt2, aidl, zipalign, apksigner and d8. Use ANDROID_HOME=/opt/android-sdk only when the Linux context reports the SDK ready. Office/document formats: use LibreOffice Writer/Calc/Impress/Base in headless mode for DOC/DOCX/ODT/RTF, XLS/XLSX/XLSM/ODS/CSV, PPT/PPTX/ODP and PDF conversion. For structured edits use python-docx, openpyxl for XLSX, xlrd for legacy XLS reading, xlwt for legacy XLS writing, odfpy for ODF and pandas for tabular analysis when the runtime context confirms the module is installed. Use isolated LibreOffice profiles for concurrent conversions and never overwrite the source without an explicit request. For Access MDB files use mdb-tables, mdb-schema, mdb-export, mdb-json and mdb-sql to inspect/query/export; mdb-import is limited and must be tested on a backup copy first—do not claim full Access/VBA/form/report editing support. Multimedia: use ffprobe -v error -show_format -show_streams -of json FILE before transcoding; use ffmpeg for video/audio conversion, extraction, trim, resampling, scale, thumbnails and codecs; mediainfo for metadata; sox/flac/metaflac/oggenc/oggdec/opusenc/opusdec/lame for specialist audio operations. Preserve originals and write outputs to a separate directory. General file processing includes file/stat/find/rg, jq/yq, XMLStarlet, PDF text/info/rendering (pdftotext/pdfinfo/pdftoppm), qpdf/Ghostscript, 7-Zip, tar/zip, gzip/bzip2/xz/zstd/lz4/brotli/pigz, cpio, dos2unix, rename and xxd when present. Select the matching parser/converter for the file format; inspect size/type first and avoid dumping binary data into the conversation. apktool is for APK inspection/decompilation in this environment; do not assume it can rebuild every APK. " +
+                    "The Ubuntu PRoot launcher automatically exports Android SDK variables when the SDK is present. Do not open a persistent shell just to inspect tools or run independent commands; use action=open only when state must persist. Reuse only the session_id returned by a successful open and close it when finished. If open fails, use one-shot exec and diagnose instead of repeating it. Use terminal_job for long-running commands and terminal_daemon for services. Prefer file tools for known file reads, writes and searches.",
+                parameters = parameters(
+                    commandProperties()
+                        .put("action", action("exec", "open", "close", "check_root")
+                            .put("description", "默认 exec 执行命令；open 创建持久 Shell；close 关闭会话；check_root 用固定的 su -c 'id -u' 检测并更新 Root 授权，不需要 command，可能显示系统授权请求。"))
+                        .put("session_id", text("open 返回的会话 ID。exec 沿用会话的目录、环境和身份；切换目录请在会话中执行 cd。")),
+                ),
             ),
         )
-        val available = groups.mapNotNull { (group, commands) ->
-            val found = commands.filterValues { relative ->
-                Files.exists(File(rootfs, relative).toPath(), LinkOption.NOFOLLOW_LINKS)
-            }.keys
-            if (found.isEmpty()) null else "$group=${found.joinToString(",")}"
-        }
-        if (available.isEmpty()) return null
-        return buildString {
-            appendLine("linux_cli_available: verified command paths in the selected rootfs; this does not imply service reachability, authentication or mount/packet-capture privileges.")
-            available.forEach { appendLine(it) }
-        }.trim()
+        tools.put(
+            AgentToolSchema.function(
+                name = "terminal_job",
+                description = "启动可在本次回复结束后继续运行的后台命令。start 立即返回 job_id，完成或失败时发送系统通知；返回的 completion_notifications_enabled 表示当前通知是否可用。" +
+                    "list 查看任务，read 查看当前状态和日志，wait 在需要结果时等待，stop 终止任务。" +
+                    "日志保存为文件，read 返回 output_path；预览截断时可用 read_file 分页读取完整日志。" +
+                    "后台命令使用独立 Shell；不继承 terminal 会话。启动后可继续其他工作或回复用户，不必轮询等待。",
+                parameters = parameters(
+                    executionProperties()
+                        .put("action", action("start", "list", "read", "wait", "stop"))
+                        .put("command", text("start 要执行的完整命令。"))
+                        .put("description", text("可选的简短任务说明，用于列表和完成通知。"))
+                        .put("timeout_ms", integer("start 的命令运行上限，默认 600000 毫秒；0 表示不设超时。"))
+                        .put("job_id", text("start 或 list 返回的任务 ID；read、wait、stop 使用。"))
+                        .put("active_only", bool("list 是否只返回运行中的任务，默认 true。"))
+                        .put("max_bytes", integer("read 返回的日志尾部字节数，默认 16000，最多 65536；完整日志保存在 output_path。"))
+                        .put("wait_ms", integer("wait 最长等待毫秒数，默认 30000，最多 60000；等待超时不会停止命令。")),
+                    "action",
+                ),
+            ),
+        )
+        tools.put(
+            AgentToolSchema.function(
+                name = "terminal_daemon",
+                description = "管理需要跨 Agent 运行保留的后台服务，例如 Web 服务。start 启动并返回 task_id，" +
+                    "list 查看任务，logs 读取日志，stop 停止任务。服务不会随当前运行结束自动回收，" +
+                    "但仍可能因进程退出、系统回收、权限变化或设备重启而终止。",
+                parameters = parameters(
+                    executionProperties()
+                        .put("action", action("start", "list", "logs", "stop"))
+                        .put("command", text("start 要执行的命令，使用实际环境支持的 Shell 语法。"))
+                        .put("task_id", text("start 或 list 返回的任务 ID；logs、stop 使用。")),
+                    "action",
+                ),
+            ),
+        )
     }
 
-    fun description(rootAvailable: Boolean): String = buildString {
-        val androidIdentity = identityFor(TerminalEnvironment.ANDROID, rootAvailable)
-        val androidCwd = androidCwdFor(androidIdentity)
-        val profiles = linuxInstalledProfiles.ifEmpty { listOf("none") }.joinToString("/")
-        appendLine("<execution_context>")
-        append("linux: ")
-            .append(linuxEnvironment.wireName)
-            .append(" (backend=").append(linuxBackend.wireName)
-            .append(", identity=").append(linuxIdentity)
-            .append(", ready=").append(linuxReady)
-            .append(", common_tools=").append(linuxCommonToolsReady)
-            .append(", profiles=").append(profiles)
-            .append(", cwd=").append(JSONObject.quote(effectiveLinuxCwd))
-            .also { if (!projectLinuxCwd.isNullOrBlank()) it.append(" [project]") }
-            .appendLine(")")
-        linuxCliToolingDescription()?.let { appendLine(it) }
-        androidBuildToolchainDescription()?.let { appendLine(it) }
-        append("android (default): identity=")
-            .append(androidIdentity)
-            .append(", cwd=").append(JSONObject.quote(androidCwd))
-            .also { if (!projectAndroidCwd.isNullOrBlank()) it.append(" [project]") }
-            .appendLine()
-        append("workspace_bind: Linux ")
-            .append(JSONObject.quote(linuxWorkspacePath))
-            .append(" <-> Android ")
-            .append(JSONObject.quote(linuxHostWorkspacePath))
-        if (linuxHostWorkspacePath != userWorkspacePath) {
-            append(" (Android Root; identity=user uses private ")
-                .append(JSONObject.quote(userWorkspacePath))
-                .append(")")
-        }
-        appendLine()
-        if (sharedMounts.isEmpty()) {
-            appendLine("shared_mounts: none")
-        } else {
-            append("shared_mounts: ")
-            appendLine(
-                sharedMounts.joinToString(", ") { mount ->
-                    "${JSONObject.quote("${SharedFolderMounts.LINUX_MOUNTS_ROOT}/${mount.name}")} <-> ${JSONObject.quote(mount.sourcePath)}"
-                },
-            )
-        }
-        if (linuxBackend == LinuxExecutionBackend.CHROOT) {
-            appendLine("host_storage_in_linux: \"/storage/emulated/0\" (symlink \"/sdcard\") and \"/data/local/tmp\" mounted at same paths")
-        } else {
-            appendLine("host_storage_in_linux: \"/storage/emulated/0\" mounted at same path when all-files permission is granted")
-        }
-        append("</execution_context>")
-    }
+    private fun executionProperties(): JSONObject = JSONObject()
+        .put("environment", text("执行环境（默认 android；linux 表示在应用当前选中的发行版中运行，可为 Ubuntu、Debian 或 Alpine）。")
+            .put("enum", JSONArray(listOf("android", "linux"))))
+        .put("identity", text("可选宿主身份（android 已授 Root 默认 root，否则 user；linux 模拟 root 无宿主特权）。")
+            .put("enum", JSONArray(listOf("user", "root"))))
+        .put("cwd", text("可选工作目录，默认当前环境工作区。"))
 
-    companion object {
-        private const val APK_ANALYSIS_PROFILE_ID = "apk_analysis"
+    private fun commandProperties(): JSONObject = executionProperties()
+        .put("command", text("要执行的命令，使用实际环境支持的 Shell 语法。"))
+        .put("timeout_ms", integer("命令超时毫秒，默认 30000，最多 180000。超时会终止命令；会话命令超时也会关闭会话。"))
+        .put("merge_stderr", bool("是否把 stderr 合并到 stdout，默认 false。"))
 
-        fun capture(context: Context): TerminalExecutionContext {
-            val appContext = context.applicationContext
-            val environment = LinuxEnvironmentSettingsRepository.current(appContext).terminalEnvironment
-            return TerminalExecutionContext(
-                linuxEnvironment = environment,
-                linuxRootfsPath = LinuxEnvironmentPaths.rootfsDir(
-                    appContext,
-                    checkNotNull(environment.linuxDistribution),
-                ).absolutePath,
-                sharedMounts = SharedFolderMounts.current(),
-            )
-        }
-    }
+    private fun parameters(properties: JSONObject, vararg required: String): JSONObject = JSONObject()
+        .put("type", "object")
+        .put("properties", properties)
+        .put("required", JSONArray(required.toList()))
+        .put("additionalProperties", false)
+
+    private fun action(vararg values: String): JSONObject = text("要执行的动作。")
+        .put("enum", JSONArray(values.toList()))
+
+    private fun text(description: String) = JSONObject().put("type", "string").put("description", description)
+    private fun bool(description: String) = JSONObject().put("type", "boolean").put("description", description)
+    private fun integer(description: String) = JSONObject().put("type", "integer").put("description", description)
 }

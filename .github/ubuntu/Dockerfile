@@ -1,159 +1,120 @@
-# Build a complete ARM64 Ubuntu desktop rootfs for offline inclusion in the CNAI APK.
-# The APK contains this archive; Android never downloads the OS at first launch.
-FROM --platform=linux/arm64 ubuntu:26.04
+package com.cndrih.cnai.agent.terminal
 
-ENV DEBIAN_FRONTEND=noninteractive
-ENV LANG=C.UTF-8
-ENV LC_ALL=C.UTF-8
-ENV ANDROID_HOME=/opt/android-sdk
-ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-arm64
-ENV KOTLIN_HOME=/opt/kotlin-compiler-2.4.21/kotlinc
-ENV ANDROID_SDK_ROOT=/opt/android-sdk
-ENV ANDROID_BUILD_TOOLS=37.0.0
-ENV ANDROID_PLATFORM=android-37.2
-ENV REPO_OS_OVERRIDE=linux
-ENV PATH=/usr/local/bin:/opt/kotlin-compiler-2.4.21/kotlinc/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/build-tools/37.0.0:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
 
-RUN test "$(dpkg --print-architecture)" = "arm64" \
-    && . /etc/os-release && test "$VERSION_ID" = "26.04" \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends \
-       7zip adb apktool bash bash-completion binutils brotli build-essential bzip2 ca-certificates \
-       cifs-utils clang cmake coreutils cpio curl dbus dbus-x11 diffutils dnsutils dos2unix \
-       fd-find ffmpeg file findutils flac fonts-dejavu-core gawk ghostscript git git-lfs grep gzip htop \
-       iperf3 iproute2 iputils-ping jq lame less lftp libc6-amd64-cross libgcc-s1-amd64-cross \
-       libreoffice-base libreoffice-calc libreoffice-impress libreoffice-java-common libreoffice-writer \
-       locales lsof lz4 mdbtools mediainfo moreutils mtr-tiny nano net-tools netcat-openbsd nfs-common nmap \
-       ninja-build novnc openjdk-21-jdk-headless openssh-client opus-tools patch pigz pkg-config \
-       poppler-utils procps psmisc python3 python3-docx python3-odf python3-openpyxl python3-pandas \
-       python3-pip python3-pptx python3-venv python3-xlrd python3-xlwt qemu-user qpdf rename \
-       nodejs npm ripgrep rsync sed smbclient socat sox sqlite3 strace sudo tar tcpdump telnet \
-       tigervnc-standalone-server tnftp traceroute tree unzip util-linux vim-tiny vorbis-tools websockify \
-       wget whois xfce4 xfce4-terminal xfonts-base x11-xserver-utils xmlstarlet xxd xz-utils \
-       yq zip zstd \
-    && mkdir -p /etc/apt/apt.conf.d /etc/apt/keyrings /usr/local/bin /root/.vnc /workspace /opt \
-    && curl -fsSL --retry 3 --retry-delay 2 https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-       -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
-    && chmod 0644 /etc/apt/keyrings/githubcli-archive-keyring.gpg \
-    && printf 'deb [arch=%s signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\n' "$(dpkg --print-architecture)" \
-       > /etc/apt/sources.list.d/github-cli.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends gh \
-    && printf 'APT::Sandbox::User "root";\nAcquire::Retries "2";\nAcquire::http::Pipeline-Depth "0";\n' \
-       > /etc/apt/apt.conf.d/99cnai-rootless \
-    && printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d \
-    && chmod 0755 /usr/sbin/policy-rc.d \
-    && printf '#!/bin/sh\nset -eu\nexport LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive\ncase "${1:-}" in install) shift; apt-get update; apt-get install -y --no-install-recommends "$@";; update) apt-get update;; *) echo "usage: cn-apt install PACKAGE... | update" >&2; exit 64;; esac\n' \
-       > /usr/local/bin/cn-apt \
-    && chmod 0755 /usr/local/bin/cn-apt \
-    && curl -fL --retry 3 --retry-delay 2 https://services.gradle.org/distributions/gradle-9.9.4-bin.zip -o /tmp/gradle-9.9.4-bin.zip \
-    && echo 'b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  /tmp/gradle-9.9.4-bin.zip' | sha256sum -c - \
-    && unzip -q /tmp/gradle-9.9.4-bin.zip -d /opt \
-    && ln -sfn /opt/gradle-9.9.4/bin/gradle /usr/local/bin/gradle \
-    && rm -f /tmp/gradle-9.9.4-bin.zip \
-    && curl -fL --retry 3 --retry-delay 2 https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-compiler-2.4.21.zip -o /tmp/kotlin-compiler-2.4.21.zip \
-    && echo '7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd  /tmp/kotlin-compiler-2.4.21.zip' | sha256sum -c - \
-    && mkdir -p /opt/kotlin-compiler-2.4.21 \
-    && unzip -q /tmp/kotlin-compiler-2.4.21.zip -d /opt/kotlin-compiler-2.4.21 \
-    && test -x /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinc \
-    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinc /usr/local/bin/kotlinc \
-    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlin /usr/local/bin/kotlin \
-    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kapt /usr/local/bin/kapt \
-    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinc-js /usr/local/bin/kotlinc-js \
-    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlin-dce-js /usr/local/bin/kotlin-dce-js \
-    && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinp /usr/local/bin/kotlinp \
-    && rm -f /tmp/kotlin-compiler-2.4.21.zip \
-    && printf '#!/bin/sh\nunset SESSION_MANAGER\nunset DBUS_SESSION_BUS_ADDRESS\nexec dbus-launch --exit-with-session startxfce4 >>/root/.vnc/xfce.log 2>&1\n' \
-       > /root/.vnc/xstartup \
-    && chmod 0755 /root/.vnc/xstartup \
-    && mkdir -p /proc /sys /dev/shm /tmp /storage/emulated/0 \
-    && chmod 1777 /tmp /dev/shm \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/* /var/tmp/* \
-    && rm -f /etc/machine-id /var/lib/dbus/machine-id \
-    && touch /etc/machine-id \
-    && ln -sf /etc/machine-id /var/lib/dbus/machine-id
+/** 在实际命令 Shell 内采样；结果仅描述该进程，不作为后续调用的授权凭据。 */
+internal object TerminalExecutionProbe {
+    private val shellCommands = listOf(
+        "sh", "toybox", "busybox", "cmd", "am", "pm", "dumpsys", "settings",
+        "rg", "grep", "find", "python3", "git", "node", "npm", "curl", "wget",
+        "jq", "sqlite3", "pip3", "apt-get", "ps", "pgrep", "java", "javac",
+        "gradle", "adb", "sdkmanager", "aapt", "aapt2", "aidl", "zipalign",
+        "apksigner", "d8", "qemu-x86_64", "kotlinc", "gcc", "g++", "clang", "clang++",
+        "make", "cmake", "ninja", "apktool", "awk", "sed", "cut", "sort", "uniq",
+        "xargs", "head", "tail", "wc", "tr", "base64", "sha256sum", "openssl",
+        "tar", "gzip", "unzip", "zip", "rsync", "ssh", "scp", "sftp",
+        "ip", "ss", "ping", "dig", "nslookup", "host", "netstat", "ifconfig",
+        "nc", "socat", "lsof", "fuser", "tree", "htop", "top", "free", "df",
+        "du", "vmstat", "strace", "tcpdump", "traceroute", "whois", "telnet",
+        "ftp", "lftp", "smbclient", "smbget", "mount.cifs", "showmount", "nfsstat",
+        "nmap", "mtr", "iperf3", "gh", "git-lfs",
+        "kotlinc", "kotlin", "kapt", "kotlinc-js", "kotlin-dce-js", "kotlinp",
+        "7zz", "pdfinfo", "pdftotext", "pdftoppm", "qpdf", "gs", "yq", "xml",
+        "soffice", "libreoffice", "mdb-tables", "mdb-schema", "mdb-export", "mdb-json",
+        "mdb-sql", "mdb-import", "ffmpeg", "ffprobe", "mediainfo", "sox", "soxi",
+        "flac", "metaflac", "oggenc", "oggdec", "opusenc", "opusdec", "lame",
+        "lz4", "brotli", "pigz", "cpio", "dos2unix", "rename", "sponge", "ts", "xxd",
+        "nano", "vi", "vim", "man", "readelf", "objdump", "nm", "file", "which",
+        "cn-apt", "cn-ps", "cnai-checkout", "cn-android-build",
+    )
 
-# Android SDK command-line tools, build-tools and platform for offline APK builds.
-# Google publishes Linux build-tools native binaries for x86-64 only; qemu-user
-# runs aapt/aapt2/aidl/zipalign on ARM64 via the wrappers installed below.
-RUN <<'CNAI_SDK_SETUP'
-set -eu
-mkdir -p /opt/android-sdk/cmdline-tools /opt/android-sdk/build-tools \
-  /opt/android-sdk/platforms /root/.gradle /tmp/cnai-sdk
+    fun marker(): String = "__ETA_RUNTIME_${UUID.randomUUID().toString().replace("-", "")}"
 
-curl -fL --retry 3 --retry-delay 2 \
-  https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip \
-  -o /tmp/cnai-sdk/cmdline-tools.zip
-echo 'c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3  /tmp/cnai-sdk/cmdline-tools.zip' | sha256sum -c -
-unzip -q /tmp/cnai-sdk/cmdline-tools.zip -d /tmp/cnai-sdk/cmdline-tools
-mv /tmp/cnai-sdk/cmdline-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest
+    fun script(marker: String): String = """
+        printf '$marker:begin\n'
+        printf 'uid=%s\n' "${'$'}(id -u 2>/dev/null)"
+        printf 'procfs_uid=%s\n' "${'$'}(awk '/^Uid:/ { print ${'$'}2; exit }' /proc/self/status 2>/dev/null)"
+        if [ -r /proc/self/uid_map ]; then printf 'uid_map_available=true\n'; else printf 'uid_map_available=false\n'; fi
+        if grep -q '^btime ' /proc/stat 2>/dev/null; then printf 'boot_time_available=true\n'; else printf 'boot_time_available=false\n'; fi
+        if ps -ef >/dev/null 2>&1; then printf 'ps_usable=true\n'; else printf 'ps_usable=false\n'; fi
+        printf 'kernel_release=%s\n' "${'$'}(uname -r 2>/dev/null)"
+        printf 'executable=%s\n' "${'$'}(readlink /proc/${'$'}${'$'}/exe 2>/dev/null)"
+        if [ -n "${'$'}{KSH_VERSION-}" ]; then printf 'provider=mksh\n';
+        elif [ -n "${'$'}{BASH_VERSION-}" ]; then printf 'provider=bash\n';
+        elif [ -n "${'$'}{ETA_BUSYBOX-}" ] && [ "${'$'}{ASH_STANDALONE-}" = 1 ]; then printf 'provider=busybox_ash\n';
+        else printf 'provider=sh\n'; fi
+        for cnai_probe_command in ${shellCommands.joinToString(" ")}; do
+          command -v "${'$'}cnai_probe_command" >/dev/null 2>&1 && printf 'command=%s\n' "${'$'}cnai_probe_command"
+        done
+        unset cnai_probe_command
+        printf '$marker:end\n'
+    """.trimIndent()
 
-curl -fL --retry 3 --retry-delay 2 \
-  https://dl.google.com/android/repository/build-tools_r37_linux.zip \
-  -o /tmp/cnai-sdk/build-tools.zip
-echo '01af179347cbcd9c208b7f8171f7b21f6dd1d2f85bcd15e88caa51d5d7b86060  /tmp/cnai-sdk/build-tools.zip' | sha256sum -c -
-unzip -q /tmp/cnai-sdk/build-tools.zip -d /tmp/cnai-sdk/build-tools
-mv /tmp/cnai-sdk/build-tools/android-37.0 /opt/android-sdk/build-tools/37.0.0
-rm -rf /opt/android-sdk/build-tools/37.0.0/renderscript \
-  /opt/android-sdk/build-tools/37.0.0/lld-bin \
-  /opt/android-sdk/build-tools/37.0.0/llvm-rs-cc \
-  /opt/android-sdk/build-tools/37.0.0/bcc_compat \
-  /opt/android-sdk/build-tools/37.0.0/lib64/libLLVM_android.so \
-  /opt/android-sdk/build-tools/37.0.0/lib64/libclang_android.so \
-  /opt/android-sdk/build-tools/37.0.0/lib64/libbcc.so \
-  /opt/android-sdk/build-tools/37.0.0/lib64/libbcinfo.so
+    data class Output(val text: String, val runtime: JSONObject?, val metadataBytes: Int)
 
-curl -fL --retry 3 --retry-delay 2 \
-  https://dl.google.com/android/repository/platform-37.2_r02.zip \
-  -o /tmp/cnai-sdk/platform.zip
-echo '17af98ec1427a1fed9ea278184aba71e53b87eca103655602f9fc64ef11ea4d3  /tmp/cnai-sdk/platform.zip' | sha256sum -c -
-unzip -q /tmp/cnai-sdk/platform.zip -d /tmp/cnai-sdk/platform
-mv /tmp/cnai-sdk/platform/android-37.2 /opt/android-sdk/platforms/android-37.2
-rm -rf /opt/android-sdk/platforms/android-37.2/data/res \
-  /opt/android-sdk/platforms/android-37.2/android-stubs-src.jar
-
-printf 'android.aapt2FromMavenOverride=/usr/local/bin/aapt2\n' > /root/.gradle/gradle.properties
-rm -rf /tmp/cnai-sdk
-
-cat > /usr/local/bin/cnai-android-sdk-tool <<'WRAPPER'
-#!/bin/sh
-set -eu
-tool="$(basename "$0")"
-exec /usr/bin/qemu-x86_64 -L /usr/x86_64-linux-gnu \
-  "/opt/android-sdk/build-tools/${ANDROID_BUILD_TOOLS:-37.0.0}/$tool" "$@"
-WRAPPER
-chmod 0755 /usr/local/bin/cnai-android-sdk-tool
-for tool in aapt aapt2 aidl zipalign dexdump split-select; do
-  ln -sfn /usr/local/bin/cnai-android-sdk-tool "/usr/local/bin/$tool"
-done
-ln -sfn /opt/android-sdk/build-tools/37.0.0/apksigner /usr/local/bin/apksigner
-ln -sfn /opt/android-sdk/build-tools/37.0.0/d8 /usr/local/bin/d8
-printf '#!/bin/sh\nexec /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "$@"\n' > /usr/local/bin/sdkmanager
-chmod 0755 /usr/local/bin/sdkmanager
-
-cat > /usr/local/bin/cn-android-build <<'NOTICE'
-CNAI's embedded Ubuntu includes the Android SDK command-line build chain:
-  ANDROID_HOME=/opt/android-sdk
-  sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8, android.jar (API 37.2)
-
-Google's Linux build-tools binaries are x86-64 only, so native tools are run
-through qemu-user on ARM64. Java tools (sdkmanager, apksigner, d8,
-Gradle, Kotlin) run natively on ARM64.
-
-Build an APK from a Gradle project:
-  cd /workspace/<project> && ./gradlew assembleDebug
-  apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
-
-Install additional SDK components (for example an NDK or another platform):
-  sdkmanager "ndk;27.2.12479018"
-
-Source checkout helper: run cnai-checkout for the CNAI repository.
-NOTICE
-chmod 0755 /usr/local/bin/cn-android-build
-ln -sfn /usr/local/bin/cn-android-build /usr/local/bin/eta-android-build
-ln -sfn /usr/local/bin/cn-apt /usr/local/bin/cn-apt
-CNAI_SDK_SETUP
-
-WORKDIR /workspace
-CMD ["/bin/bash"]
+    fun extract(text: String, marker: String, identity: String, environment: TerminalEnvironment): Output {
+        val startToken = "$marker:begin\n"
+        val start = text.indexOf(startToken)
+        if (text.isNotEmpty() && startToken.startsWith(text)) {
+            return Output("", null, text.toByteArray(Charsets.UTF_8).size)
+        }
+        if (start < 0) return Output(text, null, 0)
+        val endToken = "$marker:end"
+        val end = text.indexOf(endToken, start + startToken.length)
+        if (end < 0) return Output(text.take(start), null, text.substring(start).toByteArray(Charsets.UTF_8).size)
+        val endExclusive = (end + endToken.length).let { if (text.getOrNull(it) == '\n') it + 1 else it }
+        val entries = text.substring(start + startToken.length, end).lineSequence().take(512).toList()
+        fun value(key: String): String? = entries.firstOrNull { it.startsWith("$key=") }
+            ?.substringAfter('=')?.take(1_024)?.ifBlank { null }
+        val observedUid = value("uid")?.toIntOrNull()
+        val executable = value("executable")
+        val provider = when (executable?.substringAfterLast('/')) {
+            "busybox" -> "busybox_ash"
+            "mksh" -> "mksh"
+            "bash" -> "bash"
+            "dash" -> "dash"
+            "toybox" -> "toybox_sh"
+            else -> value("provider") ?: "unknown"
+        }
+        val runtime = JSONObject()
+            .put("host_identity", identity)
+            .put("uid", observedUid ?: JSONObject.NULL)
+            .put("uid_scope", if (environment.isLinux) "guest" else "android")
+            .put("procfs_uid", value("procfs_uid")?.toIntOrNull() ?: JSONObject.NULL)
+            .put("uid_map_available", value("uid_map_available") == "true")
+            .put("boot_time_available", value("boot_time_available") == "true")
+            .put("ps_usable", value("ps_usable") == "true")
+            .put(
+                "process_inspector",
+                when {
+                    entries.any { it == "command=cn-ps" } -> "cn-ps"
+                    value("ps_usable") == "true" -> "ps"
+                    else -> "/proc status fallback (permission-limited)"
+                },
+            )
+            .put("kernel_release", value("kernel_release") ?: JSONObject.NULL)
+            .put("kernel_scope", if (environment.isLinux) "Android host kernel shared by PRoot; the guest userland cannot replace it" else "Android kernel")
+            .put(
+                "identity_note",
+                if (environment.isLinux) "uid is the Linux guest identity; procfs_uid reflects the Android-host process UID where visible. PRoot does not create a separate kernel UID namespace."
+                else "uid and procfs_uid describe the Android process identity.",
+            )
+            .put("shell_provider", provider)
+            .put("shell_executable", executable ?: JSONObject.NULL)
+            .put(
+                "available_commands",
+                JSONArray(entries.filter { it.startsWith("command=") }
+                    .map { it.substringAfter('=') }
+                    .distinct()
+                    .sorted()),
+            )
+            .put("capability_scope", "Commands found on this shell's PATH or available as shell built-ins. This does not imply device permissions or service access.")
+        return Output(
+            text = text.take(start) + text.substring(endExclusive),
+            runtime = runtime,
+            metadataBytes = text.substring(start, endExclusive).toByteArray(Charsets.UTF_8).size,
+        )
+    }
+}
