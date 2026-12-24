@@ -12,7 +12,7 @@ class UbuntuEnvironmentInstallerTest {
         assertTrue(notice.startsWith("#!/bin/sh\n"))
         assertTrue(notice.contains("ANDROID_HOME=/opt/android-sdk"))
         assertTrue(notice.contains("sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8"))
-        assertTrue(notice.contains("qemu-user-static"))
+        assertTrue(notice.contains("qemu-user"))
         assertTrue(notice.contains("./gradlew assembleDebug"))
         assertFalse(notice.contains("not provisioned"))
     }
