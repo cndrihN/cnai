@@ -39,29 +39,9 @@ internal class UbuntuEnvironmentInstaller(
     fun status(): UbuntuEnvironmentStatus = UbuntuEnvironmentStatus(
         baseReady = File(rootfs, UbuntuEnvironmentPaths.READY_MARKER).isFile,
         toolsReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER), "toolset", TOOLSET_REVISION) &&
-            listOf("usr/bin/java", "usr/bin/javac", "usr/local/bin/gradle", "usr/bin/git", "usr/bin/node",
-                "usr/bin/gcc", "usr/bin/clang", "usr/bin/cmake", "usr/bin/ninja", "usr/bin/adb", "usr/bin/apktool",
-                "usr/bin/dig", "usr/bin/ping", "usr/bin/lsof", "usr/bin/nc", "usr/bin/socat",
-                "usr/bin/tree", "usr/bin/htop", "usr/bin/strace", "usr/bin/tcpdump",
-                "usr/bin/gh", "usr/bin/ssh", "usr/bin/sftp", "usr/bin/ftp", "usr/bin/lftp",
-                "usr/bin/smbclient", "usr/sbin/mount.cifs", "usr/bin/nmap", "usr/bin/mtr",
-                "usr/bin/iperf3", "usr/local/bin/kotlinc", "usr/local/bin/kotlin",
-                "usr/local/bin/kapt", "usr/local/bin/gradle",
-                "opt/kotlin-compiler-2.4.21/kotlinc/lib/kotlin-compiler.jar",
-                "opt/gradle-9.9.4/bin/gradle",
-                "usr/bin/7zz", "usr/bin/pdfinfo", "usr/bin/pdftotext", "usr/bin/qpdf",
-                "usr/bin/gs", "usr/bin/yq", "usr/bin/xml", "usr/bin/dos2unix",
-                "usr/bin/lz4", "usr/bin/brotli", "usr/bin/pigz", "usr/bin/cpio",
-                "usr/bin/apt-file", "usr/bin/soffice", "usr/bin/ffmpeg", "usr/bin/ffprobe", "usr/bin/mediainfo",
-                "usr/bin/mdb-tables", "usr/bin/mdb-export", "usr/bin/mdb-schema",
-                "usr/bin/sox", "usr/bin/flac", "usr/bin/oggenc", "usr/bin/opusenc",
-                "usr/lib/python3/dist-packages/docx", "usr/lib/python3/dist-packages/openpyxl",
-                "usr/lib/python3/dist-packages/xlrd", "usr/lib/python3/dist-packages/xlwt",
-                "usr/lib/python3/dist-packages/odf", "usr/lib/python3/dist-packages/pandas")
-                .all { hasRootfsEntry(it) },
+            BUNDLED_TOOL_PATHS.all { hasRootfsEntry(it) },
         desktopReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER), "version", DESKTOP_REVISION) &&
-            listOf("usr/bin/tigervncserver", "usr/bin/websockify", "usr/bin/startxfce4", "usr/bin/dbus-launch")
-                .all { hasRootfsEntry(it) },
+            BUNDLED_DESKTOP_PATHS.all { hasRootfsEntry(it) },
     )
 
     private fun markerMatches(file: File, key: String, expected: String): Boolean =
@@ -106,58 +86,10 @@ internal class UbuntuEnvironmentInstaller(
             fi
             printf 'CNAI source is ready at %s\n' "¤target"
         """.replace('¤', 36.toChar()))
-        writeExecutable(targetRoot, "usr/local/bin/cnai-install-gradle", """
-            #!/bin/sh
-            set -eu
-            version=9.9.4
-            sha=b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b
-            archive="/tmp/gradle-¤version-bin.zip"
-            if [ -x "/opt/gradle-¤version/bin/gradle" ]; then
-              ln -sfn "/opt/gradle-¤version/bin/gradle" /usr/local/bin/gradle
-              exit 0
-            fi
-            mkdir -p /opt
-            trap 'rm -f "¤archive"' EXIT
-            curl -fL --retry 3 --retry-delay 2 "https://services.gradle.org/distributions/gradle-¤version-bin.zip" -o "¤archive"
-            printf '%s  %s\n' "¤sha" "¤archive" | sha256sum -c -
-            unzip -q "¤archive" -d /opt
-            ln -sfn "/opt/gradle-¤version/bin/gradle" /usr/local/bin/gradle
-            gradle --version
-        """.replace('¤', 36.toChar()))
-        writeExecutable(targetRoot, "usr/local/bin/cnai-install-kotlin", """
-            #!/bin/sh
-            set -eu
-            version=2.4.21
-            sha=7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd
-            archive="/tmp/kotlin-compiler-¤version.zip"
-            install_root="/opt/kotlin-compiler-¤version"
-            compiler_home="¤install_root/kotlinc"
-            if [ -x "¤compiler_home/bin/kotlinc" ] && [ -f "¤compiler_home/lib/kotlin-compiler.jar" ]; then
-              ln -sfn "¤compiler_home/bin/kotlinc" /usr/local/bin/kotlinc
-              ln -sfn "¤compiler_home/bin/kotlin" /usr/local/bin/kotlin
-              ln -sfn "¤compiler_home/bin/kapt" /usr/local/bin/kapt
-              ln -sfn "¤compiler_home/bin/kotlinc-js" /usr/local/bin/kotlinc-js
-              ln -sfn "¤compiler_home/bin/kotlin-dce-js" /usr/local/bin/kotlin-dce-js
-              ln -sfn "¤compiler_home/bin/kotlinp" /usr/local/bin/kotlinp
-              exit 0
-            fi
-            mkdir -p "¤install_root"
-            trap 'rm -f "¤archive"' EXIT
-            curl -fL --retry 3 --retry-delay 2 \
-              "https://github.com/JetBrains/kotlin/releases/download/v¤version/kotlin-compiler-¤version.zip" \
-              -o "¤archive"
-            printf '%s  %s\n' "¤sha" "¤archive" | sha256sum -c -
-            unzip -q "¤archive" -d "¤install_root"
-            test -x "¤compiler_home/bin/kotlinc"
-            test -f "¤compiler_home/lib/kotlin-compiler.jar"
-            ln -sfn "¤compiler_home/bin/kotlinc" /usr/local/bin/kotlinc
-            ln -sfn "¤compiler_home/bin/kotlin" /usr/local/bin/kotlin
-            ln -sfn "¤compiler_home/bin/kapt" /usr/local/bin/kapt
-            ln -sfn "¤compiler_home/bin/kotlinc-js" /usr/local/bin/kotlinc-js
-            ln -sfn "¤compiler_home/bin/kotlin-dce-js" /usr/local/bin/kotlin-dce-js
-            ln -sfn "¤compiler_home/bin/kotlinp" /usr/local/bin/kotlinp
-            kotlinc -version
-        """.replace('¤', 36.toChar()))
+        writeExecutable(targetRoot, "usr/local/bin/cnai-install-gradle", OFFLINE_GRADLE_INSTALLER_SCRIPT)
+
+        writeExecutable(targetRoot, "usr/local/bin/cnai-install-kotlin", OFFLINE_KOTLIN_INSTALLER_SCRIPT)
+
         writeExecutable(targetRoot, "usr/local/bin/cn-android-build", ANDROID_BUILD_NOTICE)
     }
 
@@ -395,53 +327,58 @@ internal class UbuntuEnvironmentInstaller(
     ): Boolean = installMutex.withLockIo {
         if (!status().baseReady) return@withLockIo false
         if (status().toolsReady) return@withLockIo true
-        onProgress(UbuntuInstallProgress("Installing Java, Gradle and Ubuntu command-line tools"))
+
+        // Every standard Ubuntu tool is already inside the rootfs shipped in the APK.
+        // This repair path only verifies local files and writes a marker: it never
+        // invokes APT, the network, or a second compiler download.
+        onProgress(UbuntuInstallProgress("Verifying Ubuntu tools bundled in CNAI (offline)"))
         writeRuntimeHelpers(rootfs)
-        val command = "/usr/local/bin/cn-apt install " + AGENT_PACKAGES.joinToString(" ") +
-            " && /usr/local/bin/cn-apt install-gh && /usr/local/bin/cnai-install-gradle" +
-            " && /usr/local/bin/cnai-install-kotlin"
-        val result = InstallerShellRunner.run(
-            command = command,
-            timeoutSeconds = 2_400,
-            environment = TerminalEnvironment.UBUNTU,
-            linuxRootfsPath = rootfs.absolutePath,
-        )
-        if (result.exitCode != 0) return@withLockIo false
+        val missing = BUNDLED_TOOL_PATHS.filterNot(::hasRootfsEntry)
+        if (missing.isNotEmpty()) {
+            installationError = buildString {
+                append("The embedded Ubuntu image is missing bundled tools: ")
+                append(missing.take(12).joinToString(", "))
+                if (missing.size > 12) append(" and ").append(missing.size - 12).append(" more")
+                append(". No packages were downloaded. Install a complete CNAI APK containing the Ubuntu toolchain.")
+            }
+            return@withLockIo false
+        }
+
         File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER).writeText(
-            "distribution=ubuntu\nversion=${UbuntuEnvironmentPaths.VERSION}\ntoolset=$TOOLSET_REVISION\n",
+            "distribution=ubuntu\\nversion=${UbuntuEnvironmentPaths.VERSION}\\ntoolset=$TOOLSET_REVISION\\n",
         )
-        onProgress(UbuntuInstallProgress("Ubuntu command-line tools are ready"))
+        onProgress(UbuntuInstallProgress("All bundled Ubuntu command-line tools are ready (offline)"))
         true
     }
 
     suspend fun installDesktop(
         onProgress: suspend (UbuntuInstallProgress) -> Unit = {},
     ): Boolean = installMutex.withLockIo {
-        if (!status().toolsReady) return@withLockIo false
+        if (!status().baseReady || !status().toolsReady) return@withLockIo false
         if (status().desktopReady) return@withLockIo true
-        onProgress(UbuntuInstallProgress("Installing XFCE, TigerVNC and noVNC"))
-        val result = InstallerShellRunner.run(
-            command = "/usr/local/bin/cn-apt install " + DESKTOP_PACKAGES.joinToString(" "),
-            timeoutSeconds = 2_400,
-            environment = TerminalEnvironment.UBUNTU,
-            linuxRootfsPath = rootfs.absolutePath,
-        )
-        if (result.exitCode != 0) return@withLockIo false
+
+        // XFCE, TigerVNC and noVNC are embedded in the same APK rootfs.
+        onProgress(UbuntuInstallProgress("Verifying the Ubuntu desktop bundled in CNAI (offline)"))
+        val missing = BUNDLED_DESKTOP_PATHS.filterNot(::hasRootfsEntry)
+        if (missing.isNotEmpty()) {
+            installationError = "The embedded Ubuntu image is missing desktop components: ${missing.joinToString(", ")}. No packages were downloaded."
+            return@withLockIo false
+        }
 
         File(rootfs, "root/.vnc/xstartup").apply {
             parentFile?.mkdirs()
             writeText(
-                "#!/bin/sh\n" +
-                    "unset SESSION_MANAGER\n" +
-                    "unset DBUS_SESSION_BUS_ADDRESS\n" +
-                    "exec dbus-launch --exit-with-session startxfce4 >>/root/.vnc/xfce.log 2>&1\n",
+                "#!/bin/sh\\n" +
+                    "unset SESSION_MANAGER\\n" +
+                    "unset DBUS_SESSION_BUS_ADDRESS\\n" +
+                    "exec dbus-launch --exit-with-session startxfce4 >>/root/.vnc/xfce.log 2>&1\\n",
             )
             setExecutable(true, false)
         }
         File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER).writeText(
-            "desktop=xfce4\ndisplay=tigervnc+novnc\nversion=$DESKTOP_REVISION\n",
+            "desktop=xfce4\\ndisplay=tigervnc+novnc\\nversion=$DESKTOP_REVISION\\n",
         )
-        onProgress(UbuntuInstallProgress("Ubuntu XFCE desktop is ready"))
+        onProgress(UbuntuInstallProgress("Bundled Ubuntu desktop is ready (offline)"))
         true
     }
 
@@ -520,32 +457,83 @@ internal class UbuntuEnvironmentInstaller(
             Source checkout helper: run cnai-checkout for the CNAI repository.
             NOTICE
         """.trimIndent() + "\n"
-        private const val TOOLSET_REVISION = "6"
+        private const val TOOLSET_REVISION = "7"
         private const val DESKTOP_REVISION = "2"
+        internal val BUNDLED_TOOL_PATHS = listOf(
+            "usr/bin/apt-file", "usr/bin/soffice",
+            "usr/bin/mdb-tables", "usr/bin/mdb-schema", "usr/bin/mdb-export",
+            "usr/bin/mdb-json", "usr/bin/mdb-sql", "usr/bin/mdb-import",
+            "usr/bin/ffmpeg", "usr/bin/ffprobe", "usr/bin/mediainfo",
+            "usr/bin/sox", "usr/bin/flac", "usr/bin/metaflac", "usr/bin/oggenc",
+            "usr/bin/oggdec", "usr/bin/opusenc", "usr/bin/opusdec", "usr/bin/lame",
+            "usr/lib/python3/dist-packages/docx",
+            "usr/lib/python3/dist-packages/openpyxl",
+            "usr/lib/python3/dist-packages/xlrd", "usr/lib/python3/dist-packages/xlwt",
+            "usr/lib/python3/dist-packages/odf", "usr/lib/python3/dist-packages/pandas",
+            "usr/bin/java", "usr/bin/javac",
+            "usr/lib/jvm/java-21-openjdk-arm64/bin/java",
+            "usr/lib/jvm/java-21-openjdk-arm64/bin/javac",
+            "usr/local/bin/gradle", "opt/gradle-9.9.4/bin/gradle",
+            "usr/local/bin/kotlinc", "usr/local/bin/kotlin", "usr/local/bin/kapt",
+            "opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinc",
+            "opt/kotlin-compiler-2.4.21/kotlinc/lib/kotlin-compiler.jar",
+            "usr/bin/git", "usr/bin/node", "usr/bin/gcc", "usr/bin/g++", "usr/bin/clang",
+            "usr/bin/cmake", "usr/bin/ninja", "usr/bin/adb", "usr/bin/apktool",
+            "usr/bin/dig", "usr/bin/ping", "usr/bin/lsof", "usr/bin/nc", "usr/bin/socat",
+            "usr/bin/tree", "usr/bin/htop", "usr/bin/strace", "usr/bin/tcpdump",
+            "usr/bin/gh", "usr/bin/ssh", "usr/bin/sftp", "usr/bin/ftp", "usr/bin/lftp",
+            "usr/bin/smbclient", "usr/sbin/mount.cifs", "usr/bin/nmap", "usr/bin/mtr",
+            "usr/bin/iperf3",
+            "usr/bin/7z", "usr/bin/pdfinfo", "usr/bin/pdftotext", "usr/bin/pdftoppm",
+            "usr/bin/qpdf", "usr/bin/gs", "usr/bin/yq", "usr/bin/xmlstarlet",
+            "usr/bin/dos2unix", "usr/bin/lz4", "usr/bin/brotli", "usr/bin/pigz",
+            "usr/bin/cpio", "usr/bin/sponge", "usr/bin/xxd",
+            "usr/bin/qemu-x86_64", "usr/x86_64-linux-gnu/lib/ld-linux-x86-64.so.2",
+            "usr/local/bin/aapt", "usr/local/bin/aapt2", "usr/local/bin/aidl",
+            "usr/local/bin/zipalign", "usr/local/bin/apksigner", "usr/local/bin/d8",
+            "usr/local/bin/sdkmanager",
+            "opt/android-sdk/build-tools/37.0.0/aapt2",
+            "opt/android-sdk/build-tools/37.0.0/source.properties",
+            "opt/android-sdk/platforms/android-37.2/android.jar",
+            "opt/android-sdk/platforms/android-37.2/source.properties",
+            "opt/android-sdk/cmdline-tools/latest/bin/sdkmanager",
+        )
+        internal val BUNDLED_DESKTOP_PATHS = listOf(
+            "usr/bin/tigervncserver", "usr/bin/websockify",
+            "usr/bin/startxfce4", "usr/bin/dbus-launch",
+        )
+        internal val OFFLINE_GRADLE_INSTALLER_SCRIPT = """
+            #!/bin/sh
+            set -eu
+            version=9.9.4
+            gradle="¤/opt/gradle-¤version/bin/gradle"
+            if [ ! -x "¤gradle" ]; then
+              echo "Bundled Gradle ¤version is missing. Reinstall a complete CNAI APK; runtime downloads are disabled." >&2
+              exit 69
+            fi
+            ln -sfn "¤gradle" /usr/local/bin/gradle
+            exec "¤gradle" --version
+        """.trimIndent().replace('¤', 36.toChar())
+        internal val OFFLINE_KOTLIN_INSTALLER_SCRIPT = """
+            #!/bin/sh
+            set -eu
+            version=2.4.21
+            install_root="¤/opt/kotlin-compiler-¤version"
+            compiler_home="¤install_root/kotlinc"
+            if [ ! -x "¤compiler_home/bin/kotlinc" ] || [ ! -f "¤compiler_home/lib/kotlin-compiler.jar" ]; then
+              echo "Bundled Kotlin CLI ¤version is missing. Reinstall a complete CNAI APK; runtime downloads are disabled." >&2
+              exit 69
+            fi
+            ln -sfn "¤compiler_home/bin/kotlinc" /usr/local/bin/kotlinc
+            ln -sfn "¤compiler_home/bin/kotlin" /usr/local/bin/kotlin
+            ln -sfn "¤compiler_home/bin/kapt" /usr/local/bin/kapt
+            ln -sfn "¤compiler_home/bin/kotlinc-js" /usr/local/bin/kotlinc-js
+            ln -sfn "¤compiler_home/bin/kotlin-dce-js" /usr/local/bin/kotlin-dce-js
+            ln -sfn "¤compiler_home/bin/kotlinp" /usr/local/bin/kotlinp
+            exec "¤compiler_home/bin/kotlinc" -version
+        """.trimIndent().replace('¤', 36.toChar())
         private val installMutex = Mutex()
-        private val AGENT_PACKAGES = listOf(
-            "7zip", "adb", "apt-file", "apktool", "bash", "bash-completion", "binutils", "brotli",
-            "build-essential", "bzip2", "ca-certificates", "cifs-utils", "clang", "cmake",
-            "coreutils", "cpio", "curl", "diffutils", "dos2unix", "dnsutils", "fd-find",
-            "ffmpeg", "file", "findutils", "flac", "gawk", "ghostscript", "git", "git-lfs",
-            "grep", "gzip", "htop", "iperf3", "iproute2", "iputils-ping", "jq", "lame",
-            "less", "libc6-dev", "libreoffice-base", "libreoffice-calc", "libreoffice-impress",
-            "libreoffice-java-common", "libreoffice-writer", "lftp", "lz4", "lsof",
-            "mdbtools", "mediainfo", "moreutils", "mtr-tiny", "nano", "net-tools",
-            "netcat-openbsd", "nfs-common", "nmap", "nodejs", "npm", "openjdk-21-jdk-headless",
-            "openssh-client", "opus-tools", "patch", "poppler-utils", "pigz", "pkg-config",
-            "procps", "psmisc", "python3", "python3-docx", "python3-odf", "python3-openpyxl",
-            "python3-pandas", "python3-pip", "python3-venv", "python3-xlrd",
-            "python3-xlwt", "qpdf", "rename", "ripgrep", "rsync", "sed", "smbclient",
-            "socat", "sox", "sqlite3", "strace", "tar", "tcpdump", "telnet", "tnftp",
-            "traceroute", "tree", "unzip", "util-linux", "vorbis-tools", "vim-tiny",
-            "wget", "whois", "xmlstarlet", "xxd", "xz-utils", "yq", "zip", "zstd",
-            "ninja-build",
-        )
-        private val DESKTOP_PACKAGES = listOf(
-            "xfce4", "xfce4-terminal", "dbus-x11", "tigervnc-standalone-server",
-            "novnc", "websockify", "xfonts-base", "fonts-dejavu-core", "x11-xserver-utils",
-        )
+
     }
 }
 
