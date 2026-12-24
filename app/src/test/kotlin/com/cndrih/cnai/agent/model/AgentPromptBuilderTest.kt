@@ -58,10 +58,33 @@ class AgentPromptBuilderTest {
         assertTrue(terminal.contains("terminal_job"))
         assertTrue(terminal.contains("terminal_daemon"))
         assertTrue(terminal.contains("environment=\"linux\""))
+        assertTrue(terminal.contains("SSH/SCP/SFTP"))
+        assertTrue(terminal.contains("FTP/FTPS"))
+        assertTrue(terminal.contains("SMB"))
+        assertTrue(terminal.contains("nmap"))
+        assertTrue(terminal.contains("gh auth status"))
+        assertTrue(terminal.contains("Python"))
+        assertTrue(terminal.contains("Node.js"))
+        assertTrue(terminal.contains("Android SDK"))
         assertTrue(terminal.contains("bind mount 同一文件夹"))
         assertTrue(terminal.contains("禁止重复复制搬运"))
         assertFalse(terminal.contains("async=true"))
         assertFalse(terminal.contains("read_async_result"))
+    }
+
+    @Test
+    fun connectedMcpToolsAreIncludedInToolRoutingGuidance() {
+        val messages = AgentPromptBuilder.buildSystemMessages(
+            config = modelConfig("", terminalTools = false, browserTools = false),
+            skillContext = SkillContext.EMPTY,
+            memoryContext = AgentMemoryContext.DISABLED,
+            rootAvailable = false,
+            visibleToolNames = setOf("mcp_server_search_ab12", "mcp_search_tools", "mcp_call_tool"),
+        )
+        val core = messages.systemContents().single { it.contains("<tool_routing>") }
+        assertTrue(core.contains("已连接的 MCP 服务"))
+        assertTrue(core.contains("mcp_search_tools"))
+        assertTrue(core.contains("mcp_call_tool"))
     }
 
     @Test

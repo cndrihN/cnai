@@ -132,6 +132,29 @@ class McpRunContextTest {
     }
 
     @Test
+    fun directMcpGuidanceListsActualModelToolNamesAndServerDescriptions() {
+        val server = syntheticServer(
+            id = "srv-a",
+            name = "File Server",
+            count = 2,
+            nameAt = { index -> if (index == 0) "read_file" else "write_file" },
+            descriptionAt = { index ->
+                if (index == 0) "Read a file from the shared workspace"
+                else "Write a file to the shared workspace"
+            },
+        )
+        val snapshot = McpRunSnapshot.fromServers(listOf(server to null))
+        val guidance = requireNotNull(snapshot.modelGuidance())
+
+        assertTrue(guidance.contains("<connected_mcp_tools>"))
+        assertTrue(guidance.contains("mcp_"))
+        assertTrue(guidance.contains("File Server"))
+        assertTrue(guidance.contains("read_file"))
+        assertTrue(guidance.contains("Read a file from the shared workspace"))
+        assertTrue(guidance.contains("input schema"))
+    }
+
+    @Test
     fun exceedingDirectLimitSwitchesToCatalogModeAndKeepsTailToolsReachable() {
         val calledName = AtomicReference<String>()
         val calledPath = AtomicReference<String>()
@@ -179,6 +202,11 @@ class McpRunContextTest {
             assertEquals(McpCatalogTools.CALL_TOOL, callTool.getString("name"))
             assertTrue(searchTool.getString("description").contains("84"))
             assertTrue(searchTool.getString("description").contains("LocalMT（67 个）"))
+            val catalogGuidance = requireNotNull(snapshot.modelGuidance())
+            assertTrue(catalogGuidance.contains("mcp_search_tools"))
+            assertTrue(catalogGuidance.contains("mcp_call_tool"))
+            assertTrue(catalogGuidance.contains("LocalMT (67 tools)"))
+
 
             val executor = McpToolExecutor(snapshot)
             val routing = RoutingToolExecutor(

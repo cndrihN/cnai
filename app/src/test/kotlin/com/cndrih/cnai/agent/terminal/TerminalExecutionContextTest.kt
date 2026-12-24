@@ -155,6 +155,37 @@ class TerminalExecutionContextTest {
         assertTrue(description.contains("build_tools=37.0.0"))
     }
 
+    @Test fun descriptionAdvertisesOnlyVerifiedLinuxCliCommands() {
+        val rootfs = temporary.newFolder("ubuntu-network-cli")
+        File(rootfs, ".cnai-ubuntu-ready").writeText("version=26.04.1\n")
+        val installed = listOf(
+            "usr/bin/gh", "usr/bin/git", "usr/bin/python3", "usr/bin/node",
+            "usr/bin/ssh", "usr/bin/sftp", "usr/bin/ftp", "usr/bin/lftp",
+            "usr/bin/smbclient", "usr/bin/nmap", "usr/bin/dig",
+        )
+        installed.forEach { relative ->
+            File(rootfs, relative).apply {
+                parentFile?.mkdirs()
+                writeText("present")
+            }
+        }
+        val description = TerminalExecutionContext(
+            linuxEnvironment = TerminalEnvironment.UBUNTU,
+            linuxRootfsPath = rootfs.path,
+            userWorkspacePath = File(temporary.root, "verified-cli-workspace").path,
+        ).description(rootAvailable = false)
+
+        assertTrue(description.contains("linux_cli_available:"))
+        assertTrue(description.contains("gh"))
+        assertTrue(description.contains("ssh"))
+        assertTrue(description.contains("sftp"))
+        assertTrue(description.contains("ftp"))
+        assertTrue(description.contains("smbclient"))
+        assertTrue(description.contains("nmap"))
+        assertFalse(description.contains("iperf3"))
+        assertFalse(description.contains("tcpdump"))
+    }
+
     @Test fun descriptionIncludesConfiguredSharedFolderMappings() {
         val context = TerminalExecutionContext(
             linuxEnvironment = TerminalEnvironment.DEBIAN,
