@@ -217,6 +217,14 @@ internal class UbuntuEnvironmentInstaller(
                 "proc", "sys", "dev", "dev/shm", "workspace", "storage/emulated/0",
                 "tmp", "root/.vnc", "usr/local/bin", "etc/apt/apt.conf.d",
             ).forEach { File(staging, it).mkdirs() }
+
+            // Seed a resolvable local hostname for TigerVNC; the launcher refreshes the
+            // mapping on every start to also cover the PRoot-visible Android hostname.
+            File(staging, "etc/hostname").writeText("cnai-ubuntu\\n")
+            File(staging, "etc/hosts").writeText(
+                "127.0.0.1 localhost\\n" +
+                    "127.0.1.1 cnai-ubuntu.localdomain cnai-ubuntu\\n",
+            )
             File(staging, "tmp").setWritable(true, false)
             File(staging, "tmp").setExecutable(true, false)
             File(staging, "tmp").setReadable(true, false)

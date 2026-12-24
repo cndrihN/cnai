@@ -57,51 +57,7 @@ internal object UbuntuDesktopSessionManager {
         }
 
         val supervisor = ShellProcessSupervisor()
-        val command = """
-            set -eu
-            export DISPLAY=:1
-            mkdir -p /root/.vnc /tmp/.X11-unix
-            chmod 0700 /root/.vnc
-            chmod 1777 /tmp /tmp/.X11-unix
-            for required in tigervncserver websockify python3 pgrep startxfce4 dbus-launch; do
-              command -v "¤required" >/dev/null 2>&1 || {
-                echo "Missing required desktop command: ¤required"
-                exit 69
-              }
-            done
-            tigervncserver -kill :1 >/dev/null 2>&1 || true
-            rm -f /tmp/.X1-lock /tmp/.X11-unix/X1 /root/.vnc/*:1.pid
-            : > /root/.vnc/tigervnc-start.log
-            if ! tigervncserver :1 -localhost yes -geometry 1280x800 -depth 24 -SecurityTypes None >>/root/.vnc/tigervnc-start.log 2>&1; then
-              cat /root/.vnc/tigervnc-start.log
-              exit 70
-            fi
-            echo "TigerVNC server process started; waiting for the X display and XFCE session."
-            ready=0
-            attempt=0
-            while [ "¤attempt" -lt 40 ]; do
-              if python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(.3); sys.exit(0 if s.connect_ex(("127.0.0.1",5901)) == 0 else 1)' &&
-                  pgrep -x xfce4-session >/dev/null 2>&1; then
-                ready=1
-                break
-              fi
-              attempt=$((attempt + 1))
-              sleep 0.5
-            done
-            if [ "¤ready" -ne 1 ]; then
-              echo "XFCE or the VNC display did not become ready."
-              cat /root/.vnc/tigervnc-start.log 2>/dev/null || true
-              cat /root/.vnc/xfce.log 2>/dev/null || true
-              for log in /root/.vnc/*.log; do
-                [ -f "¤log" ] || continue
-                echo "--- ¤log ---"
-                tail -n 80 "¤log"
-              done
-              exit 71
-            fi
-            echo "XFCE desktop ready on VNC display :1."
-            exec websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5901
-        """.trimIndent().replace('¤', '$')
+        val command = ubuntuDesktopLaunchCommand()
         val process = supervisor.startShellProcess(
             identity = "user",
             command = command,
@@ -200,3 +156,81 @@ internal object UbuntuDesktopSessionManager {
 private object FileMarker {
     fun isReady(root: File, marker: String): Boolean = File(root, marker).isFile
 }
+
+
+/**
+ * Build the guest-side desktop launcher. PRoot can expose the Android kernel hostname
+ * while the guest has its own /etc/hostname, so map both names before TigerVNC calls
+ * getaddrinfo()/getfqdn(). This also repairs existing installations on every launch.
+ */
+internal fun ubuntuDesktopLaunchCommand(): String = """
+    set -eu
+    export DISPLAY=:1
+
+    # Give the Ubuntu guest a stable hostname and make the kernel-visible hostname resolvable.
+    mkdir -p /etc /root/.vnc /tmp/.X11-unix
+    desktop_hostname=cnai-ubuntu
+    runtime_hostname="$(hostname 2>/dev/null || cat /proc/sys/kernel/hostname 2>/dev/null || true)"
+    case "$runtime_hostname" in
+      ""|*[!A-Za-z0-9.-]*) runtime_hostname="" ;;
+    esac
+    printf '%s\\n' "$desktop_hostname" > /etc/hostname
+    hosts_tmp="$(mktemp /etc/hosts.cnai.XXXXXX)"
+    {
+      printf '127.0.0.1 localhost\\n'
+      if [ -n "$runtime_hostname" ] &&
+          [ "$runtime_hostname" != "$desktop_hostname" ] &&
+          [ "$runtime_hostname" != localhost ] &&
+          [ "$runtime_hostname" != localhost.localdomain ]; then
+        printf '127.0.1.1 %s.localdomain %s %s\\n' "$desktop_hostname" "$desktop_hostname" "$runtime_hostname"
+      else
+        printf '127.0.1.1 %s.localdomain %s\\n' "$desktop_hostname" "$desktop_hostname"
+      fi
+      if [ -f /etc/hosts ]; then
+        awk '!/^[[:space:]]*127[.]0[.]0[.]1[[:space:]]/ && !/^[[:space:]]*127[.]0[.]1[.]1[[:space:]]/' /etc/hosts
+      fi
+    } > "$hosts_tmp"
+    mv "$hosts_tmp" /etc/hosts
+    export HOSTNAME="$desktop_hostname"
+
+    chmod 0700 /root/.vnc
+    chmod 1777 /tmp /tmp/.X11-unix
+    for required in tigervncserver websockify python3 pgrep startxfce4 dbus-launch; do
+      command -v "$required" >/dev/null 2>&1 || {
+        echo "Missing required desktop command: $required"
+        exit 69
+      }
+    done
+    tigervncserver -kill :1 >/dev/null 2>&1 || true
+    rm -f /tmp/.X1-lock /tmp/.X11-unix/X1 /root/.vnc/*:1.pid
+    : > /root/.vnc/tigervnc-start.log
+    if ! tigervncserver :1 -localhost yes -geometry 1280x800 -depth 24 -SecurityTypes None >>/root/.vnc/tigervnc-start.log 2>&1; then
+      cat /root/.vnc/tigervnc-start.log
+      exit 70
+    fi
+    echo "TigerVNC server process started; waiting for the X display and XFCE session."
+    ready=0
+    attempt=0
+    while [ "$attempt" -lt 40 ]; do
+      if python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(.3); sys.exit(0 if s.connect_ex(("127.0.0.1",5901)) == 0 else 1)' &&
+          pgrep -x xfce4-session >/dev/null 2>&1; then
+        ready=1
+        break
+      fi
+      attempt=$((attempt + 1))
+      sleep 0.5
+    done
+    if [ "$ready" -ne 1 ]; then
+      echo "XFCE or the VNC display did not become ready."
+      cat /root/.vnc/tigervnc-start.log 2>/dev/null || true
+      cat /root/.vnc/xfce.log 2>/dev/null || true
+      for log in /root/.vnc/*.log; do
+        [ -f "$log" ] || continue
+        echo "--- $log ---"
+        tail -n 80 "$log"
+      done
+      exit 71
+    fi
+    echo "XFCE desktop ready on VNC display :1."
+    exec websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5901
+""".trimIndent()
