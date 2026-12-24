@@ -9,7 +9,6 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.LinkOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -36,21 +35,9 @@ internal class UbuntuEnvironmentInstaller(
 
     fun lastErrorMessage(): String? = installationError
 
-    fun status(): UbuntuEnvironmentStatus = UbuntuEnvironmentStatus(
+    fun status(): UbuntuEnvironmentStatus = statusForEmbeddedBundle(
         baseReady = File(rootfs, UbuntuEnvironmentPaths.READY_MARKER).isFile,
-        toolsReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER), "toolset", TOOLSET_REVISION) &&
-            BUNDLED_TOOL_PATHS.all { hasRootfsEntry(it) },
-        desktopReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER), "version", DESKTOP_REVISION) &&
-            BUNDLED_DESKTOP_PATHS.all { hasRootfsEntry(it) },
     )
-
-    private fun markerMatches(file: File, key: String, expected: String): Boolean =
-        file.isFile && runCatching { file.useLines { lines -> lines.any { it.trim() == "$key=$expected" } } }
-            .getOrDefault(false)
-
-    // Android host path resolution must not follow absolute Linux symlinks out of this rootfs.
-    private fun hasRootfsEntry(relativePath: String): Boolean =
-        Files.exists(File(rootfs, relativePath).toPath(), LinkOption.NOFOLLOW_LINKS)
 
     private fun writeRuntimeHelpers(targetRoot: File) {
         writeExecutable(targetRoot, "usr/local/bin/cn-apt", aptHelperScript())
@@ -198,7 +185,7 @@ internal class UbuntuEnvironmentInstaller(
 
             listOf(
                 "proc", "sys", "dev", "dev/shm", "workspace", "storage/emulated/0",
-                "tmp", "root/.vnc", "usr/local/bin", "etc/apt/apt.conf.d",
+                "tmp", "root/.vnc", "root/.config", "usr/local/bin", "etc/apt/apt.conf.d",
             ).forEach { File(staging, it).mkdirs() }
 
             // Seed a resolvable local hostname for TigerVNC; the launcher refreshes the
@@ -325,55 +312,37 @@ internal class UbuntuEnvironmentInstaller(
     suspend fun installTools(
         onProgress: suspend (UbuntuInstallProgress) -> Unit = {},
     ): Boolean = installMutex.withLockIo {
-        if (!status().baseReady) return@withLockIo false
-        installationError = null
-        if (status().toolsReady) return@withLockIo true
-
-        // Every standard Ubuntu tool is already inside the rootfs shipped in the APK.
-        // This repair path only verifies local files and writes a marker: it never
-        // invokes APT, the network, or a second compiler download.
-        onProgress(UbuntuInstallProgress("Verifying Ubuntu tools bundled in CNAI (offline)"))
-        writeRuntimeHelpers(rootfs)
-        val missing = BUNDLED_TOOL_PATHS.filterNot(::hasRootfsEntry)
-        if (missing.isNotEmpty()) {
-            installationError = buildString {
-                append("The embedded Ubuntu image is missing bundled tools: ")
-                append(missing.take(12).joinToString(", "))
-                if (missing.size > 12) append(" and ").append(missing.size - 12).append(" more")
-                append(". No packages were downloaded. Install a complete CNAI APK containing the Ubuntu toolchain.")
-            }
+        if (!status().baseReady) {
+            installationError = "Unpack the bundled Ubuntu environment before using its tools."
             return@withLockIo false
         }
-
+        installationError = null
+        // Kept for compatibility with existing UI routes. The complete CLI and
+        // development toolchain is already included in the verified rootfs asset.
+        onProgress(UbuntuInstallProgress("Ubuntu developer tools are already bundled; no separate install is needed"))
         File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER).writeText(
-            "distribution=ubuntu\nversion=${UbuntuEnvironmentPaths.VERSION}\ntoolset=$TOOLSET_REVISION\n",
+            "distribution=ubuntu\\nversion=${UbuntuEnvironmentPaths.VERSION}\\ntoolset=$TOOLSET_REVISION\\n",
         )
-        onProgress(UbuntuInstallProgress("All bundled Ubuntu command-line tools are ready (offline)"))
         true
     }
 
     suspend fun installDesktop(
         onProgress: suspend (UbuntuInstallProgress) -> Unit = {},
     ): Boolean = installMutex.withLockIo {
-        if (!status().baseReady || !status().toolsReady) return@withLockIo false
-        installationError = null
-        if (status().desktopReady) return@withLockIo true
-
-        // XFCE, TigerVNC and noVNC are embedded in the same APK rootfs.
-        onProgress(UbuntuInstallProgress("Verifying the Ubuntu desktop bundled in CNAI (offline)"))
-        val missing = BUNDLED_DESKTOP_PATHS.filterNot(::hasRootfsEntry)
-        if (missing.isNotEmpty()) {
-            installationError = "The embedded Ubuntu image is missing desktop components: ${missing.joinToString(", ")}. No packages were downloaded."
+        if (!status().baseReady) {
+            installationError = "Unpack the bundled Ubuntu environment before starting the desktop."
             return@withLockIo false
         }
-
+        installationError = null
+        onProgress(UbuntuInstallProgress("Preparing bundled XFCE and TigerVNC configuration (offline)"))
+        File(rootfs, "root/.config").mkdirs()
+        File(rootfs, "root/.vnc").mkdirs()
         File(rootfs, "root/.vnc/xstartup").apply {
-            parentFile?.mkdirs()
             writeText(
-                "#!/bin/sh\n" +
-                    "unset SESSION_MANAGER\n" +
-                    "unset DBUS_SESSION_BUS_ADDRESS\n" +
-                    "exec dbus-launch --exit-with-session startxfce4 >>/root/.vnc/xfce.log 2>&1\n",
+                "#!/bin/sh\\n" +
+                    "unset SESSION_MANAGER\\n" +
+                    "unset DBUS_SESSION_BUS_ADDRESS\\n" +
+                    "exec dbus-launch --exit-with-session startxfce4 >>/root/.config/tigervnc/xfce.log 2>&1\\n",
             )
             setExecutable(true, false)
         }
@@ -419,6 +388,13 @@ internal class UbuntuEnvironmentInstaller(
         esac
     """.trimIndent().replace('§', 36.toChar()) + "\n"
     companion object {
+        internal fun statusForEmbeddedBundle(baseReady: Boolean): UbuntuEnvironmentStatus =
+            UbuntuEnvironmentStatus(
+                baseReady = baseReady,
+                toolsReady = baseReady,
+                desktopReady = baseReady,
+            )
+
         const val VERSION_LABEL = UbuntuEnvironmentPaths.VERSION
         internal const val ANDROID_BUILD_NOTICE = """
             #!/bin/sh
@@ -451,49 +427,6 @@ internal class UbuntuEnvironmentInstaller(
         """.trimIndent() + "\n"
         private const val TOOLSET_REVISION = "7"
         private const val DESKTOP_REVISION = "2"
-        internal val BUNDLED_TOOL_PATHS = listOf(
-            "usr/bin/apt-file", "usr/bin/soffice",
-            "usr/bin/mdb-tables", "usr/bin/mdb-schema", "usr/bin/mdb-export",
-            "usr/bin/mdb-json", "usr/bin/mdb-sql", "usr/bin/mdb-import",
-            "usr/bin/ffmpeg", "usr/bin/ffprobe", "usr/bin/mediainfo",
-            "usr/bin/sox", "usr/bin/flac", "usr/bin/metaflac", "usr/bin/oggenc",
-            "usr/bin/oggdec", "usr/bin/opusenc", "usr/bin/opusdec", "usr/bin/lame",
-            "usr/lib/python3/dist-packages/docx",
-            "usr/lib/python3/dist-packages/openpyxl",
-            "usr/lib/python3/dist-packages/xlrd", "usr/lib/python3/dist-packages/xlwt",
-            "usr/lib/python3/dist-packages/odf", "usr/lib/python3/dist-packages/pandas",
-            "usr/bin/java", "usr/bin/javac",
-            "usr/lib/jvm/java-21-openjdk-arm64/bin/java",
-            "usr/lib/jvm/java-21-openjdk-arm64/bin/javac",
-            "usr/local/bin/gradle", "opt/gradle-9.9.4/bin/gradle",
-            "usr/local/bin/kotlinc", "usr/local/bin/kotlin", "usr/local/bin/kapt",
-            "opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinc",
-            "opt/kotlin-compiler-2.4.21/kotlinc/lib/kotlin-compiler.jar",
-            "usr/bin/git", "usr/bin/node", "usr/bin/gcc", "usr/bin/g++", "usr/bin/clang",
-            "usr/bin/cmake", "usr/bin/ninja", "usr/bin/adb", "usr/bin/apktool",
-            "usr/bin/dig", "usr/bin/ping", "usr/bin/lsof", "usr/bin/nc", "usr/bin/socat",
-            "usr/bin/tree", "usr/bin/htop", "usr/bin/strace", "usr/bin/tcpdump",
-            "usr/bin/gh", "usr/bin/ssh", "usr/bin/sftp", "usr/bin/ftp", "usr/bin/lftp",
-            "usr/bin/smbclient", "usr/sbin/mount.cifs", "usr/bin/nmap", "usr/bin/mtr",
-            "usr/bin/iperf3",
-            "usr/bin/7z", "usr/bin/pdfinfo", "usr/bin/pdftotext", "usr/bin/pdftoppm",
-            "usr/bin/qpdf", "usr/bin/gs", "usr/bin/yq", "usr/bin/xmlstarlet",
-            "usr/bin/dos2unix", "usr/bin/lz4", "usr/bin/brotli", "usr/bin/pigz",
-            "usr/bin/cpio", "usr/bin/sponge", "usr/bin/xxd",
-            "usr/bin/qemu-x86_64", "usr/x86_64-linux-gnu/lib/ld-linux-x86-64.so.2",
-            "usr/local/bin/aapt", "usr/local/bin/aapt2", "usr/local/bin/aidl",
-            "usr/local/bin/zipalign", "usr/local/bin/apksigner", "usr/local/bin/d8",
-            "usr/local/bin/sdkmanager",
-            "opt/android-sdk/build-tools/37.0.0/aapt2",
-            "opt/android-sdk/build-tools/37.0.0/source.properties",
-            "opt/android-sdk/platforms/android-37.2/android.jar",
-            "opt/android-sdk/platforms/android-37.2/source.properties",
-            "opt/android-sdk/cmdline-tools/latest/bin/sdkmanager",
-        )
-        internal val BUNDLED_DESKTOP_PATHS = listOf(
-            "usr/bin/tigervncserver", "usr/bin/websockify",
-            "usr/bin/startxfce4", "usr/bin/dbus-launch",
-        )
         internal val OFFLINE_GRADLE_INSTALLER_SCRIPT = """
             #!/bin/sh
             set -eu
