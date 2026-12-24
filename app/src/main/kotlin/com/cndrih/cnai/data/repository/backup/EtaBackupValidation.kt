@@ -116,7 +116,7 @@ internal object EtaBackupValidation {
     }
 
     private fun validateHeader(document: EtaBackupDocument) {
-        if (document.format != EtaBackupDocument.FORMAT) {
+        if (document.format !in EtaBackupDocument.SUPPORTED_FORMATS) {
             throw EtaBackupException(
                 AppStrings.get(R.string.backup_err_not_cndrih_backup, "这不是 Eta 备份文件"),
             )
