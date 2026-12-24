@@ -106,7 +106,7 @@
   <string name="backup_err_checkpoint_missing_conversation">A context checkpoint in the backup references a missing conversation</string>
   <string name="backup_err_duplicate_checkpoint">Backup contains duplicate context checkpoints</string>
   <string name="backup_err_invalid_records_or_characters">Backup contains invalid records or character data</string>
-  <string name="backup_err_not_eta_backup">This is not an CNAI backup file</string>
+  <string name="backup_err_not_cndrih_backup">This is not a valid CNdrih backup file</string>
   <string name="backup_err_unsupported_version">Unsupported CNAI backup version: %1$d</string>
   <string name="backup_err_invalid_catalog_revision">Invalid model catalog version in backup</string>
   <string name="backup_err_invalid_provider_id">Backup contains duplicate or invalid provider IDs</string>

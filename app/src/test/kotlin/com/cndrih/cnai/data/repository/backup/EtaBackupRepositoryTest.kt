@@ -342,6 +342,8 @@ class EtaBackupRepositoryTest {
         val output = ByteArrayOutputStream()
         EtaBackupRepository.export(context, output)
         val document = Json.decodeFromString<EtaBackupDocument>(output.toString(Charsets.UTF_8.name()))
+        assertEquals("cndrih-backup", document.format)
+        assertEquals(EtaBackupDocument.FORMAT, document.format)
         assertEquals(OfficialModelCatalog.CURRENT_REVISION, document.catalogRevision)
 
         EtaBackupRepository.import(context, ByteArrayInputStream(output.toByteArray()))

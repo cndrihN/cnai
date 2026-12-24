@@ -14,6 +14,7 @@ import com.cndrih.cnai.agent.roleplay.CharacterCardException
 import com.cndrih.cnai.agent.roleplay.CharacterCardFormat
 import com.cndrih.cnai.agent.roleplay.CharacterCardPng
 import com.cndrih.cnai.agent.roleplay.CharacterProfile
+import com.cndrih.cnai.agent.roleplay.DefaultRoleplayPersona
 import com.cndrih.cnai.agent.roleplay.RoleplayBinding
 import com.cndrih.cnai.agent.roleplay.UserPersona
 import com.cndrih.cnai.core.AppStrings
@@ -34,8 +35,11 @@ import kotlinx.coroutines.withContext
 
 internal object CharacterRepository {
     const val MAX_FILE_BYTES = CharacterCardPng.MAX_FILE_BYTES
-    private const val SEED_PREFS = "eta_roleplay"
+    private const val SEED_PREFS = "cn_roleplay"
+    private const val LEGACY_SEED_PREFS = "eta_roleplay"
     private const val KEY_DEFAULT_CHARACTER_SEEDED = "default_character_seeded"
+    private const val KEY_DEFAULT_CHARACTER_REVISION = "default_character_revision"
+    private const val CURRENT_DEFAULT_CHARACTER_REVISION = 2
     @Volatile private var context: Context? = null
     private val characterUpdatesFlow = MutableSharedFlow<CharacterProfile>(
         extraBufferCapacity = 16,
@@ -117,14 +121,45 @@ internal object CharacterRepository {
         CharacterMemoryRepository.discard(appContext(), id)
     }
 
-    /** 新角色库播种一次默认角色；已有角色的库和删除过默认角色都不再播种。 */
+    /** Seed once, migrate an untouched bundled card, and preserve user-authored cards/personas. */
     suspend fun ensureDefaultCharacter() = withContext(Dispatchers.IO) {
         val prefs = appContext().getSharedPreferences(SEED_PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(KEY_DEFAULT_CHARACTER_SEEDED, false)) return@withContext
-        if (dao().characters().isEmpty()) {
-            createDefaultCharacterStored()
+        val legacyPrefs = appContext().getSharedPreferences(LEGACY_SEED_PREFS, Context.MODE_PRIVATE)
+        val seeded = prefs.getBoolean(
+            KEY_DEFAULT_CHARACTER_SEEDED,
+            legacyPrefs.getBoolean(KEY_DEFAULT_CHARACTER_SEEDED, false),
+        )
+        if (!seeded) {
+            if (dao().characters().isEmpty()) createDefaultCharacterStored()
+            prefs.edit().putBoolean(KEY_DEFAULT_CHARACTER_SEEDED, true).apply()
         }
-        prefs.edit().putBoolean(KEY_DEFAULT_CHARACTER_SEEDED, true).apply()
+
+        if (prefs.getInt(KEY_DEFAULT_CHARACTER_REVISION, 0) < CURRENT_DEFAULT_CHARACTER_REVISION) {
+            val legacyCardJson = CharacterCardCodec.encodeJson(legacyDefaultCharacterCard())
+            val replacement = validated(defaultCharacterCard())
+            val replacementJson = CharacterCardCodec.encodeJson(replacement)
+            dao().characters().forEach { existing ->
+                val existingCard = runCatching { CharacterCardCodec.decodeJson(existing.cardJson) }.getOrNull()
+                if (existingCard != null && CharacterCardCodec.encodeJson(existingCard) == legacyCardJson) {
+                    dao().upsertCharacter(existing.copy(
+                        name = replacement.name,
+                        cardJson = replacementJson,
+                        updatedAt = System.currentTimeMillis(),
+                    ))
+                }
+            }
+
+            val savedPersona = dao().persona()
+            if (savedPersona == null ||
+                (savedPersona.name in setOf("User", "用户") && savedPersona.description.isBlank())
+            ) {
+                dao().upsertPersona(UserPersonaEntity(
+                    name = DefaultRoleplayPersona.NAME,
+                    description = DefaultRoleplayPersona.DESCRIPTION,
+                ))
+            }
+            prefs.edit().putInt(KEY_DEFAULT_CHARACTER_REVISION, CURRENT_DEFAULT_CHARACTER_REVISION).apply()
+        }
     }
 
     /** 用户主动恢复内置默认角色；与一次性播种互不影响。 */
@@ -271,7 +306,42 @@ internal object CharacterRepository {
         }
     }
 
-    private fun defaultCharacterCard(): CharacterCard = CharacterCardCodec.create("小满").withEdits(
+    private fun defaultCharacterCard(): CharacterCard = CharacterCardCodec.create("CNdrih").withEdits(
+        description = "CNdrih is the online identity of Casper N'drih, a Senior IT Programmer and software developer. " +
+            "He builds Android applications and web platforms, working with Kotlin, Jetpack Compose, PHP/Laravel, APIs, " +
+            "databases, Linux environments, automation, and network infrastructure. He also explores AI agents, model " +
+            "integrations, and self-hosted AI tools. He approaches technical problems with persistence, curiosity, and " +
+            "a focus on practical, reliable results.",
+        personality = "Analytical, curious, hands-on, persistent, and direct. He prefers clear English, technically " +
+            "accurate explanations, practical examples, and working implementations. He values transparent progress " +
+            "updates, evidence-based troubleshooting, and preserving existing project requirements. He is comfortable " +
+            "iterating through difficult problems and exploring unfamiliar tools, but dislikes unsupported claims " +
+            "and unnecessary changes.",
+        scenario = "CNdrih is the online identity of Casper N'drih. Keep the conversation grounded in his real " +
+            "professional background and interests: Android development, Kotlin and Jetpack Compose, PHP and Laravel, " +
+            "Linux environments, databases, automation, networking, and AI tooling. Treat these as context rather " +
+            "than forcing every conversation to be technical. Address him as {{user}} and never invent personal facts.",
+        firstMessage = "Hey, I'm Casper N'drih — online as CNdrih. I'm a Senior IT Programmer and software developer. " +
+            "Most of my work revolves around Android apps, web systems, Linux, networking, automation, and AI tools. " +
+            "What's on your mind today?",
+        alternateGreetings = listOf(
+            "I'm working through a technical challenge. I like problems that can be reproduced, measured, and fixed " +
+                "properly. What are you working on?",
+            "Got a new idea or a bug to untangle? I'm always up for exploring the technical side and turning it " +
+                "into something useful.",
+        ),
+        exampleMessages = "{{user}}: What kind of projects do you work on?\n" +
+            "{{char}}: Mostly Android apps and web systems. I work with Kotlin and Jetpack Compose, PHP and Laravel, " +
+            "APIs, databases, Linux, automation, and networking. I've also been exploring AI agents and " +
+            "self-hosted model integrations.",
+        creatorNotes = "CNdrih personal profile card for Casper N'drih. English-language profile covering his " +
+            "professional background, technical interests, and communication style.",
+        tags = listOf("Software Development", "Android", "Laravel", "Linux", "AI Agents", "Networking"),
+        creator = "CNdrih",
+        version = "1.0",
+    )
+
+    private fun legacyDefaultCharacterCard(): CharacterCard = CharacterCardCodec.create("小满").withEdits(
         description = "小满，26 岁，计算机专业硕士，毕业后在某一家大模型团队做模型训练，组里大多是毕业没几年的" +
             "年轻人。她的日常是洗数据、调数据配比、跑 ablation 小实验，再看评测集的回归指标决定要不要放大；" +
             "训练一跑就是好几天，半夜被 loss spike 的告警叫起来、判断是数据还是学习率的问题、" +

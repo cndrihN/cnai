@@ -202,4 +202,4 @@ internal fun DataBackupScreen(
 }
 
 private fun defaultBackupFileName(): String =
-    "Eta-backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.eta-backup.json"
+    "Cn-backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.cndrih-backup.json"

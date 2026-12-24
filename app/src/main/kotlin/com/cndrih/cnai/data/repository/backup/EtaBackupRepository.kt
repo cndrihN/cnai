@@ -55,7 +55,9 @@ internal data class EtaBackupDocument(
     val projects: List<ProjectEntity> = emptyList(),
 ) {
     companion object {
-        const val FORMAT = "eta-backup"
+        const val FORMAT = "cndrih-backup"
+        const val LEGACY_FORMAT = "eta-backup"
+        val SUPPORTED_FORMATS = setOf(FORMAT, LEGACY_FORMAT)
         // 旧版会把未知原生 Provider 当作 OpenAI-compatible，必须通过备份版本阻止错误恢复。
         const val SCHEMA_VERSION = 4
     }

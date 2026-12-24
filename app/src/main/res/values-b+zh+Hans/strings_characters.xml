@@ -23,7 +23,7 @@
   <string name="character_action_export_json">导出 JSON 角色卡</string>
   <string name="character_action_delete">删除角色</string>
 
-  <string name="character_default_user_name">用户</string>
+  <string name="character_default_user_name">Casper N'drih</string>
   <string name="character_draft_default_name">新角色</string>
   <string name="character_export_default_basename">角色</string>
   <string name="character_duplicate_name">%1$s 副本</string>

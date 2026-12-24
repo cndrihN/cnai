@@ -106,7 +106,7 @@
   <string name="backup_err_checkpoint_missing_conversation">备份中的上下文检查点缺少所属会话</string>
   <string name="backup_err_duplicate_checkpoint">备份中的上下文检查点重复</string>
   <string name="backup_err_invalid_records_or_characters">备份中的记录或角色数据无效</string>
-  <string name="backup_err_not_eta_backup">这不是 CNAI 备份文件</string>
+  <string name="backup_err_not_cndrih_backup">这不是有效的 CNdrih 备份文件</string>
   <string name="backup_err_unsupported_version">不支持的 CNAI 备份版本：%1$d</string>
   <string name="backup_err_invalid_catalog_revision">备份中的模型目录版本无效</string>
   <string name="backup_err_invalid_provider_id">备份中的模型提供商存在重复或无效 ID</string>

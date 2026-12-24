@@ -8,18 +8,26 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
+internal object DefaultRoleplayPersona {
+    const val NAME = "Casper N'drih"
+    const val DESCRIPTION = "Casper N'drih is a Senior IT Programmer and software developer. He builds Android applications and web systems, and works with Kotlin, Jetpack Compose, PHP/Laravel, APIs, databases, Linux environments, automation, and network infrastructure. He is particularly interested in AI agents, model integrations, and self-hosted AI tools. He values practical engineering, technical accuracy, direct communication, and solutions that are tested rather than merely described."
+}
+
 @Serializable
 internal data class RoleplayBinding(
     val characterId: String,
     val cardSnapshotJson: String,
     val characterName: String,
     val avatarPath: String? = null,
-    val userName: String = "用户",
-    val userDescription: String = "",
+    val userName: String = DefaultRoleplayPersona.NAME,
+    val userDescription: String = DefaultRoleplayPersona.DESCRIPTION,
 )
 
 @Serializable
-internal data class UserPersona(val name: String = "用户", val description: String = "")
+internal data class UserPersona(
+    val name: String = DefaultRoleplayPersona.NAME,
+    val description: String = DefaultRoleplayPersona.DESCRIPTION,
+)
 
 internal enum class CharacterCardFormat { PNG, JSON }
 

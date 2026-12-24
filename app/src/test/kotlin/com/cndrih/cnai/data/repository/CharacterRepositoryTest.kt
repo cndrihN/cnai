@@ -25,6 +25,7 @@ class CharacterRepositoryTest {
         EtaDatabase.closeForTests()
         context.deleteDatabase("eta.db")
         context.getSharedPreferences("eta_roleplay", 0).edit().clear().commit()
+        context.getSharedPreferences("cn_roleplay", 0).edit().clear().commit()
         CharacterRepository.initialize(context)
     }
 
@@ -57,9 +58,22 @@ class CharacterRepositoryTest {
     }
 
     @Test
+    fun defaultCardAndPersonaUseTheEnglishCndrihProfile() = runBlocking {
+        CharacterRepository.ensureDefaultCharacter()
+        val profile = CharacterRepository.list().single()
+
+        assertEquals("CNdrih", profile.card.name)
+        assertEquals("CNdrih", profile.card.creator)
+        assertTrue(profile.card.description.contains("Senior IT Programmer"))
+        assertEquals("Casper N'drih", CharacterRepository.persona().name)
+        assertTrue(CharacterRepository.persona().description.contains("Kotlin"))
+        assertEquals("Casper N'drih", CharacterRepository.binding(profile.id).userName)
+    }
+
+    @Test
     fun defaultCharacterSeedsOnlyIntoEmptyLibraryAndNeverResurrects() = runBlocking {
         CharacterRepository.ensureDefaultCharacter()
-        assertEquals(listOf("小满"), CharacterRepository.list().map { it.card.name })
+        assertEquals(listOf("CNdrih"), CharacterRepository.list().map { it.card.name })
         CharacterRepository.ensureDefaultCharacter()
         assertEquals(1, CharacterRepository.list().size)
         CharacterRepository.delete(CharacterRepository.list().single().id)
@@ -67,7 +81,7 @@ class CharacterRepositoryTest {
         assertEquals(emptyList<String>(), CharacterRepository.list().map { it.id })
         // 用户主动恢复时不受播种标记限制。
         CharacterRepository.createDefaultCharacter()
-        assertEquals(listOf("小满"), CharacterRepository.list().map { it.card.name })
+        assertEquals(listOf("CNdrih"), CharacterRepository.list().map { it.card.name })
     }
 
     @Test
