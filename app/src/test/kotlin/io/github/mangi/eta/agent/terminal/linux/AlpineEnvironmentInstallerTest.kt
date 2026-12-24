@@ -125,7 +125,7 @@ class AlpineEnvironmentInstallerTest {
             assertTrue(LinuxPackageProfiles.SSH.spec(distribution).packages.isNotEmpty())
         }
         LinuxPackageProfiles.ALL.forEach { profile ->
-            assertTrue(profile.markerName.startsWith(".eta-"))
+            assertTrue(profile.markerName.startsWith(".cn-"))
             profile.specs.values.forEach { spec ->
                 assertEquals(spec.packages.distinct(), spec.packages)
             }
@@ -200,21 +200,21 @@ class AlpineEnvironmentInstallerTest {
         assertEquals(
             AlpineEnvironmentInstaller.ToolsInstallFailure.StageFailure("LINUX_MOUNT_FAILED", R.string.linux_launch_mount_failed),
             AlpineEnvironmentInstaller.classifyToolsInstallFailure(
-                InstallerCommandResult(125, "ETA_LINUX_MOUNT_FAILED:proc_mount"),
+                InstallerCommandResult(125, "CN_LINUX_MOUNT_FAILED:proc_mount"),
                 LinuxExecutionBackend.CHROOT,
             ),
         )
         assertEquals(
             AlpineEnvironmentInstaller.ToolsInstallFailure.StageFailure("PROOT_WORKSPACE_FAILED", R.string.linux_proot_workspace_failed),
             AlpineEnvironmentInstaller.classifyToolsInstallFailure(
-                InstallerCommandResult(125, "ETA_LINUX_MOUNT_FAILED:proot_workspace"),
+                InstallerCommandResult(125, "CN_LINUX_MOUNT_FAILED:proot_workspace"),
                 LinuxExecutionBackend.PROOT,
             ),
         )
         assertEquals(
             AlpineEnvironmentInstaller.ToolsInstallFailure.BusyBoxUnavailable,
             AlpineEnvironmentInstaller.classifyToolsInstallFailure(
-                InstallerCommandResult(127, "ETA_LINUX_BUSYBOX_MISSING"),
+                InstallerCommandResult(127, "CN_LINUX_BUSYBOX_MISSING"),
                 LinuxExecutionBackend.CHROOT,
             ),
         )

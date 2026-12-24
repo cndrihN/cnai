@@ -21,9 +21,6 @@ import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.provider.BuiltinProviders
 import io.github.mangi.eta.data.provider.OfficialModelCatalog
-import io.github.mangi.eta.data.provider.NvidiaModelCapabilities
-import io.github.mangi.eta.data.provider.ProviderSourceRegistry
-import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.provider.ProviderConnectionProfile
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -150,6 +147,16 @@ internal object RemoteModelFetcher {
             ProviderCredentialRepository.accessToken(providerId, authMode, controller, rejected)
     }
 
+    private fun isChatCompletionsEntry(entry: JsonObject): Boolean {
+        val endpoints = entry["supported_endpoints"] as? JsonArray ?: return true
+        val declared = endpoints.asSequence()
+            .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim() }
+            .filter(String::isNotEmpty)
+            .toList()
+        return declared.isEmpty() ||
+            declared.any { it == "/v1/chat/completions" || it.endsWith("/chat/completions") }
+    }
+
     internal fun parseOpenAiModels(body: String): List<Model> =
         parseOpenAiModels(body) { true }
 
@@ -260,13 +267,8 @@ internal object RemoteModelFetcher {
                 AndroidAgentLogger.info("Provider catalog skipped unsupported protocols: count=$count")
             }
             else -> {
-                val isNvidia = ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA
-                val parsed = parseOpenAiModels(
-                    body,
-                    entryFilter = if (isNvidia) NvidiaModelCapabilities::isChatCompletionsEntry else { _ -> true },
-                )
-                val enriched = OfficialModelCatalog.enrich(provider, parsed)
-                if (isNvidia) NvidiaModelCapabilities.enrich(enriched) else enriched
+                val parsed = parseOpenAiModels(body, entryFilter = ::isChatCompletionsEntry)
+                OfficialModelCatalog.enrich(provider, parsed)
             }
         }
     }
@@ -375,8 +377,12 @@ internal object RemoteModelFetcher {
         val modelId = string("id")?.trim().orEmpty()
         if (modelId.isBlank()) return null
         val architecture = this["architecture"]?.jsonObjectOrNull()
+        val metadataObjects = metadataObjects()
         val supportedParameters = stringList("supported_parameters", "supportedParameters").orEmpty()
         val reasoningMetadata = this["reasoning"]?.jsonObjectOrNull()
+            ?: metadataObjects.firstNotNullOfOrNull { it["reasoning"]?.jsonObjectOrNull() }
+        val inputModalities = inputModalities(architecture, metadataObjects)
+        val outputModalities = outputModalities(architecture, metadataObjects)
         return Model(
             id = UUID.randomUUID().toString(),
             modelId = modelId,
@@ -384,49 +390,40 @@ internal object RemoteModelFetcher {
                 ?: modelId,
             source = ModelSource.REMOTE,
             ownedBy = string("owned_by", "ownedBy")?.trim().takeUnless { it.isNullOrBlank() } ?: defaultOwnedBy,
-            contextWindow = positiveInt(
-                "context_window",
-                "contextWindow",
-                "context_length",
-                "contextLength",
-                "context_limit",
-                "contextLimit",
-                "max_context_tokens",
-                "max_input_tokens",
-                "maxInputTokens",
+            contextWindow = metadataPositiveInt(
+                "context_window", "contextWindow", "context_length", "contextLength",
+                "context_limit", "contextLimit", "max_context_tokens", "max_input_tokens",
+                "maxInputTokens", "max_position_embeddings", "max_sequence_length",
+                "max_seq_len", "max_model_len", "model_max_length", "n_ctx", "num_ctx",
             ),
-            maxOutputTokens = positiveInt(
-                "max_output_tokens",
-                "maxOutputTokens",
-                "max_completion_tokens",
-                "maxCompletionTokens",
-                "output_token_limit",
-                "outputTokenLimit",
+            maxOutputTokens = metadataPositiveInt(
+                "max_output_tokens", "maxOutputTokens", "max_completion_tokens",
+                "maxCompletionTokens", "output_token_limit", "outputTokenLimit",
+                "max_new_tokens",
             ),
-            inputModalities = inputModalities(architecture),
-            outputModalities = stringList("output_modalities", "outputModalities")
-                ?: architecture?.stringList("output_modalities", "outputModalities")
-                ?: emptyList(),
-            attachment = boolean("attachment", "vision", "supports_image_in")
-                ?: isVisionModelType().takeIf { it },
-            toolCall = boolean("tool_call", "toolCall", "tools", "supports_tools")
-                ?: supportedParameters.supportsAny("tools"),
-            reasoning = boolean("reasoning", "thinking", "supports_reasoning", "supports_thinking")
-                ?: supportedParameters.supportsAny(
-                    "reasoning",
-                    "reasoning_effort",
-                    "include_reasoning",
-                    "enable_thinking",
-                    "thinking_budget",
-                )
-                ?: reasoningMetadata?.let { true },
+            inputModalities = inputModalities,
+            outputModalities = outputModalities,
+            attachment = metadataBoolean(
+                "attachment", "vision", "supports_image_in", "supports_image_input",
+                "supports_vision", "image_input",
+            ) ?: if (inputModalities.isNotEmpty()) Model.IMAGE_MODALITY in inputModalities else null,
+            toolCall = metadataBoolean(
+                "tool_call", "toolCall", "tools", "supports_tools", "tool_calling",
+            ) ?: supportedParameters.supportsAny("tools"),
+            reasoning = metadataBoolean(
+                "reasoning", "thinking", "supports_reasoning", "supports_thinking", "reasoning_support",
+            ) ?: supportedParameters.supportsAny(
+                "reasoning", "reasoning_effort", "include_reasoning",
+                "enable_thinking", "thinking_budget",
+            ) ?: reasoningMetadata?.let { true },
             reasoningCapabilities = parseReasoningCapabilities(
                 metadata = reasoningMetadata,
                 supportedParameters = supportedParameters,
             ),
-            structuredOutput = boolean("structured_output", "structuredOutput", "supports_structured_output")
-                ?: supportedParameters.supportsAny("structured_outputs", "response_format"),
-            supportsTemperature = boolean("supports_temperature", "supportsTemperature")
+            structuredOutput = metadataBoolean(
+                "structured_output", "structuredOutput", "supports_structured_output",
+            ) ?: supportedParameters.supportsAny("structured_outputs", "response_format"),
+            supportsTemperature = metadataBoolean("supports_temperature", "supportsTemperature")
                 ?: supportedParameters.supportsAny("temperature"),
         )
     }
@@ -529,6 +526,45 @@ internal object RemoteModelFetcher {
     private fun JsonObject.positiveInt(vararg names: String): Int? =
         int(*names)?.takeIf { it > 0 }
 
+    private fun JsonObject.metadataObjects(): List<JsonObject> {
+        val metadata = this["metadata"]?.jsonObjectOrNull()
+        return listOfNotNull(
+            this["capabilities"]?.jsonObjectOrNull(),
+            this["features"]?.jsonObjectOrNull(),
+            metadata,
+            metadata?.get("capabilities")?.jsonObjectOrNull(),
+            metadata?.get("features")?.jsonObjectOrNull(),
+            this["config"]?.jsonObjectOrNull(),
+            this["model_config"]?.jsonObjectOrNull(),
+            this["limits"]?.jsonObjectOrNull(),
+        )
+    }
+
+    private fun JsonObject.metadataPositiveInt(vararg names: String): Int? =
+        positiveInt(*names) ?: metadataObjects().firstNotNullOfOrNull { it.positiveInt(*names) }
+
+    private fun JsonObject.capabilityBoolean(vararg names: String): Boolean? =
+        boolean(*names) ?: names.firstNotNullOfOrNull { name ->
+            this[name]?.jsonObjectOrNull()?.boolean("supported", "enabled")
+        }
+
+    private fun JsonObject.metadataBoolean(vararg names: String): Boolean? =
+        capabilityBoolean(*names) ?: metadataObjects().firstNotNullOfOrNull { it.capabilityBoolean(*names) }
+
+    private fun JsonObject.metadataString(vararg names: String): String? =
+        string(*names) ?: metadataObjects().firstNotNullOfOrNull { it.string(*names) }
+
+    private fun normalizeModalities(values: List<String>): List<String> =
+        values.mapNotNull { value ->
+            when (value.trim().lowercase().replace('-', '_')) {
+                "text_input", "text_output" -> Model.TEXT_MODALITY
+                "image_input", "image_output", "images", "vision" -> Model.IMAGE_MODALITY
+                "audio_input", "audio_output", "speech", "speech_input", "speech_output" -> "audio"
+                "video_input", "video_output", "video_frames" -> "video"
+                else -> value.trim().lowercase().takeIf(String::isNotEmpty)
+            }
+        }.distinct()
+
     private fun JsonObject.boolean(vararg names: String): Boolean? =
         names.firstNotNullOfOrNull { name -> (this[name] as? JsonPrimitive)?.booleanOrNull }
 
@@ -555,32 +591,70 @@ internal object RemoteModelFetcher {
      * 不能把缺失字段直接折叠成 text：否则无法区分“远端明确声明仅文本”和
      * “标准 /models 根本未返回能力字段”，官方目录会错误覆盖前一种情况。
      */
-    private fun JsonObject.inputModalities(architecture: JsonObject?): List<String> {
-        stringList("input_modalities", "inputModalities")?.let { return it }
-        architecture?.stringList("input_modalities", "inputModalities")?.let { return it }
-        val capabilityNames = listOf(
-            "attachment",
-            "vision",
-            "supports_image_in",
-            "supports_video_in",
+    private fun JsonObject.inputModalities(
+        architecture: JsonObject?,
+        metadata: List<JsonObject>,
+    ): List<String> {
+        val explicit = stringList("input_modalities", "inputModalities", "modalities", "supported_inputs")
+            ?: architecture?.stringList("input_modalities", "inputModalities", "modalities")
+            ?: metadata.firstNotNullOfOrNull {
+                it.stringList("input_modalities", "inputModalities", "modalities", "supported_inputs")
+            }
+        if (explicit != null) return normalizeModalities(explicit)
+
+        val type = metadataString("model_type", "modelType", "modality", "task")
+            ?.trim()?.lowercase()?.replace('_', '-')
+        val hasText = metadataBoolean("supports_text_in", "supports_text_input", "text_input")
+        val hasImage = metadataBoolean(
+            "attachment", "vision", "supports_image_in", "supports_image_input", "supports_vision", "image_input",
         )
-        if (capabilityNames.none(::containsKey) && !isVisionModelType()) return emptyList()
+        val hasAudio = metadataBoolean("supports_audio_in", "supports_audio_input", "audio_input")
+        val hasVideo = metadataBoolean("supports_video_in", "supports_video_input", "video_input")
         return buildList {
-            add(Model.TEXT_MODALITY)
-            if (boolean("attachment", "vision", "supports_image_in") == true || isVisionModelType()) {
+            if (hasText == true || type in setOf(
+                    "llm", "text", "language", "chat", "chat-completion", "vlm",
+                    "vision-language", "multimodal", "asr", "speech-to-text", "tts",
+                    "text-to-speech", "audio-language",
+                )
+            ) add(Model.TEXT_MODALITY)
+            if (hasImage == true || type in setOf("vlm", "vision-language", "multimodal", "video-language")) {
                 add(Model.IMAGE_MODALITY)
             }
-            if (boolean("supports_video_in") == true) {
-                add("video")
-            }
-        }
+            if (hasAudio == true || type in setOf(
+                    "audio", "audio-language", "asr", "speech-to-text", "automatic-speech-recognition",
+                    "speech-recognition",
+                )
+            ) add("audio")
+            if (hasVideo == true || type?.contains("video") == true) add("video")
+        }.distinct()
     }
 
-    /** NVIDIA's hosted /models declares multimodal models with `model_type: "vlm"`. */
-    private fun JsonObject.isVisionModelType(): Boolean =
-        string("model_type", "modelType")?.trim()?.lowercase() in VISION_MODEL_TYPES
+    private fun JsonObject.outputModalities(
+        architecture: JsonObject?,
+        metadata: List<JsonObject>,
+    ): List<String> {
+        val explicit = stringList("output_modalities", "outputModalities", "supported_outputs")
+            ?: architecture?.stringList("output_modalities", "outputModalities", "supported_outputs")
+            ?: metadata.firstNotNullOfOrNull {
+                it.stringList("output_modalities", "outputModalities", "supported_outputs")
+            }
+        if (explicit != null) return normalizeModalities(explicit)
 
-    private val VISION_MODEL_TYPES = setOf("vlm", "vision-language", "multimodal", "vision")
+        val type = metadataString("model_type", "modelType", "modality", "task")
+            ?.trim()?.lowercase()?.replace('_', '-')
+        val hasText = metadataBoolean("supports_text_out", "supports_text_output", "text_output")
+        val hasAudio = metadataBoolean("supports_audio_out", "supports_audio_output", "audio_output")
+        val hasVideo = metadataBoolean("supports_video_out", "supports_video_output", "video_output")
+        return buildList {
+            if (hasText == true || type in setOf(
+                    "llm", "text", "language", "chat", "chat-completion", "vlm",
+                    "vision-language", "multimodal", "asr", "speech-to-text",
+                )
+            ) add(Model.TEXT_MODALITY)
+            if (hasAudio == true || type in setOf("tts", "text-to-speech", "speech-synthesis")) add("audio")
+            if (hasVideo == true) add("video")
+        }.distinct()
+    }
 
     private fun JsonElement.jsonObjectOrNull(): JsonObject? =
         this as? JsonObject

@@ -56,8 +56,8 @@ internal class UbuntuEnvironmentInstaller(
         Files.exists(File(rootfs, relativePath).toPath(), LinkOption.NOFOLLOW_LINKS)
 
     private fun writeRuntimeHelpers(targetRoot: File) {
-        writeExecutable(targetRoot, "usr/local/bin/eta-apt", aptHelperScript())
-        writeExecutable(targetRoot, "usr/local/bin/eta-ps", """
+        writeExecutable(targetRoot, "usr/local/bin/cn-apt", aptHelperScript())
+        writeExecutable(targetRoot, "usr/local/bin/cn-ps", """
             #!/bin/sh
             printf '%-7s %-7s %-12s %s\n' PID PPID STATE NAME
             for status_file in /proc/[0-9]*/status; do
@@ -107,7 +107,7 @@ internal class UbuntuEnvironmentInstaller(
             ln -sfn "/opt/gradle-¤version/bin/gradle" /usr/local/bin/gradle
             gradle --version
         """.replace('¤', 36.toChar()))
-        writeExecutable(targetRoot, "usr/local/bin/eta-android-build", ANDROID_BUILD_NOTICE)
+        writeExecutable(targetRoot, "usr/local/bin/cn-android-build", ANDROID_BUILD_NOTICE)
     }
 
     private fun writeExecutable(targetRoot: File, relativePath: String, script: String) {
@@ -254,7 +254,7 @@ internal class UbuntuEnvironmentInstaller(
                 writeText("#!/bin/sh\nexit 101\n")
                 setExecutable(true, false)
             }
-            File(staging, "usr/local/bin/eta-apt").apply {
+            File(staging, "usr/local/bin/cn-apt").apply {
                 writeText(aptHelperScript())
                 setExecutable(true, false)
             }
@@ -338,7 +338,7 @@ internal class UbuntuEnvironmentInstaller(
         if (status().toolsReady) return@withLockIo true
         onProgress(UbuntuInstallProgress("Installing Java, Gradle and Ubuntu command-line tools"))
         writeRuntimeHelpers(rootfs)
-        val command = "/usr/local/bin/eta-apt install " + AGENT_PACKAGES.joinToString(" ") +
+        val command = "/usr/local/bin/cn-apt install " + AGENT_PACKAGES.joinToString(" ") +
             " && /usr/local/bin/cnai-install-gradle"
         val result = InstallerShellRunner.run(
             command = command,
@@ -361,7 +361,7 @@ internal class UbuntuEnvironmentInstaller(
         if (status().desktopReady) return@withLockIo true
         onProgress(UbuntuInstallProgress("Installing XFCE, TigerVNC and noVNC"))
         val result = InstallerShellRunner.run(
-            command = "/usr/local/bin/eta-apt install " + DESKTOP_PACKAGES.joinToString(" "),
+            command = "/usr/local/bin/cn-apt install " + DESKTOP_PACKAGES.joinToString(" "),
             timeoutSeconds = 2_400,
             environment = TerminalEnvironment.UBUNTU,
             linuxRootfsPath = rootfs.absolutePath,
@@ -414,7 +414,7 @@ internal class UbuntuEnvironmentInstaller(
             apt-get -o Acquire::Retries=2 update
             ;;
           *)
-            echo "usage: eta-apt install PACKAGE... | update" >&2
+            echo "usage: cn-apt install PACKAGE... | update" >&2
             exit 64
             ;;
         esac

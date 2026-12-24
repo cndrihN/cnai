@@ -88,39 +88,39 @@ class DebianAptRecoveryTest {
         init {
             file("bin").mkdirs()
             executable("dpkg", """
-                printf 'dpkg %s\n' "${'$'}*" >> "${'$'}ETA_FIXTURE/calls"
+                printf 'dpkg %s\n' "${'$'}*" >> "${'$'}CN_FIXTURE/calls"
                 case "${'$'}1" in
                   --audit)
-                    if [ -e "${'$'}ETA_FIXTURE/unconfigured" ]; then echo 'package is unpacked but not configured'; fi ;;
+                    if [ -e "${'$'}CN_FIXTURE/unconfigured" ]; then echo 'package is unpacked but not configured'; fi ;;
                   --configure)
-                    if [ -e "${'$'}ETA_FIXTURE/broken" ] && [ -e "${'$'}ETA_FIXTURE/unconfigured" ]; then
+                    if [ -e "${'$'}CN_FIXTURE/broken" ] && [ -e "${'$'}CN_FIXTURE/unconfigured" ]; then
                       echo 'dpkg: dependency problems prevent configuration' >&2; exit 1
                     fi
-                    rm -f "${'$'}ETA_FIXTURE/unconfigured" ;;
+                    rm -f "${'$'}CN_FIXTURE/unconfigured" ;;
                   *) exit 99 ;;
                 esac
             """)
             executable("apt-get", """
-                printf 'apt %s\n' "${'$'}*" >> "${'$'}ETA_FIXTURE/calls"
+                printf 'apt %s\n' "${'$'}*" >> "${'$'}CN_FIXTURE/calls"
                 case " ${'$'}* " in
                   *' update '*) ;;
                   *' check '*)
-                    if [ -e "${'$'}ETA_FIXTURE/broken" ]; then echo 'E: Unmet dependencies' >&2; exit 100; fi ;;
+                    if [ -e "${'$'}CN_FIXTURE/broken" ]; then echo 'E: Unmet dependencies' >&2; exit 100; fi ;;
                   *' --fix-broken '*)
                     case " ${'$'}* " in *' --no-remove '*) ;; *) exit 99 ;; esac
-                    [ ! -e "${'$'}ETA_FIXTURE/repair-fails" ] || exit 100
-                    rm -f "${'$'}ETA_FIXTURE/broken" ;;
+                    [ ! -e "${'$'}CN_FIXTURE/repair-fails" ] || exit 100
+                    rm -f "${'$'}CN_FIXTURE/broken" ;;
                   *' install '*)
-                    [ ! -e "${'$'}ETA_FIXTURE/broken" ] || exit 100
-                    if [ -e "${'$'}ETA_FIXTURE/interrupt-once" ]; then
-                      rm -f "${'$'}ETA_FIXTURE/interrupt-once"
-                      touch "${'$'}ETA_FIXTURE/broken" "${'$'}ETA_FIXTURE/unconfigured"
+                    [ ! -e "${'$'}CN_FIXTURE/broken" ] || exit 100
+                    if [ -e "${'$'}CN_FIXTURE/interrupt-once" ]; then
+                      rm -f "${'$'}CN_FIXTURE/interrupt-once"
+                      touch "${'$'}CN_FIXTURE/broken" "${'$'}CN_FIXTURE/unconfigured"
                       kill -TERM "${'$'}PPID"; exit 143
                     fi
-                    if [ -e "${'$'}ETA_FIXTURE/domestic-download-fails" ]; then
-                      case "${'$'}(cat "${'$'}ETA_FIXTURE/sources.list")" in *mirrors.tuna*) exit 100 ;; esac
+                    if [ -e "${'$'}CN_FIXTURE/domestic-download-fails" ]; then
+                      case "${'$'}(cat "${'$'}CN_FIXTURE/sources.list")" in *mirrors.tuna*) exit 100 ;; esac
                     fi
-                    if [ -e "${'$'}ETA_FIXTURE/post-install-unconfigured" ]; then touch "${'$'}ETA_FIXTURE/unconfigured"; fi ;;
+                    if [ -e "${'$'}CN_FIXTURE/post-install-unconfigured" ]; then touch "${'$'}CN_FIXTURE/unconfigured"; fi ;;
                   *) exit 99 ;;
                 esac
             """)
@@ -130,7 +130,7 @@ class DebianAptRecoveryTest {
         fun flag(path: String) = file(path).writeText("")
 
         fun install(): InstallerCommandResult {
-            val script = file("eta-apt").apply {
+            val script = file("cn-apt").apply {
                 writeText(DebianEnvironmentInstaller.aptMirrorScript().replace("/etc/apt/sources.list", file("sources.list").absolutePath))
             }
             val output = file("output")
@@ -138,7 +138,7 @@ class DebianAptRecoveryTest {
                 .redirectErrorStream(true).redirectOutput(output)
                 .apply {
                     environment()["PATH"] = "${file("bin").absolutePath}:${System.getenv("PATH")}"
-                    environment()["ETA_FIXTURE"] = root.absolutePath
+                    environment()["CN_FIXTURE"] = root.absolutePath
                 }.start()
             try {
                 assertTrue("package script did not finish", process.waitFor(10, TimeUnit.SECONDS))

@@ -37,6 +37,8 @@ internal object LinuxEnvironmentPaths {
         if (rootfsPath.isNullOrBlank()) return false
         val rootfs = File(rootfsPath)
         return File(rootfs, READY_MARKER).isFile ||
+            // Existing user rootfs installations created before the CN rename remain valid.
+            File(rootfs, ".eta-environment-ready").isFile ||
             File(rootfs, UbuntuEnvironmentPaths.READY_MARKER).isFile
     }
 

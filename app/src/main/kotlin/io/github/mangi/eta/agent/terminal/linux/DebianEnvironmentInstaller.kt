@@ -191,12 +191,12 @@ internal class DebianEnvironmentInstaller(
         val command = """
             if [ "${'$'}(id -u)" != 0 ]; then exit $PREFLIGHT_ROOT_UNAVAILABLE; fi
             ${AndroidBusyBox.discoveryScript()}
-            if [ -z "${'$'}eta_busybox" ]; then exit $PREFLIGHT_BUSYBOX_UNAVAILABLE; fi
-            for eta_applet in $requiredApplets; do
-              "${'$'}eta_busybox" --list | "${'$'}eta_busybox" grep -qx "${'$'}eta_applet" || exit $PREFLIGHT_BUSYBOX_INCOMPLETE
+            if [ -z "${'$'}cn_busybox" ]; then exit $PREFLIGHT_BUSYBOX_UNAVAILABLE; fi
+            for cn_applet in $requiredApplets; do
+              "${'$'}cn_busybox" --list | "${'$'}cn_busybox" grep -qx "${'$'}cn_applet" || exit $PREFLIGHT_BUSYBOX_INCOMPLETE
             done
-            "${'$'}eta_busybox" unshare -m --propagation private \
-              "${'$'}eta_busybox" chroot / /system/bin/sh -c ':' || exit $PREFLIGHT_ENVIRONMENT_UNAVAILABLE
+            "${'$'}cn_busybox" unshare -m --propagation private \
+              "${'$'}cn_busybox" chroot / /system/bin/sh -c ':' || exit $PREFLIGHT_ENVIRONMENT_UNAVAILABLE
         """.trimIndent()
         return InstallerShellRunner.run(command, 15, TerminalEnvironment.ANDROID)
     }
@@ -210,49 +210,49 @@ internal class DebianEnvironmentInstaller(
         val markerBody = "version=${artifact.version}\\ndistribution=debian\\nsha256=${artifact.sha256}\\n"
         val command = """
             ${AndroidBusyBox.discoveryScript()}
-            [ -n "${'$'}eta_busybox" ] || exit 127
-            eta_archive=${shellQuote(archive.absolutePath)}
-            eta_parent=${shellQuote(parent.absolutePath)}
-            eta_rootfs=${shellQuote(rootfs.absolutePath)}
-            eta_temporary=${shellQuote(temporaryRootfs.absolutePath)}
-            eta_actual_sha=${'$'}("${'$'}eta_busybox" sha256sum "${'$'}eta_archive" | "${'$'}eta_busybox" awk '{print ${'$'}1}')
-            [ "${'$'}eta_actual_sha" = ${shellQuote(artifact.sha256)} ] || exit 65
-            "${'$'}eta_busybox" mkdir -p "${'$'}eta_parent" || exit 66
-            "${'$'}eta_busybox" rm -rf "${'$'}eta_temporary"
-            "${'$'}eta_busybox" mkdir -p "${'$'}eta_temporary" || exit 66
-            "${'$'}eta_busybox" tar -xJf "${'$'}eta_archive" -C "${'$'}eta_temporary" --strip-components=1 || exit 67
-            "${'$'}eta_busybox" mkdir -p \
-              "${'$'}eta_temporary/proc" \
-              "${'$'}eta_temporary/sys" \
-              "${'$'}eta_temporary/dev" \
-              "${'$'}eta_temporary/workspace" \
-              "${'$'}eta_temporary/storage/emulated/0" \
-              "${'$'}eta_temporary/data/local/tmp" \
-              "${'$'}eta_temporary/tmp" || exit 67
-            "${'$'}eta_busybox" chmod 1777 "${'$'}eta_temporary/tmp"
-            "${'$'}eta_busybox" rm -f "${'$'}eta_temporary/sdcard"
-            "${'$'}eta_busybox" ln -s /storage/emulated/0 "${'$'}eta_temporary/sdcard"
-            cat > "${'$'}eta_temporary/etc/resolv.conf" <<'ETA_RESOLV_EOF'
+            [ -n "${'$'}cn_busybox" ] || exit 127
+            cn_archive=${shellQuote(archive.absolutePath)}
+            cn_parent=${shellQuote(parent.absolutePath)}
+            cn_rootfs=${shellQuote(rootfs.absolutePath)}
+            cn_temporary=${shellQuote(temporaryRootfs.absolutePath)}
+            cn_actual_sha=${'$'}("${'$'}cn_busybox" sha256sum "${'$'}cn_archive" | "${'$'}cn_busybox" awk '{print ${'$'}1}')
+            [ "${'$'}cn_actual_sha" = ${shellQuote(artifact.sha256)} ] || exit 65
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_parent" || exit 66
+            "${'$'}cn_busybox" rm -rf "${'$'}cn_temporary"
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_temporary" || exit 66
+            "${'$'}cn_busybox" tar -xJf "${'$'}cn_archive" -C "${'$'}cn_temporary" --strip-components=1 || exit 67
+            "${'$'}cn_busybox" mkdir -p \
+              "${'$'}cn_temporary/proc" \
+              "${'$'}cn_temporary/sys" \
+              "${'$'}cn_temporary/dev" \
+              "${'$'}cn_temporary/workspace" \
+              "${'$'}cn_temporary/storage/emulated/0" \
+              "${'$'}cn_temporary/data/local/tmp" \
+              "${'$'}cn_temporary/tmp" || exit 67
+            "${'$'}cn_busybox" chmod 1777 "${'$'}cn_temporary/tmp"
+            "${'$'}cn_busybox" rm -f "${'$'}cn_temporary/sdcard"
+            "${'$'}cn_busybox" ln -s /storage/emulated/0 "${'$'}cn_temporary/sdcard"
+            cat > "${'$'}cn_temporary/etc/resolv.conf" <<'CN_RESOLV_EOF'
             nameserver 223.5.5.5
             nameserver 119.29.29.29
             nameserver 1.1.1.1
-            ETA_RESOLV_EOF
-            "${'$'}eta_busybox" mkdir -p "${'$'}eta_temporary/etc/apt/apt.conf.d" "${'$'}eta_temporary/usr/local/bin"
-            cat > "${'$'}eta_temporary/etc/apt/apt.conf.d/99eta-network" <<'ETA_APT_CONFIG_EOF'
+            CN_RESOLV_EOF
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_temporary/etc/apt/apt.conf.d" "${'$'}cn_temporary/usr/local/bin"
+            cat > "${'$'}cn_temporary/etc/apt/apt.conf.d/99cn-network" <<'CN_APT_CONFIG_EOF'
             Acquire::Retries "2";
             Acquire::http::Pipeline-Depth "0";
             Acquire::https::Pipeline-Depth "0";
-            ETA_APT_CONFIG_EOF
+            CN_APT_CONFIG_EOF
             printf '%s\n' \
               ${shellQuote("deb ${APT_MIRRORS.first().archiveBaseUrl} trixie main")} \
               ${shellQuote("deb ${APT_MIRRORS.first().archiveBaseUrl} trixie-updates main")} \
-              ${shellQuote("deb ${APT_MIRRORS.first().securityBaseUrl} trixie-security main")} > "${'$'}eta_temporary/etc/apt/sources.list"
-            printf '%s\n' ${aptMirrorScriptLines()} > "${'$'}eta_temporary/usr/local/bin/eta-apt" || exit 67
-            "${'$'}eta_busybox" chmod 0755 "${'$'}eta_temporary/usr/local/bin/eta-apt"
-            printf ${shellQuote(markerBody)} > "${'$'}eta_temporary/${LinuxEnvironmentPaths.READY_MARKER}"
-            "${'$'}eta_busybox" chmod 0644 "${'$'}eta_temporary/${LinuxEnvironmentPaths.READY_MARKER}"
-            "${'$'}eta_busybox" rm -rf "${'$'}eta_rootfs"
-            "${'$'}eta_busybox" mv "${'$'}eta_temporary" "${'$'}eta_rootfs" || exit 69
+              ${shellQuote("deb ${APT_MIRRORS.first().securityBaseUrl} trixie-security main")} > "${'$'}cn_temporary/etc/apt/sources.list"
+            printf '%s\n' ${aptMirrorScriptLines()} > "${'$'}cn_temporary/usr/local/bin/cn-apt" || exit 67
+            "${'$'}cn_busybox" chmod 0755 "${'$'}cn_temporary/usr/local/bin/cn-apt"
+            printf ${shellQuote(markerBody)} > "${'$'}cn_temporary/${LinuxEnvironmentPaths.READY_MARKER}"
+            "${'$'}cn_busybox" chmod 0644 "${'$'}cn_temporary/${LinuxEnvironmentPaths.READY_MARKER}"
+            "${'$'}cn_busybox" rm -rf "${'$'}cn_rootfs"
+            "${'$'}cn_busybox" mv "${'$'}cn_temporary" "${'$'}cn_rootfs" || exit 69
         """.trimIndent()
         val result = InstallerShellRunner.run(command, 180, TerminalEnvironment.ANDROID)
         AndroidAgentLogger.info(
@@ -267,15 +267,15 @@ internal class DebianEnvironmentInstaller(
         val command = """
             export DEBIAN_FRONTEND=noninteractive
             mkdir -p /usr/local/bin
-            printf '%s\n' ${aptMirrorScriptLines()} > /usr/local/bin/eta-apt || exit 70
-            chmod 0755 /usr/local/bin/eta-apt || exit 70
-            /usr/local/bin/eta-apt install $packages || exit ${'$'}?
+            printf '%s\n' ${aptMirrorScriptLines()} > /usr/local/bin/cn-apt || exit 70
+            chmod 0755 /usr/local/bin/cn-apt || exit 70
+            /usr/local/bin/cn-apt install $packages || exit ${'$'}?
             if command -v fdfind >/dev/null 2>&1; then ln -sf /usr/bin/fdfind /usr/local/bin/fd; fi
-            cat > /${COMMON_TOOLS_MARKER} <<'ETA_TOOLSET_EOF'
+            cat > /${COMMON_TOOLS_MARKER} <<'CN_TOOLSET_EOF'
             debian=$DEBIAN_VERSION
             toolset=$TOOLSET_REVISION
             profiles=agent
-            ETA_TOOLSET_EOF
+            CN_TOOLSET_EOF
             chmod 0644 /${COMMON_TOOLS_MARKER}
         """.trimIndent()
         val result = InstallerShellRunner.run(
@@ -345,7 +345,7 @@ internal class DebianEnvironmentInstaller(
         }
 
         private const val DEBIAN_VERSION = "13"
-        private const val COMMON_TOOLS_MARKER = ".eta-common-tools-ready"
+        private const val COMMON_TOOLS_MARKER = ".cn-common-tools-ready"
         private const val TOOLSET_REVISION = 1
         private const val COMMON_TOOLS_TIMEOUT_SECONDS = 900L
         internal const val APT_REPAIR_FAILED_EXIT_CODE = 72
@@ -387,52 +387,52 @@ internal class DebianEnvironmentInstaller(
 
         private fun aptMirrorScriptBody(): String {
             val mirrorCases = APT_MIRRORS.joinToString("\n") { mirror ->
-                "${mirror.id}) eta_apt_archive=${shellQuote(mirror.archiveBaseUrl)}; " +
-                    "eta_apt_security=${shellQuote(mirror.securityBaseUrl)} ;;"
+                "${mirror.id}) cn_apt_archive=${shellQuote(mirror.archiveBaseUrl)}; " +
+                    "cn_apt_security=${shellQuote(mirror.securityBaseUrl)} ;;"
             }
             return """
                 set -u
                 export LC_ALL=C DEBIAN_FRONTEND=noninteractive
-                eta_apt() {
+                cn_apt() {
                   apt-get -o Acquire::Retries=2 -o Acquire::http::Pipeline-Depth=0 "${'$'}@"
                 }
-                eta_apt_write_sources() {
+                cn_apt_write_sources() {
                   case "${'$'}1" in
                     $mirrorCases
                     *) return 64 ;;
                   esac
-                  printf '%s\n' "deb ${'$'}eta_apt_archive trixie main" "deb ${'$'}eta_apt_archive trixie-updates main" "deb ${'$'}eta_apt_security trixie-security main" > /etc/apt/sources.list
+                  printf '%s\n' "deb ${'$'}cn_apt_archive trixie main" "deb ${'$'}cn_apt_archive trixie-updates main" "deb ${'$'}cn_apt_security trixie-security main" > /etc/apt/sources.list
                 }
-                eta_apt_healthy() {
-                  eta_audit=${'$'}(dpkg --audit) || return 1
-                  if [ -n "${'$'}eta_audit" ]; then
-                    printf '%s\n' "${'$'}eta_audit" >&2
+                cn_apt_healthy() {
+                  cn_audit=${'$'}(dpkg --audit) || return 1
+                  if [ -n "${'$'}cn_audit" ]; then
+                    printf '%s\n' "${'$'}cn_audit" >&2
                     return 1
                   fi
-                  eta_apt check
+                  cn_apt check
                 }
-                eta_apt_repair() {
-                  eta_apt_healthy && return 0
+                cn_apt_repair() {
+                  cn_apt_healthy && return 0
                   # 配置可能被缺失依赖阻塞，交给 APT 修复后必须再次配置并验证。
-                  if dpkg --configure -a && eta_apt_healthy; then return 0; fi
-                  eta_apt --fix-broken --no-remove install -y --no-install-recommends || return 1
-                  dpkg --configure -a && eta_apt_healthy
+                  if dpkg --configure -a && cn_apt_healthy; then return 0; fi
+                  cn_apt --fix-broken --no-remove install -y --no-install-recommends || return 1
+                  dpkg --configure -a && cn_apt_healthy
                 }
                 case "${'$'}{1:-}" in
-                  install) eta_action=install; shift; [ "${'$'}#" -gt 0 ] || exit 64 ;;
-                  update) eta_action=update ;;
-                  *) echo 'usage: eta-apt install PACKAGE... | update' >&2; exit 64 ;;
+                  install) cn_action=install; shift; [ "${'$'}#" -gt 0 ] || exit 64 ;;
+                  update) cn_action=update ;;
+                  *) echo 'usage: cn-apt install PACKAGE... | update' >&2; exit 64 ;;
                 esac
-                for eta_apt_mirror in ${APT_MIRRORS.joinToString(" ") { it.id }}; do
-                  eta_apt_write_sources "${'$'}eta_apt_mirror" || exit 65
-                  eta_apt --error-on=any update || continue
-                  [ "${'$'}eta_action" != update ] || exit 0
-                  eta_apt_repair || exit $APT_REPAIR_FAILED_EXIT_CODE
-                  if eta_apt install -y --no-install-recommends "${'$'}@"; then
-                    eta_apt_healthy || exit $APT_REPAIR_FAILED_EXIT_CODE
+                for cn_apt_mirror in ${APT_MIRRORS.joinToString(" ") { it.id }}; do
+                  cn_apt_write_sources "${'$'}cn_apt_mirror" || exit 65
+                  cn_apt --error-on=any update || continue
+                  [ "${'$'}cn_action" != update ] || exit 0
+                  cn_apt_repair || exit $APT_REPAIR_FAILED_EXIT_CODE
+                  if cn_apt install -y --no-install-recommends "${'$'}@"; then
+                    cn_apt_healthy || exit $APT_REPAIR_FAILED_EXIT_CODE
                     exit 0
                   fi
-                  eta_apt_healthy || exit $APT_REPAIR_FAILED_EXIT_CODE
+                  cn_apt_healthy || exit $APT_REPAIR_FAILED_EXIT_CODE
                 done
                 exit 1
             """.trimIndent()

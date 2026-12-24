@@ -92,7 +92,7 @@ internal class PinnedLinuxToolInstaller(
                 ManagedLinuxTool.NODE -> listOf("node", "npm", "npx").forEach { command ->
                     val link = File(localBin, command).toPath()
                     java.nio.file.Files.deleteIfExists(link)
-                    java.nio.file.Files.createSymbolicLink(link, java.nio.file.Paths.get("../../../opt/eta/node/${artifact.version}/bin/$command"))
+                    java.nio.file.Files.createSymbolicLink(link, java.nio.file.Paths.get("../../../opt/cnai/node/${artifact.version}/bin/$command"))
                 }
             }
             return true
@@ -115,32 +115,32 @@ internal class PinnedLinuxToolInstaller(
         val uvxPath = File(rootfs, "usr/local/bin/uvx")
         return """
             ${AndroidBusyBox.discoveryScript()}
-            [ -n "${'$'}eta_busybox" ] || exit 127
-            eta_archive=${shellQuote(archive.absolutePath)}
-            eta_staging=${shellQuote(staging.absolutePath)}
-            eta_target=${shellQuote(target.absolutePath)}
-            "${'$'}eta_busybox" rm -rf "${'$'}eta_staging"
-            "${'$'}eta_busybox" mkdir -p "${'$'}eta_staging" || exit 66
-            "${'$'}eta_busybox" tar -xzf "${'$'}eta_archive" -C "${'$'}eta_staging" --strip-components=1 || exit 67
-            "${'$'}eta_busybox" mkdir -p ${shellQuote(versionsRoot.parentFile!!.absolutePath)} ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)} || exit 66
-            "${'$'}eta_busybox" rm -rf ${shellQuote(versionsRoot.absolutePath)}
-            "${'$'}eta_busybox" mkdir -p ${shellQuote(versionsRoot.absolutePath)} || exit 66
-            "${'$'}eta_busybox" mv "${'$'}eta_staging" "${'$'}eta_target" || exit 69
-            "${'$'}eta_busybox" chmod 0755 "${'$'}eta_target/uv" "${'$'}eta_target/uvx" || exit 70
+            [ -n "${'$'}cn_busybox" ] || exit 127
+            cn_archive=${shellQuote(archive.absolutePath)}
+            cn_staging=${shellQuote(staging.absolutePath)}
+            cn_target=${shellQuote(target.absolutePath)}
+            "${'$'}cn_busybox" rm -rf "${'$'}cn_staging"
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_staging" || exit 66
+            "${'$'}cn_busybox" tar -xzf "${'$'}cn_archive" -C "${'$'}cn_staging" --strip-components=1 || exit 67
+            "${'$'}cn_busybox" mkdir -p ${shellQuote(versionsRoot.parentFile!!.absolutePath)} ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)} || exit 66
+            "${'$'}cn_busybox" rm -rf ${shellQuote(versionsRoot.absolutePath)}
+            "${'$'}cn_busybox" mkdir -p ${shellQuote(versionsRoot.absolutePath)} || exit 66
+            "${'$'}cn_busybox" mv "${'$'}cn_staging" "${'$'}cn_target" || exit 69
+            "${'$'}cn_busybox" chmod 0755 "${'$'}cn_target/uv" "${'$'}cn_target/uvx" || exit 70
             printf %s ${shellQuote(uvWrapper)} > ${shellQuote(uvPath.absolutePath)} || exit 71
             printf %s ${shellQuote(uvxWrapper)} > ${shellQuote(uvxPath.absolutePath)} || exit 71
-            "${'$'}eta_busybox" chmod 0755 ${shellQuote(uvPath.absolutePath)} ${shellQuote(uvxPath.absolutePath)} || exit 71
+            "${'$'}cn_busybox" chmod 0755 ${shellQuote(uvPath.absolutePath)} ${shellQuote(uvxPath.absolutePath)} || exit 71
         """.trimIndent()
     }
 
     private fun uvWrapper(version: String, command: String): String = """
         #!/bin/sh
-        export UV_PYTHON_INSTALL_DIR=/opt/eta/python
+        export UV_PYTHON_INSTALL_DIR=/opt/cnai/python
         export UV_PYTHON_BIN_DIR=/usr/local/bin
         export UV_PYTHON_INSTALL_BIN=1
-        export UV_TOOL_DIR=/opt/eta/uv-tools
+        export UV_TOOL_DIR=/opt/cnai/uv-tools
         export UV_TOOL_BIN_DIR=/usr/local/bin
-        exec /opt/eta/uv/$version/$command "${'$'}@"
+        exec /opt/cnai/uv/$version/$command "${'$'}@"
     """.trimIndent() + "\n"
 
     private fun nodeActivationCommand(
@@ -154,20 +154,20 @@ internal class PinnedLinuxToolInstaller(
         val localBin = File(rootfs, "usr/local/bin")
         return """
             ${AndroidBusyBox.discoveryScript()}
-            [ -n "${'$'}eta_busybox" ] || exit 127
-            eta_archive=${shellQuote(archive.absolutePath)}
-            eta_staging=${shellQuote(staging.absolutePath)}
-            eta_target=${shellQuote(target.absolutePath)}
-            "${'$'}eta_busybox" rm -rf "${'$'}eta_staging"
-            "${'$'}eta_busybox" mkdir -p "${'$'}eta_staging" || exit 66
-            "${'$'}eta_busybox" tar -xJf "${'$'}eta_archive" -C "${'$'}eta_staging" --strip-components=1 || exit 67
-            "${'$'}eta_busybox" mkdir -p ${shellQuote(versionsRoot.parentFile!!.absolutePath)} ${shellQuote(localBin.absolutePath)} || exit 66
-            "${'$'}eta_busybox" rm -rf ${shellQuote(versionsRoot.absolutePath)}
-            "${'$'}eta_busybox" mkdir -p ${shellQuote(versionsRoot.absolutePath)} || exit 66
-            "${'$'}eta_busybox" mv "${'$'}eta_staging" "${'$'}eta_target" || exit 69
-            "${'$'}eta_busybox" ln -sfn ${shellQuote("/opt/eta/node/${artifact.version}/bin/node")} ${shellQuote(File(localBin, "node").absolutePath)} || exit 71
-            "${'$'}eta_busybox" ln -sfn ${shellQuote("/opt/eta/node/${artifact.version}/bin/npm")} ${shellQuote(File(localBin, "npm").absolutePath)} || exit 71
-            "${'$'}eta_busybox" ln -sfn ${shellQuote("/opt/eta/node/${artifact.version}/bin/npx")} ${shellQuote(File(localBin, "npx").absolutePath)} || exit 71
+            [ -n "${'$'}cn_busybox" ] || exit 127
+            cn_archive=${shellQuote(archive.absolutePath)}
+            cn_staging=${shellQuote(staging.absolutePath)}
+            cn_target=${shellQuote(target.absolutePath)}
+            "${'$'}cn_busybox" rm -rf "${'$'}cn_staging"
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_staging" || exit 66
+            "${'$'}cn_busybox" tar -xJf "${'$'}cn_archive" -C "${'$'}cn_staging" --strip-components=1 || exit 67
+            "${'$'}cn_busybox" mkdir -p ${shellQuote(versionsRoot.parentFile!!.absolutePath)} ${shellQuote(localBin.absolutePath)} || exit 66
+            "${'$'}cn_busybox" rm -rf ${shellQuote(versionsRoot.absolutePath)}
+            "${'$'}cn_busybox" mkdir -p ${shellQuote(versionsRoot.absolutePath)} || exit 66
+            "${'$'}cn_busybox" mv "${'$'}cn_staging" "${'$'}cn_target" || exit 69
+            "${'$'}cn_busybox" ln -sfn ${shellQuote("/opt/cnai/node/${artifact.version}/bin/node")} ${shellQuote(File(localBin, "node").absolutePath)} || exit 71
+            "${'$'}cn_busybox" ln -sfn ${shellQuote("/opt/cnai/node/${artifact.version}/bin/npm")} ${shellQuote(File(localBin, "npm").absolutePath)} || exit 71
+            "${'$'}cn_busybox" ln -sfn ${shellQuote("/opt/cnai/node/${artifact.version}/bin/npx")} ${shellQuote(File(localBin, "npx").absolutePath)} || exit 71
         """.trimIndent()
     }
 }

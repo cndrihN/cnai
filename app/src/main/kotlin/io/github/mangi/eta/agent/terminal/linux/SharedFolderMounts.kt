@@ -26,7 +26,7 @@ internal object SharedFolderMounts {
     const val MAX_MOUNTS = 16
     const val LINUX_MOUNTS_ROOT = "/workspace/mounts"
     /** chroot 挂载点在宿主工作区的对应位置；只是空挂载点，不是共享内容，仅用于清理旧版本留下的空目录。 */
-    const val ANDROID_MOUNTS_ROOT = "/data/local/tmp/eta/mounts"
+    const val ANDROID_MOUNTS_ROOT = "/data/local/tmp/cnai/mounts"
 
     private val NAME_PATTERN = Regex("[A-Za-z0-9._-]{1,48}")
 
@@ -40,7 +40,7 @@ internal object SharedFolderMounts {
         "/vendor",
         "/apex",
         "/product",
-        "/data/local/tmp/eta",
+        "/data/local/tmp/cnai",
     )
 
     enum class SourceError {

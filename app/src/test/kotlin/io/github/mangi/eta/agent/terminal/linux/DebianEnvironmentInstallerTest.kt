@@ -86,51 +86,51 @@ class DebianEnvironmentInstallerTest {
     fun launchFailuresAreSeparatedFromAptErrorsAndUseAllowlistedTags() {
         assertEquals(
             "mount_workspace_mkdir",
-            LinuxLaunchDiagnostics.extractFailureTag(125, "mkdir: failed\nETA_LINUX_MOUNT_FAILED:workspace_mkdir\n"),
+            LinuxLaunchDiagnostics.extractFailureTag(125, "mkdir: failed\nCN_LINUX_MOUNT_FAILED:workspace_mkdir\n"),
         )
         assertEquals(
             "launch_setup_failed",
-            LinuxLaunchDiagnostics.extractFailureTag(125, "ETA_LINUX_MOUNT_FAILED:/secret/path\n"),
+            LinuxLaunchDiagnostics.extractFailureTag(125, "CN_LINUX_MOUNT_FAILED:/secret/path\n"),
         )
         assertNull(LinuxLaunchDiagnostics.extractFailureTag(127, "/bin/sh: foo: not found\n"))
         assertEquals(
             LinuxLaunchDiagnostics.LaunchFailureKind.BUSYBOX_MISSING,
-            LinuxLaunchDiagnostics.classifyLaunchFailure(127, "ETA_LINUX_BUSYBOX_MISSING\n"),
+            LinuxLaunchDiagnostics.classifyLaunchFailure(127, "CN_LINUX_BUSYBOX_MISSING\n"),
         )
         assertNull(LinuxLaunchDiagnostics.classifyLaunchFailure(127, "command not found"))
 
         assertEquals(
             DebianEnvironmentInstaller.ToolsInstallFailure.StageFailure("LINUX_MOUNT_FAILED", R.string.linux_launch_mount_failed),
             DebianEnvironmentInstaller.classifyToolsInstallFailure(
-                InstallerCommandResult(125, "ETA_LINUX_MOUNT_FAILED:local_tmp_mkdir"),
+                InstallerCommandResult(125, "CN_LINUX_MOUNT_FAILED:local_tmp_mkdir"),
                 LinuxExecutionBackend.CHROOT,
             ),
         )
         assertEquals(
             DebianEnvironmentInstaller.ToolsInstallFailure.StageFailure("PROOT_WORKSPACE_FAILED", R.string.linux_proot_workspace_failed),
             DebianEnvironmentInstaller.classifyToolsInstallFailure(
-                InstallerCommandResult(125, "ETA_LINUX_MOUNT_FAILED:proot_workspace"),
+                InstallerCommandResult(125, "CN_LINUX_MOUNT_FAILED:proot_workspace"),
                 LinuxExecutionBackend.PROOT,
             ),
         )
         assertEquals(
             DebianEnvironmentInstaller.ToolsInstallFailure.BusyBoxUnavailable,
             DebianEnvironmentInstaller.classifyToolsInstallFailure(
-                InstallerCommandResult(127, "ETA_LINUX_BUSYBOX_MISSING"),
+                InstallerCommandResult(127, "CN_LINUX_BUSYBOX_MISSING"),
                 LinuxExecutionBackend.CHROOT,
             ),
         )
         assertEquals(
             DebianEnvironmentInstaller.ToolsInstallFailure.BaseNotInstalled,
             DebianEnvironmentInstaller.classifyToolsInstallFailure(
-                InstallerCommandResult(127, "ETA_LINUX_ENVIRONMENT_NOT_READY"),
+                InstallerCommandResult(127, "CN_LINUX_ENVIRONMENT_NOT_READY"),
                 LinuxExecutionBackend.CHROOT,
             ),
         )
         assertEquals(
             DebianEnvironmentInstaller.ToolsInstallFailure.EnvironmentUnavailable,
             DebianEnvironmentInstaller.classifyToolsInstallFailure(
-                InstallerCommandResult(127, "ETA_PROOT_UNAVAILABLE"),
+                InstallerCommandResult(127, "CN_PROOT_UNAVAILABLE"),
                 LinuxExecutionBackend.PROOT,
             ),
         )

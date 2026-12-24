@@ -454,6 +454,52 @@ class RemoteModelFetcherTest {
     }
 
     @Test
+    fun detectsMultimodalCapabilitiesAndContextFromProviderMetadataNotModelNames() {
+        val model = RemoteModelFetcher.parseOpenAiModels(
+            """
+            {
+              "data": [
+                {
+                  "id": "vendor/arbitrary-model-001",
+                  "features": {
+                    "context_window": 131072,
+                    "tool_calling": true,
+                    "reasoning_support": true
+                  },
+                  "input_modalities": ["text", "image", "audio", "video"],
+                  "output_modalities": ["text", "audio"],
+                  "max_output_tokens": 8192,
+                  "supports_structured_output": true
+                }
+              ]
+            }
+            """.trimIndent()
+        ).single()
+
+        assertEquals(131072, model.contextWindow)
+        assertEquals(8192, model.maxOutputTokens)
+        assertEquals(listOf("text", "image", "audio", "video"), model.inputModalities)
+        assertEquals(listOf("text", "audio"), model.outputModalities)
+        assertTrue(model.supportsVision)
+        assertTrue(model.supportsTools)
+        assertTrue(model.supportsReasoning)
+        assertEquals(true, model.structuredOutput)
+    }
+
+    @Test
+    fun modelIdAloneNeverInventsModalitiesOrContextLength() {
+        val model = RemoteModelFetcher.parseOpenAiModels(
+            """{"data":[{"id":"vision-audio-reasoning-1m-context-model"}]}"""
+        ).single()
+
+        assertTrue(model.inputModalities.isEmpty())
+        assertTrue(model.outputModalities.isEmpty())
+        assertNull(model.contextWindow)
+        assertNull(model.toolCall)
+        assertNull(model.reasoning)
+    }
+
+    @Test
     fun ignoresNonPositiveContextMetadata() {
         val models = RemoteModelFetcher.parseOpenAiModels(
             """{"data":[{"id":"zero","context_length":0},{"id":"negative","context_window":-1}]}"""

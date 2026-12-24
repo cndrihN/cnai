@@ -58,19 +58,19 @@ internal object LinuxPackageProfiles {
             LinuxDistribution.ALPINE to LinuxPackageSpec(
                 managedTool = ManagedLinuxTool.UV,
                 setupScript = """
-                    UV_PYTHON_INSTALL_DIR=/opt/eta/python UV_PYTHON_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_BIN=1 uv python install --default --force
+                    UV_PYTHON_INSTALL_DIR=/opt/cnai/python UV_PYTHON_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_BIN=1 uv python install --default --force
                 """.trimIndent(),
             ),
             LinuxDistribution.DEBIAN to LinuxPackageSpec(
                 managedTool = ManagedLinuxTool.UV,
                 setupScript = """
-                    UV_PYTHON_INSTALL_DIR=/opt/eta/python UV_PYTHON_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_BIN=1 uv python install --default --force
+                    UV_PYTHON_INSTALL_DIR=/opt/cnai/python UV_PYTHON_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_BIN=1 uv python install --default --force
                 """.trimIndent(),
             ),
             LinuxDistribution.UBUNTU to LinuxPackageSpec(
                 managedTool = ManagedLinuxTool.UV,
                 setupScript = """
-                    UV_PYTHON_INSTALL_DIR=/opt/eta/python UV_PYTHON_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_BIN=1 uv python install --default --force
+                    UV_PYTHON_INSTALL_DIR=/opt/cnai/python UV_PYTHON_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_BIN=1 uv python install --default --force
                 """.trimIndent(),
             ),
         ),
@@ -185,8 +185,8 @@ internal class LinuxPackageProfileInstaller(
         }
 
         val packageHelper = when (distribution) {
-            LinuxDistribution.ALPINE -> "/usr/local/bin/eta-apk"
-            LinuxDistribution.DEBIAN, LinuxDistribution.UBUNTU -> "/usr/local/bin/eta-apt"
+            LinuxDistribution.ALPINE -> "/usr/local/bin/cn-apk"
+            LinuxDistribution.DEBIAN, LinuxDistribution.UBUNTU -> "/usr/local/bin/cn-apt"
         }
         onProgress(PackageProfileInstallProgress(PackageProfileInstallStage.INSTALLING))
         if (spec.packages.isNotEmpty()) {
@@ -212,9 +212,9 @@ internal class LinuxPackageProfileInstaller(
         val activateCommand = buildString {
             append("set -e\n")
             spec.setupScript?.let { script -> append(script).append('\n') }
-            append("cat > /").append(profile.markerName).append(" <<'ETA_PROFILE_EOF'\n")
+            append("cat > /").append(profile.markerName).append(" <<'CN_PROFILE_EOF'\n")
             append("profile=").append(profile.revision).append('\n')
-            append("ETA_PROFILE_EOF\n")
+            append("CN_PROFILE_EOF\n")
             append("chmod 0644 /").append(profile.markerName).append(" || exit 71")
         }
         val result = InstallerShellRunner.run(

@@ -213,12 +213,12 @@ internal class AlpineEnvironmentInstaller(
         val command = """
             if [ "${'$'}(id -u)" != 0 ]; then exit $PREFLIGHT_ROOT_UNAVAILABLE; fi
             ${AndroidBusyBox.discoveryScript()}
-            if [ -z "${'$'}eta_busybox" ]; then exit $PREFLIGHT_BUSYBOX_UNAVAILABLE; fi
-            for eta_applet in $requiredApplets; do
-              "${'$'}eta_busybox" --list | "${'$'}eta_busybox" grep -qx "${'$'}eta_applet" || exit $PREFLIGHT_BUSYBOX_INCOMPLETE
+            if [ -z "${'$'}cn_busybox" ]; then exit $PREFLIGHT_BUSYBOX_UNAVAILABLE; fi
+            for cn_applet in $requiredApplets; do
+              "${'$'}cn_busybox" --list | "${'$'}cn_busybox" grep -qx "${'$'}cn_applet" || exit $PREFLIGHT_BUSYBOX_INCOMPLETE
             done
-            "${'$'}eta_busybox" unshare -m --propagation private \
-              "${'$'}eta_busybox" chroot / /system/bin/sh -c ':' || exit $PREFLIGHT_ENVIRONMENT_UNAVAILABLE
+            "${'$'}cn_busybox" unshare -m --propagation private \
+              "${'$'}cn_busybox" chroot / /system/bin/sh -c ':' || exit $PREFLIGHT_ENVIRONMENT_UNAVAILABLE
         """.trimIndent()
         return InstallerShellRunner.run(
             command = command,
@@ -240,44 +240,44 @@ internal class AlpineEnvironmentInstaller(
         val markerBody = "version=${artifact.version}\\nsha256=${artifact.sha256}\\n"
         val command = """
             ${AndroidBusyBox.discoveryScript()}
-            [ -n "${'$'}eta_busybox" ] || exit 127
-            eta_archive=${shellQuote(archive.absolutePath)}
-            eta_parent=${shellQuote(parent.absolutePath)}
-            eta_rootfs=${shellQuote(rootfs.absolutePath)}
-            eta_temporary=${shellQuote(temporaryRootfs.absolutePath)}
-            eta_actual_sha=${'$'}("${'$'}eta_busybox" sha256sum "${'$'}eta_archive" | "${'$'}eta_busybox" awk '{print ${'$'}1}')
-            [ "${'$'}eta_actual_sha" = ${shellQuote(artifact.sha256)} ] || exit 65
-            "${'$'}eta_busybox" mkdir -p "${'$'}eta_parent" || exit 66
-            "${'$'}eta_busybox" rm -rf "${'$'}eta_temporary"
-            "${'$'}eta_busybox" mkdir -p "${'$'}eta_temporary" || exit 66
-            "${'$'}eta_busybox" tar -xzf "${'$'}eta_archive" -C "${'$'}eta_temporary" || exit 67
-            "${'$'}eta_busybox" mkdir -p \
-              "${'$'}eta_temporary/proc" \
-              "${'$'}eta_temporary/sys" \
-              "${'$'}eta_temporary/dev" \
-              "${'$'}eta_temporary/workspace" \
-              "${'$'}eta_temporary/storage/emulated/0" \
-              "${'$'}eta_temporary/data/local/tmp" \
-              "${'$'}eta_temporary/tmp" || exit 67
-            "${'$'}eta_busybox" chmod 1777 "${'$'}eta_temporary/tmp"
-            "${'$'}eta_busybox" rm -f "${'$'}eta_temporary/sdcard"
-            "${'$'}eta_busybox" ln -s /storage/emulated/0 "${'$'}eta_temporary/sdcard"
-            cat > "${'$'}eta_temporary/etc/resolv.conf" <<'ETA_RESOLV_EOF'
+            [ -n "${'$'}cn_busybox" ] || exit 127
+            cn_archive=${shellQuote(archive.absolutePath)}
+            cn_parent=${shellQuote(parent.absolutePath)}
+            cn_rootfs=${shellQuote(rootfs.absolutePath)}
+            cn_temporary=${shellQuote(temporaryRootfs.absolutePath)}
+            cn_actual_sha=${'$'}("${'$'}cn_busybox" sha256sum "${'$'}cn_archive" | "${'$'}cn_busybox" awk '{print ${'$'}1}')
+            [ "${'$'}cn_actual_sha" = ${shellQuote(artifact.sha256)} ] || exit 65
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_parent" || exit 66
+            "${'$'}cn_busybox" rm -rf "${'$'}cn_temporary"
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_temporary" || exit 66
+            "${'$'}cn_busybox" tar -xzf "${'$'}cn_archive" -C "${'$'}cn_temporary" || exit 67
+            "${'$'}cn_busybox" mkdir -p \
+              "${'$'}cn_temporary/proc" \
+              "${'$'}cn_temporary/sys" \
+              "${'$'}cn_temporary/dev" \
+              "${'$'}cn_temporary/workspace" \
+              "${'$'}cn_temporary/storage/emulated/0" \
+              "${'$'}cn_temporary/data/local/tmp" \
+              "${'$'}cn_temporary/tmp" || exit 67
+            "${'$'}cn_busybox" chmod 1777 "${'$'}cn_temporary/tmp"
+            "${'$'}cn_busybox" rm -f "${'$'}cn_temporary/sdcard"
+            "${'$'}cn_busybox" ln -s /storage/emulated/0 "${'$'}cn_temporary/sdcard"
+            cat > "${'$'}cn_temporary/etc/resolv.conf" <<'CN_RESOLV_EOF'
             nameserver 223.5.5.5
             nameserver 119.29.29.29
             nameserver 1.1.1.1
-            ETA_RESOLV_EOF
+            CN_RESOLV_EOF
             printf '%s\n' \
               ${shellQuote("${APK_MIRROR_BASE_URLS.first()}/v3.24/main")} \
-              ${shellQuote("${APK_MIRROR_BASE_URLS.first()}/v3.24/community")} > "${'$'}eta_temporary/etc/apk/repositories"
-            "${'$'}eta_busybox" mkdir -p "${'$'}eta_temporary/usr/local/bin"
-            printf '%s\n' '#!/bin/sh' > "${'$'}eta_temporary/usr/local/bin/eta-apk"
-            printf %s ${shellQuote(apkMirrorScriptBody())} >> "${'$'}eta_temporary/usr/local/bin/eta-apk"
-            "${'$'}eta_busybox" chmod 0755 "${'$'}eta_temporary/usr/local/bin/eta-apk"
-            printf ${shellQuote(markerBody)} > "${'$'}eta_temporary/${AlpineEnvironmentPaths.READY_MARKER}"
-            "${'$'}eta_busybox" chmod 0644 "${'$'}eta_temporary/${AlpineEnvironmentPaths.READY_MARKER}"
-            "${'$'}eta_busybox" rm -rf "${'$'}eta_rootfs"
-            "${'$'}eta_busybox" mv "${'$'}eta_temporary" "${'$'}eta_rootfs" || exit 69
+              ${shellQuote("${APK_MIRROR_BASE_URLS.first()}/v3.24/community")} > "${'$'}cn_temporary/etc/apk/repositories"
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_temporary/usr/local/bin"
+            printf '%s\n' '#!/bin/sh' > "${'$'}cn_temporary/usr/local/bin/cn-apk"
+            printf %s ${shellQuote(apkMirrorScriptBody())} >> "${'$'}cn_temporary/usr/local/bin/cn-apk"
+            "${'$'}cn_busybox" chmod 0755 "${'$'}cn_temporary/usr/local/bin/cn-apk"
+            printf ${shellQuote(markerBody)} > "${'$'}cn_temporary/${AlpineEnvironmentPaths.READY_MARKER}"
+            "${'$'}cn_busybox" chmod 0644 "${'$'}cn_temporary/${AlpineEnvironmentPaths.READY_MARKER}"
+            "${'$'}cn_busybox" rm -rf "${'$'}cn_rootfs"
+            "${'$'}cn_busybox" mv "${'$'}cn_temporary" "${'$'}cn_rootfs" || exit 69
         """.trimIndent()
         val result = InstallerShellRunner.run(
             command = command,
@@ -295,15 +295,15 @@ internal class AlpineEnvironmentInstaller(
         val packages = AGENT_PACKAGES.joinToString(" ")
         val command = """
             mkdir -p /usr/local/bin
-            printf '%s\n' '#!/bin/sh' > /usr/local/bin/eta-apk
-            printf %s ${shellQuote(apkMirrorScriptBody())} >> /usr/local/bin/eta-apk
-            chmod 0755 /usr/local/bin/eta-apk
-            /usr/local/bin/eta-apk install $packages || exit 70
-            cat > /${AlpineEnvironmentPaths.COMMON_TOOLS_MARKER} <<'ETA_TOOLSET_EOF'
+            printf '%s\n' '#!/bin/sh' > /usr/local/bin/cn-apk
+            printf %s ${shellQuote(apkMirrorScriptBody())} >> /usr/local/bin/cn-apk
+            chmod 0755 /usr/local/bin/cn-apk
+            /usr/local/bin/cn-apk install $packages || exit 70
+            cat > /${AlpineEnvironmentPaths.COMMON_TOOLS_MARKER} <<'CN_TOOLSET_EOF'
             alpine=$ALPINE_VERSION
             toolset=${AlpineEnvironmentPaths.TOOLSET_REVISION}
             profiles=agent
-            ETA_TOOLSET_EOF
+            CN_TOOLSET_EOF
             chmod 0644 /${AlpineEnvironmentPaths.COMMON_TOOLS_MARKER}
         """.trimIndent()
         val result = InstallerShellRunner.run(
@@ -418,14 +418,14 @@ internal class AlpineEnvironmentInstaller(
             append("set -u; ")
             append("case \"${'$'}{1:-}\" in ")
             append("install) shift; [ \"${'$'}#\" -gt 0 ] || exit 64; ")
-            append("for eta_apk_mirror in ${APK_MIRROR_BASE_URLS.joinToString(" ")}; do ")
-            append("printf '%s\\n' \"${'$'}eta_apk_mirror/v3.24/main\" \"${'$'}eta_apk_mirror/v3.24/community\" > /etc/apk/repositories || exit 65; ")
+            append("for cn_apk_mirror in ${APK_MIRROR_BASE_URLS.joinToString(" ")}; do ")
+            append("printf '%s\\n' \"${'$'}cn_apk_mirror/v3.24/main\" \"${'$'}cn_apk_mirror/v3.24/community\" > /etc/apk/repositories || exit 65; ")
             append("if apk update && apk add --no-cache \"${'$'}@\"; then exit 0; fi; ")
             append("done; exit 1;; ")
-            append("update) for eta_apk_mirror in ${APK_MIRROR_BASE_URLS.joinToString(" ")}; do ")
-            append("printf '%s\\n' \"${'$'}eta_apk_mirror/v3.24/main\" \"${'$'}eta_apk_mirror/v3.24/community\" > /etc/apk/repositories || exit 65; ")
+            append("update) for cn_apk_mirror in ${APK_MIRROR_BASE_URLS.joinToString(" ")}; do ")
+            append("printf '%s\\n' \"${'$'}cn_apk_mirror/v3.24/main\" \"${'$'}cn_apk_mirror/v3.24/community\" > /etc/apk/repositories || exit 65; ")
             append("apk update && exit 0; done; exit 1;; ")
-            append("*) echo \"usage: eta-apk install PACKAGE... | update\" >&2; exit 64;; esac")
+            append("*) echo \"usage: cn-apk install PACKAGE... | update\" >&2; exit 64;; esac")
         }
 
         internal fun artifactForAbis(abis: List<String>): VerifiedArtifact? =
@@ -488,7 +488,7 @@ internal object InstallerShellRunner {
             linuxRootfsPath = linuxRootfsPath,
         ) ?: return@runInterruptible InstallerCommandResult(exitCode = -1, output = "")
         val output = ByteArrayOutputStream()
-        val reader = thread(name = "eta-alpine-installer-output", isDaemon = true) {
+        val reader = thread(name = "cn-alpine-installer-output", isDaemon = true) {
             runCatching {
                 process.inputStream.use { input ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
