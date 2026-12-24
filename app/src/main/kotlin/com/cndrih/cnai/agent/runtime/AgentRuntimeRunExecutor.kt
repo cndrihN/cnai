@@ -400,6 +400,7 @@ internal class AgentRuntimeRunExecutor(
             val extraSystemContext = listOfNotNull(
                 projectContext?.buildSystemGuidance()?.takeIf { it.isNotBlank() },
                 scheduledRunContext?.buildSystemGuidance()?.takeIf { it.isNotBlank() },
+                mcpSnapshot.modelGuidance(),
             ).joinToString("\n\n")
 
             val forkHistoryProviderRef = AtomicReference<() -> List<AgentModelClient.ConversationMessage>> {

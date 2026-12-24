@@ -42,7 +42,10 @@ internal class UbuntuEnvironmentInstaller(
             listOf("usr/bin/java", "usr/bin/javac", "usr/local/bin/gradle", "usr/bin/git", "usr/bin/node",
                 "usr/bin/gcc", "usr/bin/clang", "usr/bin/cmake", "usr/bin/ninja", "usr/bin/adb", "usr/bin/apktool",
                 "usr/bin/dig", "usr/bin/ping", "usr/bin/lsof", "usr/bin/nc", "usr/bin/socat",
-                "usr/bin/tree", "usr/bin/htop", "usr/bin/strace", "usr/bin/tcpdump")
+                "usr/bin/tree", "usr/bin/htop", "usr/bin/strace", "usr/bin/tcpdump",
+                "usr/bin/gh", "usr/bin/ssh", "usr/bin/sftp", "usr/bin/ftp", "usr/bin/lftp",
+                "usr/bin/smbclient", "usr/sbin/mount.cifs", "usr/bin/nmap", "usr/bin/mtr",
+                "usr/bin/iperf3")
                 .all { hasRootfsEntry(it) },
         desktopReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER), "version", DESKTOP_REVISION) &&
             listOf("usr/bin/tigervncserver", "usr/bin/websockify", "usr/bin/startxfce4", "usr/bin/dbus-launch")
@@ -349,7 +352,7 @@ internal class UbuntuEnvironmentInstaller(
         onProgress(UbuntuInstallProgress("Installing Java, Gradle and Ubuntu command-line tools"))
         writeRuntimeHelpers(rootfs)
         val command = "/usr/local/bin/cn-apt install " + AGENT_PACKAGES.joinToString(" ") +
-            " && /usr/local/bin/cnai-install-gradle"
+            " && /usr/local/bin/cn-apt install-gh && /usr/local/bin/cnai-install-gradle"
         val result = InstallerShellRunner.run(
             command = command,
             timeoutSeconds = 2_400,
@@ -420,11 +423,21 @@ internal class UbuntuEnvironmentInstaller(
             apt-get -o Acquire::Retries=2 update
             apt-get -o Acquire::Retries=2 install -y --no-install-recommends "§@"
             ;;
+          install-gh)
+            mkdir -p /etc/apt/keyrings /etc/apt/sources.list.d
+            curl -fsSL --retry 3 --retry-delay 2 https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+              -o /etc/apt/keyrings/githubcli-archive-keyring.gpg
+            chmod 0644 /etc/apt/keyrings/githubcli-archive-keyring.gpg
+            printf 'deb [arch=%s signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\n' "$(dpkg --print-architecture)" \
+              > /etc/apt/sources.list.d/github-cli.list
+            apt-get -o Acquire::Retries=2 update
+            apt-get install -y --no-install-recommends gh
+            ;;
           update)
             apt-get -o Acquire::Retries=2 update
             ;;
           *)
-            echo "usage: cn-apt install PACKAGE... | update" >&2
+            echo "usage: cn-apt install PACKAGE... | install-gh | update" >&2
             exit 64
             ;;
         esac
@@ -437,6 +450,8 @@ internal class UbuntuEnvironmentInstaller(
             CNAI's embedded Ubuntu includes the Android SDK command-line build chain:
               ANDROID_HOME=/opt/android-sdk
               sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8, android.jar (API 37.2)
+              GitHub CLI (gh) from GitHub's official APT repository
+              SSH/SCP/SFTP, FTP/FTPS, SMB/CIFS and network diagnostic clients
 
             Google's Linux build-tools binaries are x86-64 only, so native tools are run
             through qemu-user on ARM64. Java tools (sdkmanager, apksigner, d8,
@@ -452,20 +467,21 @@ internal class UbuntuEnvironmentInstaller(
             Source checkout helper: run cnai-checkout for the CNAI repository.
             NOTICE
         """.trimIndent() + "\n"
-        private const val TOOLSET_REVISION = "3"
+        private const val TOOLSET_REVISION = "4"
         private const val DESKTOP_REVISION = "2"
         private val installMutex = Mutex()
         private val AGENT_PACKAGES = listOf(
             "adb", "apktool", "bash", "bash-completion", "binutils", "build-essential",
-            "ca-certificates", "clang", "cmake", "coreutils", "curl", "diffutils", "dnsutils",
-            "fd-find", "file", "findutils", "gawk", "git", "grep", "gzip", "htop",
-            "iproute2", "iputils-ping", "jq", "less", "libc6-dev", "lsof", "nano",
-            "net-tools", "netcat-openbsd", "openjdk-21-jdk-headless", "openssh-client",
-            "patch", "pkg-config", "procps", "psmisc", "python3", "python3-pip",
-            "python3-venv", "ripgrep", "rsync", "sed", "socat", "sqlite3", "strace",
-            "tar", "tcpdump", "telnet", "traceroute", "tree", "unzip", "util-linux",
-            "vim-tiny", "wget", "whois", "xz-utils", "zip", "zstd", "ninja-build",
-            "nodejs", "npm",
+            "ca-certificates", "cifs-utils", "clang", "cmake", "coreutils", "curl",
+            "diffutils", "dnsutils", "fd-find", "file", "findutils", "gawk", "git",
+            "git-lfs", "grep", "gzip", "htop", "iperf3", "iproute2", "iputils-ping",
+            "jq", "less", "libc6-dev", "lftp", "lsof", "mtr-tiny", "nano", "net-tools",
+            "netcat-openbsd", "nfs-common", "nmap", "nodejs", "npm", "openjdk-21-jdk-headless",
+            "openssh-client", "patch", "pkg-config", "procps", "psmisc", "python3",
+            "python3-pip", "python3-venv", "ripgrep", "rsync", "sed", "smbclient",
+            "socat", "sqlite3", "strace", "tar", "tcpdump", "telnet", "tnftp",
+            "traceroute", "tree", "unzip", "util-linux", "vim-tiny", "wget", "whois",
+            "xz-utils", "zip", "zstd", "ninja-build",
         )
         private val DESKTOP_PACKAGES = listOf(
             "xfce4", "xfce4-terminal", "dbus-x11", "tigervnc-standalone-server",

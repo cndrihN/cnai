@@ -191,7 +191,7 @@ internal data class TerminalExecutionContext(
             val found = commands.filterValues { relative ->
                 Files.exists(File(rootfs, relative).toPath(), LinkOption.NOFOLLOW_LINKS)
             }.keys
-            if (found.isEmpty()) null else "$group=\${found.joinToString(",")}"
+            if (found.isEmpty()) null else "$group=${found.joinToString(",")}"
         }
         if (available.isEmpty()) return null
         return buildString {

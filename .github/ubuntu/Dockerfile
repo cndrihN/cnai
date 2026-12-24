@@ -16,15 +16,23 @@ RUN test "$(dpkg --print-architecture)" = "arm64" \
     && . /etc/os-release && test "$VERSION_ID" = "26.04" \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
-       adb apktool bash bash-completion binutils build-essential ca-certificates clang cmake \
+       adb apktool bash bash-completion binutils build-essential ca-certificates cifs-utils clang cmake \
        coreutils curl dbus dbus-x11 diffutils dnsutils fd-find file findutils fonts-dejavu-core \
-       gawk git grep gzip htop iproute2 iputils-ping jq less libc6-amd64-cross libgcc-s1-amd64-cross \
-       locales lsof nano net-tools netcat-openbsd ninja-build novnc openjdk-21-jdk-headless \
-       openssh-client patch pkg-config procps psmisc python3 python3-pip python3-venv qemu-user \
-       nodejs npm ripgrep rsync sed socat sqlite3 strace sudo tar tcpdump telnet traceroute tree \
-       tigervnc-standalone-server unzip util-linux vim-tiny websockify wget whois xfce4 \
-       xfce4-terminal xfonts-base x11-xserver-utils xz-utils zip zstd \
-    && mkdir -p /etc/apt/apt.conf.d /usr/local/bin /root/.vnc /workspace /opt \
+       gawk git git-lfs grep gzip htop iperf3 iproute2 iputils-ping jq less lftp libc6-amd64-cross \
+       libgcc-s1-amd64-cross locales lsof mtr-tiny nano net-tools netcat-openbsd nfs-common nmap \
+       ninja-build novnc openjdk-21-jdk-headless openssh-client patch pkg-config procps psmisc \
+       python3 python3-pip python3-venv qemu-user nodejs npm ripgrep rsync sed smbclient socat \
+       sqlite3 strace sudo tar tcpdump telnet tigervnc-standalone-server tnftp traceroute tree \
+       unzip util-linux vim-tiny websockify wget whois xfce4 xfce4-terminal xfonts-base \
+       x11-xserver-utils xz-utils zip zstd \
+    && mkdir -p /etc/apt/apt.conf.d /etc/apt/keyrings /usr/local/bin /root/.vnc /workspace /opt \
+    && curl -fsSL --retry 3 --retry-delay 2 https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+       -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+    && chmod 0644 /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+    && printf 'deb [arch=%s signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\\n' "$(dpkg --print-architecture)" \
+       > /etc/apt/sources.list.d/github-cli.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends gh \
     && printf 'APT::Sandbox::User "root";\nAcquire::Retries "2";\nAcquire::http::Pipeline-Depth "0";\n' \
        > /etc/apt/apt.conf.d/99cnai-rootless \
     && printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d \
