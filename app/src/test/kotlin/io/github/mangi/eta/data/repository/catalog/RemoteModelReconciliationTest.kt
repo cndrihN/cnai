@@ -87,6 +87,29 @@ class RemoteModelReconciliationTest {
     }
 
     @Test
+    fun remoteDerivedContextWindowRefreshesWhileManualOverrideRemainsPinned() {
+        val modelId = "qwen/qwen4-35b-a3b"
+        val initiallyInferred = model("local", modelId, ModelSource.REMOTE).copy(
+            contextWindow = 262_144,
+            contextWindowOverride = 262_144,
+        )
+        val authoritative = model("remote", modelId, ModelSource.REMOTE).copy(contextWindow = 1_048_576)
+        val adopted = setOf(modelId)
+
+        val refreshed = reconcileRemoteModels(
+            listOf(initiallyInferred), listOf(authoritative), adopted, ProviderAuthModes.API_KEY,
+        )
+        assertEquals(initiallyInferred.id, refreshed.models.single().id)
+        assertEquals(1_048_576, refreshed.models.single().effectiveContextWindow)
+
+        val manuallyConfigured = initiallyInferred.copy(contextWindowOverride = 64_000)
+        val preserved = reconcileRemoteModels(
+            listOf(manuallyConfigured), listOf(authoritative), adopted, ProviderAuthModes.API_KEY,
+        )
+        assertEquals(64_000, preserved.models.single().effectiveContextWindow)
+    }
+
+    @Test
     fun validEmptyAccountCatalogRemovesAutomaticModelsButNotManualConfiguration() {
         val existing = listOf(
             model("catalog", "catalog", ModelSource.CATALOG),

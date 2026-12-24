@@ -150,9 +150,20 @@ internal object RemoteModelFetcher {
             ProviderCredentialRepository.accessToken(providerId, authMode, controller, rejected)
     }
 
-    internal fun parseOpenAiModels(body: String): List<Model> =
-        modelArray(body, "data").map { element ->
-            element.jsonObjectOrNull()?.toModel(defaultOwnedBy = null)
+    internal fun parseOpenAiModels(
+        body: String,
+        entryFilter: (JsonObject) -> Boolean = { true },
+    ): List<Model> =
+        modelArray(body, "data").mapNotNull { element ->
+            val entry = element.jsonObjectOrNull()
+                ?: error(
+                    AppStrings.get(
+                        R.string.repo_err_provider_catalog_invalid_entry,
+                        "服务商模型目录包含无效模型项",
+                    ),
+                )
+            if (!entryFilter(entry)) return@mapNotNull null
+            entry.toModel(defaultOwnedBy = null)
                 ?: error(
                     AppStrings.get(
                         R.string.repo_err_provider_catalog_invalid_entry,
@@ -246,12 +257,13 @@ internal object RemoteModelFetcher {
                 AndroidAgentLogger.info("Provider catalog skipped unsupported protocols: count=$count")
             }
             else -> {
-                val enriched = OfficialModelCatalog.enrich(provider, parseOpenAiModels(body))
-                if (ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA) {
-                    NvidiaModelCapabilities.enrich(enriched)
-                } else {
-                    enriched
-                }
+                val isNvidia = ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA
+                val parsed = parseOpenAiModels(
+                    body,
+                    entryFilter = if (isNvidia) NvidiaModelCapabilities::isChatCompletionsEntry else { _ -> true },
+                )
+                val enriched = OfficialModelCatalog.enrich(provider, parsed)
+                if (isNvidia) NvidiaModelCapabilities.enrich(enriched) else enriched
             }
         }
     }
@@ -392,10 +404,11 @@ internal object RemoteModelFetcher {
             outputModalities = stringList("output_modalities", "outputModalities")
                 ?: architecture?.stringList("output_modalities", "outputModalities")
                 ?: emptyList(),
-            attachment = boolean("attachment", "vision", "supports_image_in"),
-            toolCall = boolean("tool_call", "toolCall", "tools")
+            attachment = boolean("attachment", "vision", "supports_image_in")
+                ?: isVisionModelType().takeIf { it },
+            toolCall = boolean("tool_call", "toolCall", "tools", "supports_tools")
                 ?: supportedParameters.supportsAny("tools"),
-            reasoning = boolean("reasoning", "thinking", "supports_reasoning")
+            reasoning = boolean("reasoning", "thinking", "supports_reasoning", "supports_thinking")
                 ?: supportedParameters.supportsAny(
                     "reasoning",
                     "reasoning_effort",
@@ -408,7 +421,7 @@ internal object RemoteModelFetcher {
                 metadata = reasoningMetadata,
                 supportedParameters = supportedParameters,
             ),
-            structuredOutput = boolean("structured_output", "structuredOutput")
+            structuredOutput = boolean("structured_output", "structuredOutput", "supports_structured_output")
                 ?: supportedParameters.supportsAny("structured_outputs", "response_format"),
             supportsTemperature = boolean("supports_temperature", "supportsTemperature")
                 ?: supportedParameters.supportsAny("temperature"),
@@ -548,10 +561,10 @@ internal object RemoteModelFetcher {
             "supports_image_in",
             "supports_video_in",
         )
-        if (capabilityNames.none(::containsKey)) return emptyList()
+        if (capabilityNames.none(::containsKey) && !isVisionModelType()) return emptyList()
         return buildList {
             add(Model.TEXT_MODALITY)
-            if (boolean("attachment", "vision", "supports_image_in") == true) {
+            if (boolean("attachment", "vision", "supports_image_in") == true || isVisionModelType()) {
                 add(Model.IMAGE_MODALITY)
             }
             if (boolean("supports_video_in") == true) {
@@ -559,6 +572,12 @@ internal object RemoteModelFetcher {
             }
         }
     }
+
+    /** NVIDIA's hosted /models declares multimodal models with `model_type: "vlm"`. */
+    private fun JsonObject.isVisionModelType(): Boolean =
+        string("model_type", "modelType")?.trim()?.lowercase() in VISION_MODEL_TYPES
+
+    private val VISION_MODEL_TYPES = setOf("vlm", "vision-language", "multimodal", "vision")
 
     private fun JsonElement.jsonObjectOrNull(): JsonObject? =
         this as? JsonObject

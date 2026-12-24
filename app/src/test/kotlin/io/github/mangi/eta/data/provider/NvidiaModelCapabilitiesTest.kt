@@ -3,6 +3,8 @@ package io.github.mangi.eta.data.provider
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelSource
 import io.github.mangi.eta.data.model.ReasoningEffort
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -167,10 +169,13 @@ class NvidiaModelCapabilitiesTest {
         val models = listOf(
             "nvidia/nemotron-3.5-super-120b-a12b",
             "nvidia/gliner-pii",
+            "fastino/gliner2-pii",
             "nvidia/nemoguard-contentsafety",
             "nvidia/nemotron-nano-12b-v2-vl",
             "nvidia/riva-translate",
             "nvidia/llama-3.2-nv-embedqa-1b-v2",
+            "nvidia/nvclip",
+            "nvidia/nemotron-3.5-decision-8b",
             "snowflake/arctic-embed-l",
             "perplexity-ai/pplx-decider-v1.3",
         ).map { Model(id = it, modelId = it, displayName = it, source = ModelSource.REMOTE) }
@@ -182,5 +187,72 @@ class NvidiaModelCapabilitiesTest {
             ),
             NvidiaModelCapabilities.enrich(models).map { it.modelId },
         )
+    }
+
+    @Test
+    fun supportedEndpointsGateExcludesNonChatCompletionsOnlyModels() {
+        fun entry(json: String) = Json.parseToJsonElement(json).jsonObject
+
+        assertTrue(NvidiaModelCapabilities.isChatCompletionsEntry(entry("""{"id":"plain"}""")))
+        assertTrue(
+            NvidiaModelCapabilities.isChatCompletionsEntry(
+                entry("""{"supported_endpoints":["/v1/chat/completions"]}"""),
+            ),
+        )
+        assertTrue(
+            NvidiaModelCapabilities.isChatCompletionsEntry(
+                entry("""{"supported_endpoints":[]}"""),
+            ),
+        )
+        assertFalse(
+            NvidiaModelCapabilities.isChatCompletionsEntry(
+                entry("""{"supported_endpoints":["/v1/decisions","/v1/systemone"]}"""),
+            ),
+        )
+    }
+
+    @Test
+    fun explicitReasoningAndVisionMetadataProduceUsableCapabilities() {
+        val enriched = NvidiaModelCapabilities.enrich(
+            Model(
+                id = "kimi",
+                modelId = "moonshotai/kimi-k3.1-pro",
+                displayName = "Kimi K3.1 Pro",
+                source = ModelSource.REMOTE,
+                contextWindow = 1_048_576,
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                attachment = true,
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+            ),
+        )
+
+        assertEquals(1_048_576, enriched.contextWindow)
+        assertTrue(enriched.supportsVision)
+        assertFalse(enriched.isKnownTextOnly)
+        assertTrue(enriched.supportsTools)
+        assertTrue(enriched.supportsReasoning)
+        assertTrue(enriched.structuredOutput == true)
+        val capabilities = requireNotNull(enriched.reasoningCapabilities)
+        assertTrue(capabilities.canDisable)
+        assertEquals(ReasoningEffort.DEFAULT, capabilities.defaultEffort)
+    }
+
+    @Test
+    fun inferredReasoningFamiliesAlsoExposeDefaultReasoningControls() {
+        val enriched = NvidiaModelCapabilities.enrich(
+            Model(
+                id = "laguna",
+                modelId = "poolside/laguna-xs-2.1",
+                displayName = "Laguna XS 2.1",
+                source = ModelSource.REMOTE,
+            ),
+        )
+
+        assertTrue(enriched.supportsReasoning)
+        val capabilities = requireNotNull(enriched.reasoningCapabilities)
+        assertTrue(capabilities.canDisable)
+        assertEquals(ReasoningEffort.DEFAULT, capabilities.defaultEffort)
     }
 }

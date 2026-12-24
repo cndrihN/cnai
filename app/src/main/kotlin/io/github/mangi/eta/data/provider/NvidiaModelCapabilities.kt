@@ -3,6 +3,9 @@ package io.github.mangi.eta.data.provider
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ReasoningEffort
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * NVIDIA's hosted NIM model list is an OpenAI-compatible discovery response and commonly
@@ -11,7 +14,7 @@ import io.github.mangi.eta.data.model.ReasoningEffort
  */
 internal object NvidiaModelCapabilities {
     private val nonChatMarkers = listOf(
-        "gliner-pii",
+        "gliner",
         "nemoguard",
         "jailbreak-detect",
         "safety-guard",
@@ -19,6 +22,8 @@ internal object NvidiaModelCapabilities {
         "riva-translate",
         "embed",
         "rerank",
+        "nvclip",
+        "decision",
         "pplx-decider",
         "text-to-speech",
         "speech-to-text",
@@ -37,6 +42,21 @@ internal object NvidiaModelCapabilities {
         return id.isNotEmpty() && nonChatMarkers.none(id::contains)
     }
 
+    /**
+     * NVIDIA declares non-chat endpoints on some catalog entries, e.g.
+     * `["/v1/decisions", "/v1/systemone"]`. Only expose models that declare
+     * chat completions, or that do not restrict endpoints at all.
+     */
+    fun isChatCompletionsEntry(entry: JsonObject): Boolean {
+        val endpoints = entry["supported_endpoints"] as? JsonArray ?: return true
+        val declared = endpoints.asSequence()
+            .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+        return declared.isEmpty() ||
+            declared.any { it == "/v1/chat/completions" || it.endsWith("/chat/completions") }
+    }
+
     fun enrich(models: List<Model>): List<Model> =
         models.asSequence()
             .filter { isChatCatalogModel(it.modelId) }
@@ -45,13 +65,17 @@ internal object NvidiaModelCapabilities {
 
     fun enrich(model: Model): Model {
         val id = model.modelId.trim().lowercase()
-        val supportsVisionByFamily = visionMarkers.any(id::contains) || id.startsWith("z-ai/glm-5.3-flash")
+        val supportsVisionByFamily = visionMarkers.any(id::contains) ||
+            model.supportsVision ||
+            id.startsWith("z-ai/glm-5.3-flash")
         val qwenThinking = isQwenThinkingModel(id)
+        val glm53 = id.startsWith("z-ai/glm-5.3")
         val supportsReasoningByFamily = qwenThinking ||
             id == "poolside/laguna-xs-2.1" ||
             id == "stepfun-ai/step-5-preview" ||
             id.startsWith("thinkingmachines/inkling-2-") ||
-            id.startsWith("z-ai/glm-5.3")
+            glm53
+        val supportsReasoning = model.reasoning ?: supportsReasoningByFamily
         val reasoningCapabilities = when {
             model.reasoning == false -> null
             model.reasoningCapabilities != null -> model.reasoningCapabilities
@@ -60,7 +84,7 @@ internal object NvidiaModelCapabilities {
                 defaultEnabled = true,
                 defaultEffort = ReasoningEffort.DEFAULT,
             )
-            id.startsWith("z-ai/glm-5.3") -> ModelReasoningCapabilities(
+            glm53 -> ModelReasoningCapabilities(
                 supportedEfforts = listOf(
                     ReasoningEffort.LOW,
                     ReasoningEffort.HIGH,
@@ -69,6 +93,11 @@ internal object NvidiaModelCapabilities {
                 defaultEffort = ReasoningEffort.MAX,
                 defaultEnabled = true,
                 mandatory = true,
+            )
+            supportsReasoning -> ModelReasoningCapabilities(
+                canDisable = true,
+                defaultEnabled = true,
+                defaultEffort = ReasoningEffort.DEFAULT,
             )
             else -> null
         }
@@ -88,7 +117,7 @@ internal object NvidiaModelCapabilities {
             // The hosted NIM chat-completions endpoint supports OpenAI function tools.
             // Keep an explicit catalog false value, but enable tools when /models has no detail.
             toolCall = model.toolCall ?: true,
-            reasoning = model.reasoning ?: supportsReasoningByFamily,
+            reasoning = supportsReasoning,
             reasoningCapabilities = reasoningCapabilities,
         )
     }

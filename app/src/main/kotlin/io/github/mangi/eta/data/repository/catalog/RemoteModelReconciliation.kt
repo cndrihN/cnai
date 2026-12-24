@@ -36,10 +36,12 @@ internal fun reconcileRemoteModels(
             when {
                 remote != null -> {
                     consumed += key
+                    // 与目录值相同的覆盖值来自上次同步的远端/推断窗口，需要随新目录刷新；
+                    // 仅保留用户明确设置的、与目录值不同的手动覆盖。
                     // Codex 账号目录可以声明不同于公共 API 预设的窗口；预填值不能覆盖它。
                     val configuredWindow = stored.contextWindowOverride.takeUnless {
-                        authMode == ProviderAuthModes.OPENAI_CHATGPT && stored.source == ModelSource.CATALOG &&
-                            it == stored.contextWindow
+                        it == stored.contextWindow ||
+                            (authMode == ProviderAuthModes.OPENAI_CHATGPT && stored.source == ModelSource.CATALOG)
                     }
                     add(remote.copy(
                         id = stored.id,

@@ -5,7 +5,6 @@ import io.github.mangi.eta.agent.auth.ProviderCredentialBinding
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
-import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.provider.BuiltinProviders
 import java.net.InetSocketAddress
@@ -14,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,19 +51,7 @@ class NvidiaRemoteModelCatalogHttpTest {
                 apiKey = apiKey,
                 isBuiltIn = true,
             )
-            val noOAuth = object : RemoteModelFetcher.Credentials {
-                override fun binding(providerId: String, authMode: String): ProviderCredentialBinding =
-                    error("API-key NVIDIA providers must not read OAuth bindings")
-                override fun isCurrent(binding: ProviderCredentialBinding): Boolean =
-                    error("API-key NVIDIA providers must not read OAuth state")
-                override fun accessToken(
-                    providerId: String,
-                    authMode: String,
-                    controller: AgentRunController,
-                    rejected: String?,
-                ): String = error("API-key NVIDIA providers must not request OAuth tokens")
-            }
-            val result = RemoteModelFetcher.fetchCatalog(provider, OkHttpClient(), noOAuth).getOrThrow()
+            val result = RemoteModelFetcher.fetchCatalog(provider, OkHttpClient(), noOAuthCredentials()).getOrThrow()
 
             assertEquals(
                 listOf(
@@ -94,5 +82,86 @@ class NvidiaRemoteModelCatalogHttpTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test
+    fun hostedNvidiaMetadataFieldsAreDetectedAndNonChatEndpointsAreExcluded() = runBlocking {
+        val body = """{"object":"list","data":[
+          {"id":"moonshotai/kimi-k3.1-pro","owned_by":"moonshotai","context_window":1048576,
+           "model_type":"vlm","supports_structured_output":true,"supports_thinking":true,"supports_tools":true},
+          {"id":"qwen/qwen4-35b-a3b","owned_by":"qwen","context_window":1048576,
+           "model_type":"vlm","supports_structured_output":true,"supports_thinking":true,"supports_tools":true},
+          {"id":"nvidia/nemotron-3.5-decision-8b","owned_by":"nvidia",
+           "supported_endpoints":["/v1/decisions","/v1/systemone"]},
+          {"id":"fastino/gliner2-pii","owned_by":"fastino"},
+          {"id":"nvidia/nvclip","owned_by":"nvidia"},
+          {"id":"nvidia/tool-disabled-chat","owned_by":"nvidia","supports_tools":false}
+        ]}"""
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/models") { exchange ->
+            val bytes = body.toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+            exchange.close()
+        }
+        server.start()
+        try {
+            val provider = OpenAiCompatibleProviderSetting(
+                id = BuiltinProviders.NVIDIA_ID,
+                name = "NVIDIA",
+                baseUrl = "http://127.0.0.1:${server.address.port}/v1",
+                sourceType = ProviderSourceTypes.NVIDIA,
+                apiKey = "nvidia-fixture-api-key",
+                isBuiltIn = true,
+            )
+            val result = RemoteModelFetcher.fetchCatalog(provider, OkHttpClient(), noOAuthCredentials()).getOrThrow()
+
+            assertEquals(
+                listOf(
+                    "moonshotai/kimi-k3.1-pro",
+                    "qwen/qwen4-35b-a3b",
+                    "nvidia/tool-disabled-chat",
+                ),
+                result.models.map { it.modelId },
+            )
+
+            val kimi = result.models[0]
+            assertEquals(1_048_576, kimi.effectiveContextWindow)
+            assertTrue(kimi.supportsVision)
+            assertFalse(kimi.isKnownTextOnly)
+            assertTrue(kimi.inputModalities.contains(Model.IMAGE_MODALITY))
+            assertEquals(true, kimi.attachment)
+            assertTrue(kimi.supportsTools)
+            assertTrue(kimi.supportsReasoning)
+            assertEquals(true, kimi.structuredOutput)
+            assertNotNull(kimi.reasoningCapabilities)
+            assertTrue(requireNotNull(kimi.reasoningCapabilities).canDisable)
+
+            val qwen = result.models[1]
+            assertEquals(1_048_576, qwen.effectiveContextWindow)
+            assertTrue(qwen.supportsVision)
+            assertFalse(qwen.isKnownTextOnly)
+            assertTrue(qwen.supportsReasoning)
+            assertNotNull(qwen.reasoningCapabilities)
+
+            assertFalse(result.models[2].supportsTools)
+            assertNull(result.models[2].contextWindow)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    private fun noOAuthCredentials() = object : RemoteModelFetcher.Credentials {
+        override fun binding(providerId: String, authMode: String): ProviderCredentialBinding =
+            error("API-key NVIDIA providers must not read OAuth bindings")
+        override fun isCurrent(binding: ProviderCredentialBinding): Boolean =
+            error("API-key NVIDIA providers must not read OAuth state")
+        override fun accessToken(
+            providerId: String,
+            authMode: String,
+            controller: AgentRunController,
+            rejected: String?,
+        ): String = error("API-key NVIDIA providers must not request OAuth tokens")
     }
 }
