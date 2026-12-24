@@ -201,6 +201,7 @@ class SubagentTest {
                 memoryContext = AgentMemoryContext.DISABLED,
                 rootAvailable = true,
                 executionContext = null,
+                visibleToolNames = request!!.tools.map { it.name }.toSet(),
             )
             val actualSystemMessages = request!!.messages.filterIsInstance<AgentMessage.System>()
             assertEquals(expectedSystemMessages, actualSystemMessages)
