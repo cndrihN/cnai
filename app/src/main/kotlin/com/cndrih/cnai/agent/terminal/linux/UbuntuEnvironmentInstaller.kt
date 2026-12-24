@@ -51,7 +51,13 @@ internal class UbuntuEnvironmentInstaller(
                 "opt/gradle-9.9.4/bin/gradle",
                 "usr/bin/7zz", "usr/bin/pdfinfo", "usr/bin/pdftotext", "usr/bin/qpdf",
                 "usr/bin/gs", "usr/bin/yq", "usr/bin/xml", "usr/bin/dos2unix",
-                "usr/bin/lz4", "usr/bin/brotli", "usr/bin/pigz", "usr/bin/cpio")
+                "usr/bin/lz4", "usr/bin/brotli", "usr/bin/pigz", "usr/bin/cpio",
+                "usr/bin/soffice", "usr/bin/ffmpeg", "usr/bin/ffprobe", "usr/bin/mediainfo",
+                "usr/bin/mdb-tables", "usr/bin/mdb-export", "usr/bin/mdb-schema",
+                "usr/bin/sox", "usr/bin/flac", "usr/bin/oggenc", "usr/bin/opusenc",
+                "usr/lib/python3/dist-packages/docx", "usr/lib/python3/dist-packages/openpyxl",
+                "usr/lib/python3/dist-packages/xlrd", "usr/lib/python3/dist-packages/pptx",
+                "usr/lib/python3/dist-packages/odf", "usr/lib/python3/dist-packages/pandas")
                 .all { hasRootfsEntry(it) },
         desktopReady = markerMatches(File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER), "version", DESKTOP_REVISION) &&
             listOf("usr/bin/tigervncserver", "usr/bin/websockify", "usr/bin/startxfce4", "usr/bin/dbus-launch")
@@ -493,6 +499,10 @@ internal class UbuntuEnvironmentInstaller(
               sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8, android.jar (API 37.2)
               GitHub CLI (gh) from GitHub's official APT repository
               OpenJDK 21 (ARM64), Gradle 9.9.4 and Kotlin CLI 2.4.21 (kotlinc/kotlin/kapt)
+              Office files: DOC/DOCX/ODT/RTF, XLS/XLSX/XLSM/ODS/CSV and PPT/PPTX/ODP
+              Office tooling: LibreOffice Writer/Calc/Impress/Base and Python docx/openpyxl/xlrd/pptx/odf/pandas
+              Access MDB: mdbtools (mdb-tables/schema/export/json/sql/import; import support is format-limited)
+              Media: FFmpeg/ffprobe, MediaInfo, SoX, FLAC, Ogg/Vorbis, Opus and MP3 tools
               File tools: 7zz, file, jq/yq, XMLStarlet, PDF utilities, qpdf, tar/zip and compression tools
               SSH/SCP/SFTP, FTP/FTPS, SMB/CIFS and network diagnostic clients
 
@@ -510,23 +520,27 @@ internal class UbuntuEnvironmentInstaller(
             Source checkout helper: run cnai-checkout for the CNAI repository.
             NOTICE
         """.trimIndent() + "\n"
-        private const val TOOLSET_REVISION = "5"
+        private const val TOOLSET_REVISION = "6"
         private const val DESKTOP_REVISION = "2"
         private val installMutex = Mutex()
         private val AGENT_PACKAGES = listOf(
             "7zip", "adb", "apktool", "bash", "bash-completion", "binutils", "brotli",
             "build-essential", "bzip2", "ca-certificates", "cifs-utils", "clang", "cmake",
             "coreutils", "cpio", "curl", "diffutils", "dos2unix", "dnsutils", "fd-find",
-            "file", "findutils", "gawk", "ghostscript", "git", "git-lfs", "grep", "gzip",
-            "htop", "iperf3", "iproute2", "iputils-ping", "jq", "less", "libc6-dev",
-            "lftp", "lz4", "lsof", "moreutils", "mtr-tiny", "nano", "net-tools",
+            "ffmpeg", "file", "findutils", "flac", "gawk", "ghostscript", "git", "git-lfs",
+            "grep", "gzip", "htop", "iperf3", "iproute2", "iputils-ping", "jq", "lame",
+            "less", "libc6-dev", "libreoffice-base", "libreoffice-calc", "libreoffice-impress",
+            "libreoffice-java-common", "libreoffice-writer", "lftp", "lz4", "lsof",
+            "mdbtools", "mediainfo", "moreutils", "mtr-tiny", "nano", "net-tools",
             "netcat-openbsd", "nfs-common", "nmap", "nodejs", "npm", "openjdk-21-jdk-headless",
-            "openssh-client", "patch", "poppler-utils", "pigz", "pkg-config",
-            "procps", "psmisc", "python3", "python3-pip", "python3-venv", "qpdf",
-            "rename", "ripgrep", "rsync", "sed", "smbclient", "socat", "sqlite3",
-            "strace", "tar", "tcpdump", "telnet", "tnftp", "traceroute", "tree",
-            "unzip", "util-linux", "vim-tiny", "wget", "whois", "xmlstarlet", "xxd",
-            "xz-utils", "yq", "zip", "zstd", "ninja-build",
+            "openssh-client", "opus-tools", "patch", "poppler-utils", "pigz", "pkg-config",
+            "procps", "psmisc", "python3", "python3-docx", "python3-odf", "python3-openpyxl",
+            "python3-pandas", "python3-pip", "python3-pptx", "python3-venv", "python3-xlrd",
+            "python3-xlwt", "qpdf", "rename", "ripgrep", "rsync", "sed", "smbclient",
+            "socat", "sox", "sqlite3", "strace", "tar", "tcpdump", "telnet", "tnftp",
+            "traceroute", "tree", "unzip", "util-linux", "vorbis-tools", "vim-tiny",
+            "wget", "whois", "xmlstarlet", "xxd", "xz-utils", "yq", "zip", "zstd",
+            "ninja-build",
         )
         private val DESKTOP_PACKAGES = listOf(
             "xfce4", "xfce4-terminal", "dbus-x11", "tigervnc-standalone-server",

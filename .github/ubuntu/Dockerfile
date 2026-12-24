@@ -20,13 +20,15 @@ RUN test "$(dpkg --print-architecture)" = "arm64" \
     && apt-get install -y --no-install-recommends \
        7zip adb apktool bash bash-completion binutils brotli build-essential bzip2 ca-certificates \
        cifs-utils clang cmake coreutils cpio curl dbus dbus-x11 diffutils dnsutils dos2unix \
-       fd-find file findutils fonts-dejavu-core gawk ghostscript git git-lfs grep gzip htop \
-       iperf3 iproute2 iputils-ping jq less lftp libc6-amd64-cross libgcc-s1-amd64-cross \
-       locales lsof lz4 moreutils mtr-tiny nano net-tools netcat-openbsd nfs-common nmap \
-       ninja-build novnc openjdk-21-jdk-headless openssh-client patch pigz pkg-config \
-       poppler-utils procps psmisc python3 python3-pip python3-venv qemu-user qpdf rename \
-       nodejs npm ripgrep rsync sed smbclient socat sqlite3 strace sudo tar tcpdump telnet \
-       tigervnc-standalone-server tnftp traceroute tree unzip util-linux vim-tiny websockify \
+       fd-find ffmpeg file findutils flac fonts-dejavu-core gawk ghostscript git git-lfs grep gzip htop \
+       iperf3 iproute2 iputils-ping jq lame less lftp libc6-amd64-cross libgcc-s1-amd64-cross \
+       libreoffice-base libreoffice-calc libreoffice-impress libreoffice-java-common libreoffice-writer \
+       locales lsof lz4 mdbtools mediainfo moreutils mtr-tiny nano net-tools netcat-openbsd nfs-common nmap \
+       ninja-build novnc openjdk-21-jdk-headless openssh-client opus-tools patch pigz pkg-config \
+       poppler-utils procps psmisc python3 python3-docx python3-odf python3-openpyxl python3-pandas \
+       python3-pip python3-pptx python3-venv python3-xlrd python3-xlwt qemu-user qpdf rename \
+       nodejs npm ripgrep rsync sed smbclient socat sox sqlite3 strace sudo tar tcpdump telnet \
+       tigervnc-standalone-server tnftp traceroute tree unzip util-linux vim-tiny vorbis-tools websockify \
        wget whois xfce4 xfce4-terminal xfonts-base x11-xserver-utils xmlstarlet xxd xz-utils \
        yq zip zstd \
     && mkdir -p /etc/apt/apt.conf.d /etc/apt/keyrings /usr/local/bin /root/.vnc /workspace /opt \
