@@ -25,7 +25,6 @@ import com.cndrih.cnai.agent.terminal.linux.UbuntuInstallProgress
 import com.cndrih.cnai.ui.app.launchForegroundExecution
 import com.cndrih.cnai.ui.app.rememberExecutionNotificationRequest
 import com.cndrih.cnai.ui.components.ScaffoldPage
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -92,28 +91,6 @@ internal fun UbuntuEnvironmentScreen(
         }
     }
 
-    fun runToolsInstall() = launchInstall {
-        val ok = installer.installTools { update ->
-            withContext(Dispatchers.Main.immediate) { progressText = update.stage }
-        }
-        withContext(Dispatchers.Main.immediate) {
-            message = if (ok) context.getString(R.string.ubuntu_tools_installed)
-            else installer.lastErrorMessage() ?: context.getString(R.string.ubuntu_install_failed)
-            updateStatus()
-        }
-    }
-
-    fun runDesktopInstall() = launchInstall {
-        val ok = installer.installDesktop { update ->
-            withContext(Dispatchers.Main.immediate) { progressText = update.stage }
-        }
-        withContext(Dispatchers.Main.immediate) {
-            message = if (ok) context.getString(R.string.ubuntu_desktop_installed)
-            else context.getString(R.string.ubuntu_install_failed)
-            updateStatus()
-        }
-    }
-
     // The complete OS image is inside the APK. First visit only unpacks it locally.
     LaunchedEffect(installer) {
         if (!installer.status().baseReady) runBaseInstall()
@@ -157,53 +134,6 @@ internal fun UbuntuEnvironmentScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
-                }
-            }
-        }
-        item(key = "ubuntu-install-title") {
-            SmallTitle(stringResource(R.string.ubuntu_installation_title))
-        }
-        item(key = "ubuntu-install-actions") {
-            Card(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BasicComponent(
-                        title = stringResource(R.string.ubuntu_base_title),
-                        summary = stringResource(R.string.ubuntu_base_summary),
-                        endActions = {
-                            TextButton(
-                                text = if (status.baseReady) stringResource(R.string.action_done)
-                                else stringResource(R.string.action_install),
-                                enabled = !busy && !status.baseReady,
-                                onClick = ::runBaseInstall,
-                            )
-                        },
-                    )
-                    BasicComponent(
-                        title = stringResource(R.string.ubuntu_tools_title),
-                        summary = stringResource(R.string.ubuntu_tools_summary),
-                        endActions = {
-                            TextButton(
-                                text = if (status.toolsReady) stringResource(R.string.action_done)
-                                else stringResource(R.string.action_install),
-                                enabled = !busy && status.baseReady && !status.toolsReady,
-                                onClick = ::runToolsInstall,
-                            )
-                        },
-                    )
-                    BasicComponent(
-                        title = stringResource(R.string.ubuntu_desktop_title),
-                        summary = stringResource(R.string.ubuntu_desktop_summary),
-                        endActions = {
-                            TextButton(
-                                text = if (status.desktopReady) stringResource(R.string.action_done)
-                                else stringResource(R.string.action_install),
-                                enabled = !busy && status.toolsReady && !status.desktopReady,
-                                onClick = ::runDesktopInstall,
-                            )
-                        },
-                    )
                 }
             }
         }
