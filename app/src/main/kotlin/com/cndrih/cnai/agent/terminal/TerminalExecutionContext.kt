@@ -96,6 +96,9 @@ internal data class TerminalExecutionContext(
             "java" to "usr/bin/java",
             "javac" to "usr/bin/javac",
             "gradle" to "usr/local/bin/gradle",
+            "kotlinc" to "usr/local/bin/kotlinc",
+            "kotlin" to "usr/local/bin/kotlin",
+            "kapt" to "usr/local/bin/kapt",
             "sdkmanager" to "usr/local/bin/sdkmanager",
             "aapt" to "usr/local/bin/aapt",
             "aapt2" to "usr/local/bin/aapt2",
@@ -115,6 +118,10 @@ internal data class TerminalExecutionContext(
             ?.filter { it.isDirectory }?.maxByOrNull { it.name }?.name
         val platformJarPresent = platform != null &&
             exists("opt/android-sdk/platforms/$platform/android.jar")
+        val openJdk21Present = exists("usr/lib/jvm/java-21-openjdk-arm64/bin/java") &&
+            exists("usr/lib/jvm/java-21-openjdk-arm64/bin/javac")
+        val gradle994Present = exists("opt/gradle-9.9.4/bin/gradle")
+        val kotlin2421Present = exists("opt/kotlin-compiler-2.4.21/kotlinc/lib/kotlin-compiler.jar")
 
         if (!sdkPresent) missing += "ANDROID_HOME"
         if (buildTools == null) missing += "build-tools"
@@ -122,6 +129,9 @@ internal data class TerminalExecutionContext(
         if (!qemuPresent) missing += "qemu-x86_64"
         if (!sdkWrapperPresent) missing += "cnai-android-sdk-tool"
         if (!platformJarPresent) missing += "android.jar"
+        if (!openJdk21Present) missing += "OpenJDK 21"
+        if (!gradle994Present) missing += "Gradle 9.9.4"
+        if (!kotlin2421Present) missing += "Kotlin CLI 2.4.21"
 
         val ready = missing.isEmpty() && buildTools != null && platform != null
         return buildString {
@@ -129,6 +139,9 @@ internal data class TerminalExecutionContext(
             append(", android_home=").append(if (sdkPresent) "/opt/android-sdk" else "missing")
             append(", build_tools=").append(buildTools ?: "missing")
             append(", platform=").append(platform ?: "missing")
+            append(", jdk=").append(if (openJdk21Present) "OpenJDK 21" else "missing")
+            append(", gradle=").append(if (gradle994Present) "9.9.4" else "missing")
+            append(", kotlin_cli=").append(if (kotlin2421Present) "2.4.21" else "missing")
             append(", commands=").append(available.joinToString(",").ifBlank { "none" })
             append(", missing=").append(missing.ifEmpty { listOf("none") }.joinToString(","))
             append(", exports=ANDROID_HOME=/opt/android-sdk; ANDROID_SDK_ROOT=/opt/android-sdk; ANDROID_BUILD_TOOLS=")
@@ -175,10 +188,24 @@ internal data class TerminalExecutionContext(
                 "python3" to "usr/bin/python3", "pip3" to "usr/bin/pip3",
                 "node" to "usr/bin/node", "npm" to "usr/bin/npm",
                 "java" to "usr/bin/java", "javac" to "usr/bin/javac",
-                "gradle" to "usr/local/bin/gradle", "gcc" to "usr/bin/gcc",
-                "g++" to "usr/bin/g++", "clang" to "usr/bin/clang",
+                "gradle" to "usr/local/bin/gradle", "kotlinc" to "usr/local/bin/kotlinc",
+                "kotlin" to "usr/local/bin/kotlin", "kapt" to "usr/local/bin/kapt",
+                "gcc" to "usr/bin/gcc", "g++" to "usr/bin/g++", "clang" to "usr/bin/clang",
                 "cmake" to "usr/bin/cmake", "ninja" to "usr/bin/ninja",
                 "adb" to "usr/bin/adb", "apktool" to "usr/bin/apktool",
+            ),
+            "file_processing" to linkedMapOf(
+                "file" to "usr/bin/file", "find" to "usr/bin/find", "rg" to "usr/bin/rg",
+                "jq" to "usr/bin/jq", "yq" to "usr/bin/yq", "xmlstarlet" to "usr/bin/xml",
+                "pdfinfo" to "usr/bin/pdfinfo", "pdftotext" to "usr/bin/pdftotext",
+                "pdftoppm" to "usr/bin/pdftoppm", "qpdf" to "usr/bin/qpdf",
+                "ghostscript" to "usr/bin/gs", "7zip" to "usr/bin/7zz",
+                "tar" to "usr/bin/tar", "zip" to "usr/bin/zip", "unzip" to "usr/bin/unzip",
+                "gzip" to "usr/bin/gzip", "bzip2" to "usr/bin/bzip2", "xz" to "usr/bin/xz",
+                "zstd" to "usr/bin/zstd", "lz4" to "usr/bin/lz4", "brotli" to "usr/bin/brotli",
+                "pigz" to "usr/bin/pigz", "cpio" to "usr/bin/cpio",
+                "dos2unix" to "usr/bin/dos2unix", "rename" to "usr/bin/rename",
+                "sponge" to "usr/bin/sponge", "xxd" to "usr/bin/xxd",
             ),
             "android_sdk" to linkedMapOf(
                 "sdkmanager" to "usr/local/bin/sdkmanager", "aapt" to "usr/local/bin/aapt",

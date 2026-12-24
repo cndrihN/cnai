@@ -20,6 +20,9 @@ internal object TerminalExecutionProbe {
         "du", "vmstat", "strace", "tcpdump", "traceroute", "whois", "telnet",
         "ftp", "lftp", "smbclient", "smbget", "mount.cifs", "showmount", "nfsstat",
         "nmap", "mtr", "iperf3", "gh", "git-lfs",
+        "kotlinc", "kotlin", "kapt", "kotlinc-js", "kotlin-dce-js", "kotlinp",
+        "7zz", "pdfinfo", "pdftotext", "pdftoppm", "qpdf", "gs", "yq", "xml",
+        "lz4", "brotli", "pigz", "cpio", "dos2unix", "rename", "sponge", "ts", "xxd",
         "nano", "vi", "vim", "man", "readelf", "objdump", "nm", "file", "which",
         "cn-apt", "cn-ps", "cnai-checkout", "cn-android-build",
     )
