@@ -238,7 +238,7 @@ internal fun LinuxEnvironmentScreen(
                         withContext(Dispatchers.Main.immediate) { ubuntuProgress = update }
                     }
                     if (installed) context.getString(R.string.ubuntu_tools_installed)
-                    else context.getString(R.string.ubuntu_install_failed)
+                    else ubuntuInstaller.lastErrorMessage() ?: context.getString(R.string.ubuntu_install_failed)
                 }
             }
             status = installer.status()
