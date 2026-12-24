@@ -70,6 +70,7 @@ internal class AgentStructuredDeviceTools(
     private val stateMutations =
         DeviceStateMutations(context, logger) { root.execute(it, maxOutputBytes = 32 * 1024) }
     private val logcatQuery = LogcatQuery { root.execute(it, maxOutputBytes = 512 * 1024) }
+    private val androidMemoryDiagnostics = AndroidMemoryDiagnostics(context)
 
     fun execute(name: String, args: JSONObject): AgentModelClient.ToolResult? {
         val canonical = PersonalSearchTools.canonical(name)
@@ -159,6 +160,7 @@ internal class AgentStructuredDeviceTools(
                     "wifi_credentials" -> text(wifiCredentials(args))
                     "recent_notifications" -> text(recentNotifications(args))
                     "read_sms_code" -> text(readSmsCode(args))
+                    "android_memory" -> text(androidMemoryDiagnostics.execute(args).toString())
                     "get_logcat" -> text(logcatQuery.execute(args).toString())
                     "set_setting" -> text(stateMutations.setSetting(args))
                     "set_device_state" ->

@@ -20,6 +20,7 @@ internal object AgentDeviceToolCatalog {
             sensitiveReadTools = sensitiveReadTools,
             sensitiveActionTools = sensitiveActionTools,
         )
+        if (directTools) tools.put(androidMemorySchema())
         if (sensitiveReadTools) {
             AgentPersonalSearchToolCatalog.appendTo(tools)
         }
@@ -51,6 +52,20 @@ internal object AgentDeviceToolCatalog {
             }?.let(tools::put)
         }
     }
+
+    private fun androidMemorySchema(): JSONObject = strictFunction(
+        name = "android_memory",
+        description = "Inspect CNAI Android memory usage and package-owned processes; record bounded snapshots in CNAI private storage; read or clear that diagnostic log; or return a compact read-only memory summary into the current model turn. Only CNAI's own package processes are inspectable. This never reads or modifies another app's process memory.",
+        properties = properties(
+            "action" to enumString(
+                "inspect current process/device memory; processes list visible CNAI package processes; inspect_process inspect a PID belonging to CNAI; inject_context return a compact memory snapshot in the tool result for this turn; log append one snapshot to CNAI's private log; history read recent snapshots; clear delete only CNAI's memory diagnostic log.",
+                "inspect", "processes", "inspect_process", "inject_context", "log", "history", "clear",
+            ),
+            "process_id" to integer("For inspect_process, use a PID returned by processes. Other package PIDs are rejected.", 1, Int.MAX_VALUE),
+            "max_records" to integer("history maximum records to return (default 20, maximum 100)", 1, 100),
+        ),
+        "action",
+    )
 
     private fun deviceInfoSchema(): JSONObject = strictFunction(
         name = AgentConsolidatedTools.DEVICE_INFO.name,

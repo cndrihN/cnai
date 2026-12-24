@@ -59,6 +59,33 @@ class AgentToolRequirementsTest {
     }
 
     @Test
+    fun androidMemoryDiagnosticsAreExposedOnlyWithDirectDeviceToolsAndNeedNoRoot() {
+        val enabled = AgentToolCatalog.build(
+            terminalTools = false,
+            browserTools = false,
+            deviceDirectTools = true,
+            capabilities = AgentToolCapabilities(rootAvailable = false),
+        )
+        val disabled = AgentToolCatalog.build(
+            terminalTools = false,
+            browserTools = false,
+            deviceDirectTools = false,
+            capabilities = AgentToolCapabilities(rootAvailable = false),
+        )
+
+        assertTrue("android_memory" in enabled.names())
+        assertFalse("android_memory" in disabled.names())
+        assertEquals(null, AgentToolCapabilities(rootAvailable = false).unavailableCode("android_memory"))
+        val schema = enabled.properties("android_memory")
+        assertEquals(
+            setOf("inspect", "processes", "inspect_process", "inject_context", "log", "history", "clear"),
+            schema.getJSONObject("action").getJSONArray("enum").let { values ->
+                (0 until values.length()).mapTo(linkedSetOf()) { values.getString(it) }
+            },
+        )
+    }
+
+    @Test
     fun parallelReadEligibilityResolvesMixedConsolidatedToolsBySelectedAction() {
         assertTrue(AgentToolRequirements.isParallelSafeRead("personal_search", """{"source":"messages"}"""))
         assertTrue(AgentToolRequirements.isParallelSafeRead("calendar", """{"action":"search"}"""))

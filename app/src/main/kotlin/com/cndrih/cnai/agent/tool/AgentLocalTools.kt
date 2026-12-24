@@ -570,6 +570,7 @@ internal class AgentLocalTools(
         val DEVICE_DIRECT_TOOL_NAMES = AgentPhoneToolCatalog.direct + setOf(
             "set_alarm",
             "set_timer",
+            "android_memory",
             "device_status",
             "inspect_app",
             "network_info",
