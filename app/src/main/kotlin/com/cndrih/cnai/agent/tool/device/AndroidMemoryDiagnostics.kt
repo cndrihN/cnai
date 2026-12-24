@@ -102,8 +102,8 @@ internal class AndroidMemoryDiagnostics(context: Context) {
         val visible = visibleOwnedProcesses()
         val pids = visible.map { it.pid }.toIntArray()
         val memory = runCatching {
-            activityManager.getProcessMemoryInfo(pids)
-        }.getOrDefault(emptyArray())
+            activityManager.getProcessMemoryInfo(pids)?.toList().orEmpty()
+        }.getOrDefault(emptyList())
         val entries = JSONArray()
         visible.forEachIndexed { index, process ->
             val item = JSONObject()
