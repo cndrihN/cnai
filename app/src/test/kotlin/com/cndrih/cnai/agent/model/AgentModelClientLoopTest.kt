@@ -70,6 +70,35 @@ class AgentModelClientLoopTest {
     }
 
     @Test
+    fun firstOrdinaryChatRequestIncludesEnabledLocalTools() {
+        var receivedToolNames = emptySet<String>()
+        val provider = ScriptedProvider(
+            listOf(
+                { request, _ ->
+                    receivedToolNames = request.tools.mapTo(linkedSetOf()) { it.name }
+                    assistant(content = "Ready", finishReason = "stop")
+                },
+            ),
+        )
+
+        AgentModelClient.complete(
+            config = modelConfig().copy(
+                terminalTools = true,
+                deviceDirectTools = true,
+            ),
+            prompt = "Hello",
+            toolExecutor = AgentModelClient.ToolExecutor {
+                error("The scripted assistant does not request a tool")
+            },
+            provider = provider,
+        )
+
+        assertTrue("terminal" in receivedToolNames)
+        assertTrue("terminal_job" in receivedToolNames)
+        assertTrue("device_info" in receivedToolNames)
+    }
+
+    @Test
     fun localWebToolsAttachDeduplicatedSourcesToFinalAnswer() {
         val events = mutableListOf<AgentEvent>()
         var step = 0

@@ -131,7 +131,6 @@ internal object AgentModelClient {
         deviceProfile: AgentDeviceProfile? = null,
         toolFilter: ((JSONArray) -> JSONArray)? = null,
         maxRounds: Int? = null,
-        fastChatMode: Boolean = false,
         repeatToolBreakerEnabled: Boolean = false,
         subagentsDigestProvider: (() -> String)? = null,
         onForkHistoryProviderReady: ((() -> List<ConversationMessage>) -> Unit)? = null,
@@ -140,13 +139,9 @@ internal object AgentModelClient {
         onEvent: (AgentEvent) -> Unit = {}
     ): ModelResponse.Text {
         config.validate()
-        val initialCapabilities = if (fastChatMode) {
-            AgentToolCapabilities(rootAvailable = false)
-        } else {
-            capabilitiesProvider()
-        }
+        val initialCapabilities = capabilitiesProvider()
         fun toolsFor(capabilities: AgentToolCapabilities): List<AgentToolDefinition> {
-            if (rewriteReply || fastChatMode) return emptyList()
+            if (rewriteReply) return emptyList()
             val tools = AgentToolCatalog.build(
                 terminalTools = config.terminalTools,
                 browserTools = config.browserTools,
@@ -169,21 +164,17 @@ internal object AgentModelClient {
         }
         val tools = toolsFor(initialCapabilities)
         val initialVisibleToolNames = if (rewriteReply) emptySet() else tools.mapTo(mutableSetOf()) { it.name }
-        val initialSystemMessages = if (fastChatMode) {
-            AgentPromptBuilder.buildFastChatSystemMessages(config)
-        } else {
-            AgentPromptBuilder.buildSystemMessages(
-                config = config,
-                skillContext = skillContext,
-                memoryContext = memoryContext,
-                rootAvailable = initialCapabilities.rootAvailable,
-                roleplayContext = roleplayContext,
-                executionContext = executionContext,
-                extraSystemContext = extraSystemContext,
-                deviceProfile = deviceProfile,
-                visibleToolNames = initialVisibleToolNames,
-            )
-        }
+        val initialSystemMessages = AgentPromptBuilder.buildSystemMessages(
+            config = config,
+            skillContext = skillContext,
+            memoryContext = memoryContext,
+            rootAvailable = initialCapabilities.rootAvailable,
+            roleplayContext = roleplayContext,
+            executionContext = executionContext,
+            extraSystemContext = extraSystemContext,
+            deviceProfile = deviceProfile,
+            visibleToolNames = initialVisibleToolNames,
+        )
         val messages = buildList {
             addAll(initialSystemMessages)
             history.forEach { item ->
@@ -217,7 +208,7 @@ internal object AgentModelClient {
                 initialImages = images.size,
                 initialImageBytes = images.sumOf { it.bytes },
                 toolCount = tools.size,
-                terminalTools = config.terminalTools && !fastChatMode
+                terminalTools = config.terminalTools
             )
         )
         // 工具目录与系统提示都是请求前缀，按轮重算会让一次瞬时状态抖动废掉整段缓存。
@@ -273,27 +264,19 @@ internal object AgentModelClient {
             provider = provider,
             // 目录在运行内只增不减，可见不再等于可用：执行前用同一规则复核，
             // 中途失去的能力返回与目录过滤一致的错误码，而不是让底层接口给出含糊的失败。
-            toolExecutor = if (fastChatMode) {
-                AgentModelClient.ToolExecutor {
-                    ToolResult(
-                        JSONObject().put("ok", false).put("code", "TOOLS_NOT_AVAILABLE_IN_FAST_CHAT")
-                            .put("message", "本轮为轻量对话模式，没有启用 Agent 工具").toString(),
-                    )
+            toolExecutor = AgentModelClient.ToolExecutor { call ->
+                val unavailable = AgentToolRequirements.find(call.name)?.let {
+                    val args = runCatching { JSONObject(call.argumentsJson.ifBlank { "{}" }) }
+                        .getOrNull() ?: JSONObject()
+                    capabilitiesProvider().unavailableCode(call.name, args)
                 }
-            } else {
-                AgentModelClient.ToolExecutor { call ->
-                    val unavailable = AgentToolRequirements.find(call.name)?.let {
-                        val args = runCatching { JSONObject(call.argumentsJson.ifBlank { "{}" }) }.getOrNull() ?: JSONObject()
-                        capabilitiesProvider().unavailableCode(call.name, args)
-                    }
-                    if (unavailable == null) {
-                        toolExecutor.execute(call)
-                    } else {
-                        ToolResult(
-                            JSONObject().put("ok", false).put("code", unavailable)
-                                .put("message", "该工具当前不可用（$unavailable），本次未执行").toString(),
-                        )
-                    }
+                if (unavailable == null) {
+                    toolExecutor.execute(call)
+                } else {
+                    ToolResult(
+                        JSONObject().put("ok", false).put("code", unavailable)
+                            .put("message", "该工具当前不可用（$unavailable），本次未执行").toString(),
+                    )
                 }
             },
             runController = runController,
@@ -302,7 +285,7 @@ internal object AgentModelClient {
             purpose = if (rewriteReply) ProviderRequestPurpose.REPLY_REWRITE else ProviderRequestPurpose.CHAT,
             roleplayContext = roleplayContext,
             initialSupplementIndex = initialSupplementIndex,
-            toolsForRound = if (fastChatMode) ({ emptyList() }) else ::toolsForRound,
+            toolsForRound = ::toolsForRound,
             maxRounds = maxRounds,
             repeatToolBreakerEnabled = repeatToolBreakerEnabled,
             subagentsDigestProvider = subagentsDigestProvider,
