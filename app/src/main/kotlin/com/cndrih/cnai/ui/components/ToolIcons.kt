@@ -105,6 +105,7 @@ internal fun iconForTool(toolId: String): VariableSymbol = when (toolId) {
     "network_info", "wifi_credentials" -> MiuixIcons.Symbol.Wlan
     "media_control" -> MiuixIcons.Symbol.Play
     "set_volume" -> MiuixIcons.Symbol.VolumeUp
+    "android_memory" -> MiuixIcons.Symbol.MemoryFunction
     "top_memory_apps", "top_storage_apps" -> MiuixIcons.Symbol.Layers
     "recent_notifications", "search_notification_history" -> MiuixIcons.Symbol.Notifications
     "inspect_app", "app_state_control" -> MiuixIcons.Symbol.Security2
