@@ -1,0 +1,202 @@
+package com.cndrih.cnai.agent.terminal.linux
+
+import com.cndrih.cnai.core.logFailure
+
+import android.content.Context
+import com.cndrih.cnai.agent.runtime.AgentExecutionService
+import com.cndrih.cnai.agent.terminal.ShellProcessSupervisor
+import com.cndrih.cnai.agent.terminal.TerminalEnvironment
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.UUID
+import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/** Owns the local-only VNC/noVNC process while the desktop is open. */
+internal object UbuntuDesktopSessionManager {
+    private data class Session(
+        val id: String,
+        val supervisor: ShellProcessSupervisor,
+        val process: Process,
+    )
+
+    private val lock = Any()
+    private val outputLock = Any()
+    private val outputTail = StringBuilder()
+    @Volatile private var active: Session? = null
+    @Volatile private var lastStartError: String? = null
+
+    fun isRunning(): Boolean = active?.let {
+        it.process.isAlive && isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT)
+    } == true
+
+    fun lastStartErrorMessage(): String? = lastStartError
+
+    suspend fun start(context: Context): Boolean = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            if (active?.let { it.process.isAlive && isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT) } == true) {
+                return@withContext true
+            }
+        }
+        lastStartError = null
+        synchronized(outputLock) { outputTail.setLength(0) }
+
+        val rootfs = UbuntuEnvironmentPaths.rootfsDir(context.applicationContext)
+        if (!FileMarker.isReady(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER)) {
+            lastStartError = "Ubuntu's desktop packages are not installed at the current revision. Reinstall the XFCE desktop component, then retry."
+            return@withContext false
+        }
+
+        val id = "cnai-ubuntu-desktop:${UUID.randomUUID()}"
+        if (!AgentExecutionService.acquire(context.applicationContext, id) { stop() }) {
+            lastStartError = "Another CNAI execution is still active. Stop the running task and retry the desktop."
+            return@withContext false
+        }
+
+        val supervisor = ShellProcessSupervisor()
+        val command = """
+            set -eu
+            export DISPLAY=:1
+            mkdir -p /root/.vnc /tmp/.X11-unix
+            chmod 0700 /root/.vnc
+            chmod 1777 /tmp /tmp/.X11-unix
+            for required in tigervncserver websockify python3 pgrep startxfce4 dbus-launch; do
+              command -v "¤required" >/dev/null 2>&1 || {
+                echo "Missing required desktop command: ¤required"
+                exit 69
+              }
+            done
+            tigervncserver -kill :1 >/dev/null 2>&1 || true
+            rm -f /tmp/.X1-lock /tmp/.X11-unix/X1 /root/.vnc/*:1.pid
+            : > /root/.vnc/tigervnc-start.log
+            if ! tigervncserver :1 -localhost yes -geometry 1280x800 -depth 24 -SecurityTypes None >>/root/.vnc/tigervnc-start.log 2>&1; then
+              cat /root/.vnc/tigervnc-start.log
+              exit 70
+            fi
+            echo "TigerVNC server process started; waiting for the X display and XFCE session."
+            ready=0
+            attempt=0
+            while [ "¤attempt" -lt 40 ]; do
+              if python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(.3); sys.exit(0 if s.connect_ex(("127.0.0.1",5901)) == 0 else 1)' &&
+                  pgrep -x xfce4-session >/dev/null 2>&1; then
+                ready=1
+                break
+              fi
+              attempt=$((attempt + 1))
+              sleep 0.5
+            done
+            if [ "¤ready" -ne 1 ]; then
+              echo "XFCE or the VNC display did not become ready."
+              cat /root/.vnc/tigervnc-start.log 2>/dev/null || true
+              cat /root/.vnc/xfce.log 2>/dev/null || true
+              for log in /root/.vnc/*.log; do
+                [ -f "¤log" ] || continue
+                echo "--- ¤log ---"
+                tail -n 80 "¤log"
+              done
+              exit 71
+            fi
+            echo "XFCE desktop ready on VNC display :1."
+            exec websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5901
+        """.trimIndent().replace('¤', '$')
+        val process = supervisor.startShellProcess(
+            identity = "user",
+            command = command,
+            mergeStderr = true,
+            environment = TerminalEnvironment.UBUNTU,
+            linuxRootfsPath = rootfs.absolutePath,
+        )
+        if (process == null) {
+            AgentExecutionService.release(id)
+            lastStartError = "CNAI could not start the Ubuntu PRoot desktop process. Check the Linux runtime and retry."
+            return@withContext false
+        }
+
+        val session = Session(id, supervisor, process)
+        synchronized(lock) {
+            active?.let { previous ->
+                previous.supervisor.terminateAndReap(previous.process)
+                previous.supervisor.unregisterProcess(previous.process)
+                AgentExecutionService.release(previous.id)
+            }
+            active = session
+        }
+
+        thread(name = "cnai-ubuntu-desktop-output", isDaemon = true) {
+            runCatching {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        synchronized(outputLock) {
+                            outputTail.append(line).append('\n')
+                            if (outputTail.length > MAX_OUTPUT_CHARS) {
+                                outputTail.delete(0, outputTail.length - MAX_OUTPUT_CHARS)
+                            }
+                        }
+                    }
+                }
+            }.logFailure("UbuntuDesktopSessionManager", "process.inputStream.bufferedReader().useLines")
+        }
+        thread(name = "cnai-ubuntu-desktop-watch", isDaemon = true) {
+            runCatching { process.waitFor() }.logFailure("UbuntuDesktopSessionManager", "process.waitFor()")
+            val ownsSession = synchronized(lock) {
+                if (active === session) {
+                    active = null
+                    true
+                } else false
+            }
+            supervisor.retireExitedProcess(process)
+            if (ownsSession) AgentExecutionService.release(id)
+        }
+
+        for (attempt in 0 until 120) {
+            if (!process.isAlive) break
+            if (isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT)) return@withContext true
+            delay(250)
+        }
+
+        val processOutput = synchronized(outputLock) { outputTail.toString().takeLast(MAX_OUTPUT_CHARS) }
+        val logs = listOf("root/.vnc/tigervnc-start.log", "root/.vnc/xfce.log").mapNotNull { relative ->
+            val file = File(rootfs, relative)
+            runCatching {
+                if (file.isFile) "--- $relative ---\n${file.readText().takeLast(3_500)}" else null
+            }.getOrNull()
+        }
+        lastStartError = buildString {
+            append("The Ubuntu desktop did not expose both VNC (5901) and noVNC (6080) services.")
+            if (processOutput.isNotBlank()) append("\n\nLauncher output:\n").append(processOutput)
+            logs.forEach { append("\n").append(it) }
+            if (processOutput.isBlank() && logs.isEmpty()) {
+                append("\nNo launcher output was captured. Reinstall or update the XFCE desktop component and retry.")
+            }
+        }.takeLast(MAX_OUTPUT_CHARS)
+        stop()
+        false
+    }
+
+    fun stop() {
+        val session = synchronized(lock) {
+            active.also { active = null }
+        } ?: return
+        session.supervisor.terminateAndReap(session.process)
+        session.supervisor.unregisterProcess(session.process)
+        AgentExecutionService.release(session.id)
+    }
+
+    private fun isPortReady(port: Int): Boolean = runCatching {
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress("127.0.0.1", port), 300)
+            true
+        }
+    }.getOrDefault(false)
+
+    private const val VNC_PORT = 5901
+    private const val NOVNC_PORT = 6080
+    private const val MAX_OUTPUT_CHARS = 12_000
+}
+
+private object FileMarker {
+    fun isReady(root: File, marker: String): Boolean = File(root, marker).isFile
+}

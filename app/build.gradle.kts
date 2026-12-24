@@ -30,7 +30,7 @@ require(buildMetadata == null || buildMetadata.matches(Regex("[0-9A-Za-z.-]+")))
 val buildMetadataSuffix = buildMetadata?.let { "+$it" }.orEmpty()
 
 android {
-    namespace = "io.github.mangi.eta"
+    namespace = "com.cndrih.cnai"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
