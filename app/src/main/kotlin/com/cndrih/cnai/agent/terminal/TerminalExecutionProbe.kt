@@ -18,6 +18,8 @@ internal object TerminalExecutionProbe {
         "ip", "ss", "ping", "dig", "nslookup", "host", "netstat", "ifconfig",
         "nc", "socat", "lsof", "fuser", "tree", "htop", "top", "free", "df",
         "du", "vmstat", "strace", "tcpdump", "traceroute", "whois", "telnet",
+        "ftp", "lftp", "smbclient", "smbget", "mount.cifs", "showmount", "nfsstat",
+        "nmap", "mtr", "iperf3", "gh", "git-lfs",
         "nano", "vi", "vim", "man", "readelf", "objdump", "nm", "file", "which",
         "cn-apt", "cn-ps", "cnai-checkout", "cn-android-build",
     )

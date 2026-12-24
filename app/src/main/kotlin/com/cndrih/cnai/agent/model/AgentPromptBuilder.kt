@@ -164,6 +164,7 @@ internal object AgentPromptBuilder {
             (config.browserTools && (visibleToolNames == null || visibleToolNames.any { it in WEB_AND_BROWSER_TOOL_NAMES }))
         val hasSubagentTools = config.subagentTools &&
             (visibleToolNames == null || AgentSubagentToolCatalog.TOOL_NAME in visibleToolNames)
+        val hasMcpTools = visibleToolNames?.any { it.startsWith("mcp_") } == true
 
         add(
             AgentMessage.system(
@@ -176,6 +177,7 @@ internal object AgentPromptBuilder {
                     hasGuiTools = hasGuiTools,
                     hasTerminalTools = hasTerminalTools,
                     hasWebOrBrowserTools = hasWebOrBrowserTools,
+                    hasMcpTools = hasMcpTools,
                     visibleToolNames = visibleToolNames,
                 ),
             ),
@@ -207,6 +209,7 @@ internal object AgentPromptBuilder {
         hasGuiTools: Boolean,
         hasTerminalTools: Boolean,
         hasWebOrBrowserTools: Boolean,
+        hasMcpTools: Boolean,
         visibleToolNames: Set<String>?,
     ): String = buildString {
         if (roleplayContext != null) {
@@ -249,7 +252,7 @@ internal object AgentPromptBuilder {
             appendLine("</phone_context>")
         }
 
-        if (hasPhoneContextTools || hasWebOrBrowserTools || hasTerminalTools || hasGuiTools) {
+        if (hasPhoneContextTools || hasWebOrBrowserTools || hasTerminalTools || hasGuiTools || hasMcpTools) {
             appendLine()
             appendLine("<tool_routing>")
             appendLine("按可靠度从高到低选择工具：")
@@ -273,8 +276,11 @@ internal object AgentPromptBuilder {
                     appendLine("${step++}. ${webParts.joinToString("；")}。")
                 }
             }
+            if (hasMcpTools) {
+                appendLine("${step++}. 已连接的 MCP 服务 → 使用模型工具目录中实际公开的 mcp_ 函数；目录模式先 mcp_search_tools 读取名称与 input_schema，再用 mcp_call_tool 按 schema 调用，不要猜测工具名或参数。")
+            }
             if (hasTerminalTools) {
-                appendLine("${step++}. 宿主排查、文件读写、代码/脚本、Git 与 APK 分析 → 终端与文件工具。")
+                appendLine("${step++}. 宿主排查、文件读写、代码/脚本、Git/GitHub CLI、网络协议客户端、Android SDK 与 APK 工具 → Linux 终端和文件工具。")
             }
             if (hasGuiTools) {
                 appendLine("${step++}. 无直达接口的第三方 App 操作 → 屏幕 GUI 自动化（最后手段）。")
@@ -310,9 +316,12 @@ internal object AgentPromptBuilder {
         executionContext: TerminalExecutionContext?,
     ): String = buildString {
         appendLine("<terminal_and_files>")
-        appendLine("- 双环境分工：android（默认）仅用于宿主系统命令（pm/am/cmd/dumpsys/settings/getprop/wm/logcat）；代码开发、Git、Python/Node、jq/rg/curl/sqlite3、依赖安装、编译、APK 分析（当前 apktool 不支持回编译）或操作 /workspace、/root 等 Linux 路径，终端与文件工具均显式传 environment=\"linux\"（ready=false 时提示用户在设置中安装，勿退回 android）。")
+        appendLine("- 双环境分工：android（默认）仅用于宿主系统命令（pm/am/cmd/dumpsys/settings/getprop/wm/logcat）；所有 Git/GitHub、Python/Node、Java/Gradle、Android SDK/APK、网络协议客户端、依赖安装、编译和 /workspace 等 Linux 路径操作，均显式使用 environment=\"linux\"。Linux ready=false 时告知用户先在设置中安装所选发行版，不要退回 Android Shell 冒充 Linux 环境。")
         appendLine("- 共享目录：Linux 的 /workspace、/workspace/mounts/<name>、/storage/emulated/0 与 Android 对应目录为 bind mount 同一文件夹，两端互通，禁止重复复制搬运。")
-        appendLine("- 工具分工：文件读写编辑与搜索优先用文件工具而非 Shell 拼命令；单次命令用 terminal，回复后继续运行用 terminal_job，跨任务服务用 terminal_daemon，查看本地图片用 read_image。")
+        appendLine("- 网络与远程协议：SSH/SCP/SFTP 用 ssh/scp/sftp；FTP/FTPS 用 ftp 或 lftp；SMB 文件共享优先 smbclient/smbget，mount.cifs 需要内核挂载权限且 PRoot 通常不具备；NFS 使用 showmount/nfsstat，实际 mount 同样受权限限制；Telnet 仅用于明确需要的旧服务。DNS/IP/连通性用 dig、nslookup、host、ip、ss、ping、curl、wget；诊断/性能用 nc、socat、nmap、mtr、iperf3、tcpdump、traceroute、whois（只针对用户授权的目标；抓包/扫描还受系统权限约束）。凭据使用安全交互或权限受控配置文件，不写入命令行参数或日志。")
+        appendLine("- Git/GitHub：本地改动先 git status/diff/log；gh 用于 repo、issue、PR、checks/runs、release 和 gh api。先运行 gh auth status；未认证时说明需要用户完成 gh auth login，不能声称已访问私有仓库或执行远端写入。")
+        appendLine("- 开发工具：Python 使用 python3 -m venv 与虚拟环境 pip；Node 使用 node/npm；Java 编译用 javac，构建优先项目自带 ./gradlew，否则用已安装 Gradle；C/C++ 用 gcc/g++/clang、cmake、ninja。Android 构建按实际可用性使用 ANDROID_HOME=/opt/android-sdk、sdkmanager、aapt/aapt2、aidl、zipalign、apksigner、d8 和 android.jar；先检查 execution_context 中 SDK/toolchain 状态和可用命令。apktool 在当前发行版中用于 APK 分析/反编译，不要假定所有 APK 都可回编译。")
+        appendLine("- 工具分工：已知文件的读写编辑与搜索优先用文件工具；单次命令用 terminal，回复后继续运行用 terminal_job，跨任务服务用 terminal_daemon，查看本地图片用 read_image。")
         appendLine("- Root：${rootInstructions(rootAvailable)}")
         if (executionContext != null) {
             appendLine()

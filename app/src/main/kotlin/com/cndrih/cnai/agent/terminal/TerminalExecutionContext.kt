@@ -142,6 +142,64 @@ internal data class TerminalExecutionContext(
     fun identityFor(environment: TerminalEnvironment, rootAvailable: Boolean): String =
         if (environment.isLinux) linuxIdentity else if (rootAvailable) "root" else "user"
 
+    /**
+     * Advertise only command paths verified in this selected rootfs. This reports
+     * installed command availability, not service reachability or granted privileges.
+     */
+    private fun linuxCliToolingDescription(): String? {
+        if (!linuxReady || linuxRootfsPath.isNullOrBlank()) return null
+        val rootfs = File(linuxRootfsPath)
+        val groups = linkedMapOf(
+            "source_control" to linkedMapOf(
+                "git" to "usr/bin/git", "git-lfs" to "usr/bin/git-lfs", "gh" to "usr/bin/gh",
+            ),
+            "remote_access" to linkedMapOf(
+                "ssh" to "usr/bin/ssh", "scp" to "usr/bin/scp", "sftp" to "usr/bin/sftp",
+                "ftp" to "usr/bin/ftp", "lftp" to "usr/bin/lftp", "telnet" to "usr/bin/telnet",
+            ),
+            "file_sharing" to linkedMapOf(
+                "smbclient" to "usr/bin/smbclient", "smbget" to "usr/bin/smbget",
+                "mount.cifs" to "usr/sbin/mount.cifs", "showmount" to "usr/sbin/showmount",
+                "nfsstat" to "usr/sbin/nfsstat",
+            ),
+            "network_diagnostics" to linkedMapOf(
+                "curl" to "usr/bin/curl", "wget" to "usr/bin/wget", "ip" to "usr/sbin/ip",
+                "ss" to "usr/bin/ss", "ping" to "usr/bin/ping", "dig" to "usr/bin/dig",
+                "nslookup" to "usr/bin/nslookup", "host" to "usr/bin/host", "nc" to "usr/bin/nc",
+                "socat" to "usr/bin/socat", "nmap" to "usr/bin/nmap", "mtr" to "usr/bin/mtr",
+                "iperf3" to "usr/bin/iperf3", "tcpdump" to "usr/sbin/tcpdump",
+                "traceroute" to "usr/sbin/traceroute", "whois" to "usr/bin/whois",
+                "rsync" to "usr/bin/rsync", "lsof" to "usr/bin/lsof",
+            ),
+            "development" to linkedMapOf(
+                "python3" to "usr/bin/python3", "pip3" to "usr/bin/pip3",
+                "node" to "usr/bin/node", "npm" to "usr/bin/npm",
+                "java" to "usr/bin/java", "javac" to "usr/bin/javac",
+                "gradle" to "usr/local/bin/gradle", "gcc" to "usr/bin/gcc",
+                "g++" to "usr/bin/g++", "clang" to "usr/bin/clang",
+                "cmake" to "usr/bin/cmake", "ninja" to "usr/bin/ninja",
+                "adb" to "usr/bin/adb", "apktool" to "usr/bin/apktool",
+            ),
+            "android_sdk" to linkedMapOf(
+                "sdkmanager" to "usr/local/bin/sdkmanager", "aapt" to "usr/local/bin/aapt",
+                "aapt2" to "usr/local/bin/aapt2", "aidl" to "usr/local/bin/aidl",
+                "zipalign" to "usr/local/bin/zipalign", "apksigner" to "usr/local/bin/apksigner",
+                "d8" to "usr/local/bin/d8",
+            ),
+        )
+        val available = groups.mapNotNull { (group, commands) ->
+            val found = commands.filterValues { relative ->
+                Files.exists(File(rootfs, relative).toPath(), LinkOption.NOFOLLOW_LINKS)
+            }.keys
+            if (found.isEmpty()) null else "$group=\${found.joinToString(",")}"
+        }
+        if (available.isEmpty()) return null
+        return buildString {
+            appendLine("linux_cli_available: verified command paths in the selected rootfs; this does not imply service reachability, authentication or mount/packet-capture privileges.")
+            available.forEach(::appendLine)
+        }.trim()
+    }
+
     fun description(rootAvailable: Boolean): String = buildString {
         val androidIdentity = identityFor(TerminalEnvironment.ANDROID, rootAvailable)
         val androidCwd = androidCwdFor(androidIdentity)
@@ -157,6 +215,7 @@ internal data class TerminalExecutionContext(
             .append(", cwd=").append(JSONObject.quote(effectiveLinuxCwd))
             .also { if (!projectLinuxCwd.isNullOrBlank()) it.append(" [project]") }
             .appendLine(")")
+        linuxCliToolingDescription()?.let { appendLine(it) }
         androidBuildToolchainDescription()?.let { appendLine(it) }
         append("android (default): identity=")
             .append(androidIdentity)
