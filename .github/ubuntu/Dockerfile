@@ -151,8 +151,6 @@ Install additional SDK components (for example an NDK or another platform):
 Source checkout helper: run cnai-checkout for the CNAI repository.
 NOTICE
 chmod 0755 /usr/local/bin/cn-android-build
-ln -sfn /usr/local/bin/cn-android-build /usr/local/bin/eta-android-build
-ln -sfn /usr/local/bin/cn-apt /usr/local/bin/cn-apt
 CNAI_SDK_SETUP
 
 WORKDIR /workspace
