@@ -317,7 +317,7 @@ class RemoteModelFetcherTest {
         assertEquals(256000, model.contextWindow)
         assertTrue(model.supportsVision)
         assertTrue(model.supportsReasoning)
-        assertEquals(listOf("text", "image", "video"), model.inputModalities)
+        assertEquals(listOf("image", "video"), model.inputModalities)
     }
 
     @Test
