@@ -31,7 +31,7 @@ internal object TerminalExecutionProbe {
         elif [ -n "${'$'}{ETA_BUSYBOX-}" ] && [ "${'$'}{ASH_STANDALONE-}" = 1 ]; then printf 'provider=busybox_ash\n';
         else printf 'provider=sh\n'; fi
         for cnai_probe_command in ${shellCommands.joinToString(" ")}; do
-          command -v "${'$' }cnai_probe_command" >/dev/null 2>&1 && printf 'command=%s\\n' "${'$' }cnai_probe_command"
+          command -v "${'$'}cnai_probe_command" >/dev/null 2>&1 && printf 'command=%s\n' "${'$'}cnai_probe_command"
         done
         unset cnai_probe_command
         printf '$marker:end\n'

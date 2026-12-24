@@ -117,6 +117,8 @@ internal data class TerminalExecutionContext(
             exists("opt/android-sdk/platforms/$platform/android.jar")
 
         if (!sdkPresent) missing += "ANDROID_HOME"
+        if (buildTools == null) missing += "build-tools"
+        if (platform == null) missing += "platform"
         if (!qemuPresent) missing += "qemu-x86_64"
         if (!sdkWrapperPresent) missing += "cnai-android-sdk-tool"
         if (!platformJarPresent) missing += "android.jar"

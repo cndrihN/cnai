@@ -206,7 +206,7 @@ internal class RootShellTerminalController(
             closeSession(id)
             val details = listOf(setupResult.stderr.trim(), setupResult.stdout.trim())
                 .filter { it.isNotBlank() }
-                .joinToString("\\n")
+                .joinToString("\n")
                 .take(300)
             return errorJson(
                 "SESSION_OPEN_FAILED",
