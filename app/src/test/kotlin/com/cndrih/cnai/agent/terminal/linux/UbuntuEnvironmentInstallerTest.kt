@@ -34,20 +34,16 @@ class UbuntuEnvironmentInstallerTest {
         assertFalse(notice.contains("not provisioned"))
     }
     @Test
-    fun ubuntuReadinessChecksMatchTheBundledRootfsToolNames() {
-        val paths = UbuntuEnvironmentInstaller.BUNDLED_TOOL_PATHS
+    fun completeBundledRootfsMakesBaseToolsAndDesktopReadyInOneStep() {
+        val notInstalled = UbuntuEnvironmentInstaller.statusForEmbeddedBundle(baseReady = false)
+        assertFalse(notInstalled.baseReady)
+        assertFalse(notInstalled.toolsReady)
+        assertFalse(notInstalled.desktopReady)
 
-        assertTrue(paths.contains("usr/bin/7z"))
-        assertFalse(paths.contains("usr/bin/7zz"))
-        assertTrue(paths.contains("usr/bin/xmlstarlet"))
-        assertTrue(paths.contains("usr/bin/java"))
-        assertTrue(paths.contains("opt/gradle-9.9.4/bin/gradle"))
-        assertTrue(paths.contains("opt/kotlin-compiler-2.4.21/kotlinc/lib/kotlin-compiler.jar"))
-        assertTrue(paths.contains("opt/android-sdk/platforms/android-37.2/android.jar"))
-        assertTrue(paths.contains("usr/bin/soffice"))
-        assertTrue(paths.contains("usr/bin/mdb-tables"))
-        assertTrue(paths.contains("usr/bin/ffmpeg"))
-        assertTrue(UbuntuEnvironmentInstaller.BUNDLED_DESKTOP_PATHS.contains("usr/bin/startxfce4"))
+        val unpacked = UbuntuEnvironmentInstaller.statusForEmbeddedBundle(baseReady = true)
+        assertTrue(unpacked.baseReady)
+        assertTrue(unpacked.toolsReady)
+        assertTrue(unpacked.desktopReady)
     }
 
     @Test
