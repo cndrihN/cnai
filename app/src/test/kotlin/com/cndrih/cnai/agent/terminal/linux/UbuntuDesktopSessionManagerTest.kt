@@ -13,7 +13,8 @@ class UbuntuDesktopSessionManagerTest {
 
         assertTrue("hostname setup must run before TigerVNC", hostsSetup >= 0 && hostsSetup < vncStart)
         assertTrue(command.contains("printf '%s\\n' \"\$desktop_hostname\" > /etc/hostname"))
-        assertTrue(command.contains("cnai-ubuntu.localdomain"))
+        assertTrue(command.contains("desktop_hostname=cnai-ubuntu"))
+        assertTrue(command.contains("printf '127.0.1.1 %s.localdomain %s"))
         assertTrue(command.contains("runtime_hostname"))
         assertTrue(command.contains("socket.gethostname()"))
         assertTrue(command.contains("awk '!/^[[:space:]]*127[.]0[.]0[.]1"))
