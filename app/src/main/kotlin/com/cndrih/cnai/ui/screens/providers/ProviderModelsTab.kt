@@ -72,6 +72,7 @@ import com.cndrih.cnai.data.provider.supportsModelProtocolOverride
 import com.cndrih.cnai.data.repository.ModelRepository
 import com.cndrih.cnai.data.repository.ProviderRepository
 import com.cndrih.cnai.data.repository.catalog.RemoteModelFetcher
+import com.cndrih.cnai.data.repository.catalog.RemoteModelCatalog
 import com.cndrih.cnai.data.repository.RuntimeConfigRepository
 import com.cndrih.cnai.ui.components.DialogActions
 import com.cndrih.cnai.ui.components.PreferenceGroupItem
@@ -183,7 +184,11 @@ internal fun ProviderModelsTab(
             previouslyStored = latestProvider.models,
         )
         val updated = ModelRepository.refreshNvidiaCapabilities(currentProvider.id, refreshed)
-        val refreshedCatalog = fetched.copy(models = refreshed)
+        val refreshedCatalog = RemoteModelCatalog(
+            models = refreshed,
+            connection = fetched.connection,
+            accountBinding = fetched.accountBinding,
+        )
         ModelRepository.syncRemoteCatalog(refreshedCatalog, emptySet())
         RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
         refreshedCatalog to updated
@@ -233,13 +238,9 @@ internal fun ProviderModelsTab(
                 if (candidates.isNotEmpty()) {
                     if (isNvidia) {
                         val (refreshedCatalog, _) = refreshNvidiaCatalog()
-                        val enrichedCandidates = refreshedCatalog.models.filter { candidate ->
-                            candidates.any { it.modelId.equals(candidate.modelId, ignoreCase = true) }
-                        }
-                        pendingImport = RemoteModelImport(
-                            refreshedCatalog,
-                            enrichedCandidates,
-                        )
+                        val candidateIds = candidates.mapTo(mutableSetOf()) { it.modelId.lowercase() }
+                        val enrichedCandidates = refreshedCatalog.models.filter { it.modelId.lowercase() in candidateIds }
+                        pendingImport = RemoteModelImport(refreshedCatalog, enrichedCandidates)
                     } else {
                         pendingImport = RemoteModelImport(catalog, candidates)
                     }

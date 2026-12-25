@@ -32,6 +32,7 @@ import com.cndrih.cnai.R
 import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ProviderSourceTypes
 import com.cndrih.cnai.data.provider.ProviderSourceRegistry
+import com.cndrih.cnai.data.provider.NvidiaModelCapabilityDiscovery
 import com.cndrih.cnai.data.repository.catalog.RemoteModelCatalog
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
 import com.cndrih.cnai.ui.components.glassOverlayFieldBackgroundColor

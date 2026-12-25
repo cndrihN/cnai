@@ -137,27 +137,33 @@ internal object NvidiaModelCapabilityDiscovery {
             sourceUrl = sourceUrl,
             provenance = buildMap {
                 val evidence = CapabilityEvidence("NVIDIA Build", sourceUrl, System.currentTimeMillis())
-                if (contextWindow != null) put("contextWindow", evidence)
-                if (inputModalities != null) put("inputModalities", evidence)
-                if (outputModalities != null) put("outputModalities", evidence)
-                if (toolCall != null) put("toolCall", evidence)
-                if (reasoning != null) put("reasoning", evidence)
-                if (structuredOutput != null) put("structuredOutput", evidence)
-                if (reasoningField != null) put("reasoningField", evidence)
-                if (reasoningRequestFormat != null) put("reasoningRequestFormat", evidence)
+                if (parseContextLength(text) != null) put("contextWindow", evidence)
+                if (parseInputModalities(text) != null) put("inputModalities", evidence)
+                if (parseOutputModalities(text) != null) put("outputModalities", evidence)
+                if (parseCapability(text, "Function Calling") != null) put("toolCall", evidence)
+                if (parseCapability(text, "Reasoning") != null) put("reasoning", evidence)
+                if (parseCapability(text, "Structured Output") != null) put("structuredOutput", evidence)
+                if (parseReasoningResponseField(text) != null) put("reasoningField", evidence)
+                if (parseReasoningRequestFormat(text) != null) put("reasoningRequestFormat", evidence)
             },
         )
     }
 
     fun parseModelCardHtml(html: String, sourceUrl: String? = null): NvidiaModelMetadata {
         val text = normalizedPageText(html)
+        val upstreamContextWindow = parseContextLength(text)
+        val inputModalities = parseInputModalities(text)
+        val outputModalities = parseOutputModalities(text)
+        val reasoning = parseCapability(text, "Reasoning Mode") ?: parseCapability(text, "Reasoning")
+        val reasoningField = parseReasoningResponseField(text)
+        val reasoningRequestFormat = parseReasoningRequestFormat(text)
         return NvidiaModelMetadata(
-            upstreamContextWindow = parseContextLength(text),
-            inputModalities = parseInputModalities(text),
-            outputModalities = parseOutputModalities(text),
-            reasoning = parseCapability(text, "Reasoning Mode") ?: parseCapability(text, "Reasoning"),
-            reasoningField = parseReasoningResponseField(text),
-            reasoningRequestFormat = parseReasoningRequestFormat(text),
+            upstreamContextWindow = upstreamContextWindow,
+            inputModalities = inputModalities,
+            outputModalities = outputModalities,
+            reasoning = reasoning,
+            reasoningField = reasoningField,
+            reasoningRequestFormat = reasoningRequestFormat,
             sourceUrl = sourceUrl,
             provenance = buildMap {
                 val evidence = CapabilityEvidence("NVIDIA Build model card", sourceUrl, System.currentTimeMillis())
