@@ -259,7 +259,7 @@ internal class AlpineEnvironmentInstaller(
         }
         val parent = rootfs.parentFile ?: return false
         val temporaryRootfs = File(parent, "rootfs.installing")
-        val markerBody = "version=${artifact.version}\\nsha256=${artifact.sha256}\\n"
+        val markerBody = "version=${artifact.version}\nsha256=${artifact.sha256}\n"
         val command = """
             ${AndroidBusyBox.discoveryScript()}
             [ -n "${'$'}cn_busybox" ] || exit 127
@@ -344,15 +344,19 @@ internal class AlpineEnvironmentInstaller(
         return result
     }
 
-    private fun readInstalledVersion(rootfs: File): String? =
-        runCatching {
-            File(rootfs, AlpineEnvironmentPaths.READY_MARKER)
-                .readLines()
+    private fun readInstalledVersion(rootfs: File): String? {
+        val marker = listOf(AlpineEnvironmentPaths.READY_MARKER, LinuxEnvironmentPaths.LEGACY_READY_MARKER)
+            .asSequence()
+            .map { File(rootfs, it) }
+            .firstOrNull { it.isFile } ?: return null
+        return runCatching {
+            marker.readLines()
                 .firstOrNull { line -> line.startsWith("version=") }
                 ?.substringAfter('=')
                 ?.trim()
                 ?.takeIf { value -> value.matches(Regex("[0-9]+(?:\\.[0-9]+){1,2}")) }
         }.getOrNull()
+    }
 
     internal sealed interface ToolsInstallFailure {
         data object BusyBoxUnavailable : ToolsInstallFailure
