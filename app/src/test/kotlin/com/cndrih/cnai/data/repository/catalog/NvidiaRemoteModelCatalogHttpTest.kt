@@ -59,9 +59,7 @@ class NvidiaRemoteModelCatalogHttpTest {
                     "qwen/qwen4-35b-a3b",
                     "nvidia/nemotron-nano-12b-v2-vl",
                     "nvidia/tool-disabled-chat",
-                    "nvidia/gliner-pii",
                     "nvidia/nemoguard-contentsafety",
-                    "nvidia/llama-3.2-nv-embedqa-1b-v2",
                 ),
                 result.models.map { it.modelId },
             )
@@ -81,7 +79,9 @@ class NvidiaRemoteModelCatalogHttpTest {
             assertFalse(vision.supportsVision)
             assertTrue(vision.inputModalities.isEmpty())
 
-            assertFalse(result.models[3].supportsTools)
+            val toolsDisabled = result.models[3]
+            assertEquals("nvidia/tool-disabled-chat", toolsDisabled.modelId)
+            assertFalse(toolsDisabled.supportsTools)
             assertEquals(listOf("Bearer $apiKey" to "/v1/models"), requests)
             assertNull(result.accountBinding)
         } finally {
@@ -126,8 +126,6 @@ class NvidiaRemoteModelCatalogHttpTest {
                 listOf(
                     "moonshotai/kimi-k3.1-pro",
                     "qwen/qwen4-35b-a3b",
-                    "fastino/gliner2-pii",
-                    "nvidia/nvclip",
                     "nvidia/tool-disabled-chat",
                 ),
                 result.models.map { it.modelId },
@@ -153,11 +151,9 @@ class NvidiaRemoteModelCatalogHttpTest {
             assertEquals(true, qwen.reasoning)
 
             val undecoratedGuard = result.models[2]
+            assertEquals("nvidia/tool-disabled-chat", undecoratedGuard.modelId)
             assertFalse(undecoratedGuard.supportsTools)
             assertNull(undecoratedGuard.contextWindow)
-            assertFalse(result.models[3].supportsTools)
-            assertFalse(result.models[4].supportsTools)
-            assertNull(result.models[4].contextWindow)
         } finally {
             server.stop(0)
         }

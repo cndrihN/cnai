@@ -141,7 +141,7 @@ internal object AgentModelClient {
         config.validate()
         val initialCapabilities = capabilitiesProvider()
         fun toolsFor(capabilities: AgentToolCapabilities): List<AgentToolDefinition> {
-            if (rewriteReply) return emptyList()
+            if (rewriteReply || config.supportsToolCalling == false) return emptyList()
             val tools = AgentToolCatalog.build(
                 terminalTools = config.terminalTools,
                 browserTools = config.browserTools,
@@ -397,6 +397,8 @@ internal object AgentModelClient {
         val maxOutputTokens: Int? = null,
         val supportsImageInput: Boolean = true,
         val supportsTemperature: Boolean? = null,
+        /** Null keeps legacy/custom-provider behavior; false means the model must receive no function tools. */
+        val supportsToolCalling: Boolean? = null,
         val reasoningReplayField: String? = null,
         val systemPrompt: String,
         val anthropicVersion: String = AnthropicProviderSetting.DEFAULT_ANTHROPIC_VERSION,

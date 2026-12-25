@@ -369,6 +369,8 @@ internal object RemoteModelFetcher {
         "image", "dall-e", "flux", "stable-diffusion", "wanx", "hidream",
         // 视频生成
         "video", "veo-",
+        // 专用检索/嵌入、图像向量和实体提取服务不是通用聊天模型。
+        "embedqa", "nv-embed", "nvclip", "gliner", "nemoretriever",
         // 其他非对话专用模型
         "ocr", "music", "moderation",
     )

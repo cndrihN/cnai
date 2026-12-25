@@ -520,6 +520,31 @@ class OpenAiChatCompletionsProviderTest {
     }
 
     @Test
+    fun nvidiaModelThatDoesNotDeclareToolSupportReceivesNoToolSchemas() {
+        val request = OpenAiChatCompletionsProvider.buildRequestJson(
+            config = AgentModelClient.ModelConfig(
+                providerSourceType = "nvidia",
+                baseUrl = "https://integrate.api.nvidia.com/v1",
+                apiKey = "test-key",
+                model = "nvidia/nemotron-3.5-super-120b-a12b",
+                systemPrompt = "",
+                supportsToolCalling = false,
+            ),
+            messages = listOf(AgentMessage.userText("Hello")),
+            tools = listOf(
+                AgentToolDefinition.of(
+                    name = "terminal",
+                    description = "Execute a command",
+                    parameters = JSONObject().put("type", "object"),
+                ),
+            ),
+        )
+
+        assertFalse(request.has("tools"))
+        assertFalse(request.has("tool_choice"))
+    }
+
+    @Test
     fun completeBuildsDeepSeekThinkingRequest() {
         val requestBody = AtomicReference<String>()
         val body = buildString {

@@ -27,6 +27,7 @@ import com.cndrih.cnai.agent.model.toOpenAiJsonArray
 import com.cndrih.cnai.agent.runtime.AgentRunController
 import com.cndrih.cnai.core.AppStrings
 import com.cndrih.cnai.data.model.OpenAiEndpointMode
+import com.cndrih.cnai.data.model.ProviderSourceTypes
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -109,7 +110,11 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
         ) { response ->
             onEvent(ProviderEvent.ResponseHeaders(response.code))
             if (!response.isSuccessful) {
-                throw AgentModelFailure.http(response.code, response.peekBody(16_384).string())
+                throw AgentModelFailure.http(
+                    response.code,
+                    response.peekBody(16_384).string(),
+                    includeParameterDetails = ProtocolCompat.sourceType(config) == ProviderSourceTypes.NVIDIA,
+                )
             }
             val assistantMessage = OpenAiChatCompletionsStream.read(
                 stream = response.body.byteStream(),
@@ -137,7 +142,8 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             supportsImages = config.supportsImageInput,
             compat = compat,
         )
-        val wireTools = tools.toOpenAiJsonArray(OpenAiToolSchema::normalize)
+        val effectiveTools = tools.takeUnless { config.supportsToolCalling == false }.orEmpty()
+        val wireTools = effectiveTools.toOpenAiJsonArray(OpenAiToolSchema::normalize)
         if (compat.cacheControlFormat == OpenAiChatCacheControlFormat.ANTHROPIC) {
             val skipTrailingCompactionPrompt = purpose == ProviderRequestPurpose.COMPACTION &&
                 (messages.lastOrNull() as? AgentMessage.User)?.origin ==

@@ -228,6 +228,12 @@ internal object AgentPromptBuilder {
         val rootSummary = if (rootAvailable) "Root 已授权" else "Root 未确认"
         appendLine("- 当前设备：$deviceSummary | $rootSummary")
         appendLine("</identity>")
+        if (config.supportsToolCalling == false) {
+            appendLine()
+            appendLine("<model_tool_capabilities>")
+            appendLine("- 当前模型未声明支持 function/tool calling；本轮不会收到工具 schema。不要尝试调用或声称已调用工具，不要编造设备、终端、网页或文件操作结果；仅回答纯文本，或说明需要切换到明确支持工具调用的模型。")
+            appendLine("</model_tool_capabilities>")
+        }
 
         appendLine()
         appendLine("<principles>")

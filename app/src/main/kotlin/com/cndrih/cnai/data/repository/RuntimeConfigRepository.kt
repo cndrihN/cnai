@@ -338,6 +338,8 @@ internal object RuntimeConfigRepository {
             maxOutputTokens = model.effectiveMaxOutputTokens,
             supportsImageInput = !model.isKnownTextOnly,
             supportsTemperature = model.supportsTemperature,
+            // NVIDIA's remote model list is authoritative: only advertise function tools when it explicitly confirms support.
+            supportsToolCalling = if (sourceType == ProviderSourceTypes.NVIDIA) model.toolCall == true else model.toolCall,
             reasoningReplayField = model.normalizedReasoningField,
             autoCompactionEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED),
             subagentTools = Prefs.isEnabled(Prefs.Keys.AGENT_SUBAGENT_ENABLED),

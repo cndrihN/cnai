@@ -44,14 +44,19 @@ internal object ProviderParameterDiagnostics {
         "invalid_request_error", "unsupported_parameter", "model_not_found",
     )
     private val requestParameterRoots = setOf(
-        "model", "input", "system_instruction", "tools", "generation_config", "response_format",
-        "stream", "store", "previous_interaction_id", "background", "safety_settings", "service_tier",
+        "model", "input", "messages", "system_instruction", "tools", "tool_choice",
+        "generation_config", "response_format", "stream", "stream_options", "store",
+        "previous_interaction_id", "background", "safety_settings", "service_tier",
+        "max_tokens", "max_completion_tokens", "max_output_tokens", "temperature", "top_p",
+        "reasoning_effort", "reasoning", "chat_template_kwargs", "thinking", "thinking_budget",
+        "enable_thinking", "frequency_penalty", "presence_penalty", "seed", "stop",
+        "parallel_tool_calls", "n", "logprobs", "top_logprobs", "user",
     )
     private val publicParameterNames = requestParameterRoots + setOf(
         "content", "type", "role", "name", "description", "parameters", "properties", "items",
         "required", "additionalProperties", "oneOf", "anyOf", "allOf", "enum", "const", "format",
         "minimum", "maximum", "minItems", "maxItems", "minLength", "maxLength", "pattern",
-        "thinking_level", "thinking_summaries", "tool_choice", "max_output_tokens", "temperature", "top_p",
+        "thinking_level", "thinking_summaries", "clear_thinking", "reasoning_budget",
         "text", "data", "uri", "mime_type", "schema", "arguments", "result", "call_id", "signature",
     )
     private val parameterPath = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\[[0-9]{1,6}])?(?:\\.[A-Za-z_][A-Za-z0-9_]*(?:\\[[0-9]{1,6}])?)*")

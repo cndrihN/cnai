@@ -258,6 +258,32 @@ class RuntimeConfigRepositoryTest {
     }
 
     @Test
+    fun nvidiaToolSupportFailsClosedUnlessRemoteMetadataExplicitlyEnablesIt() {
+        val provider = OpenAiCompatibleProviderSetting(
+            id = "nvidia",
+            name = "NVIDIA",
+            baseUrl = "https://integrate.api.nvidia.com/v1",
+            sourceType = ProviderSourceTypes.NVIDIA,
+        )
+        val unknown = RuntimeConfigRepository.buildRuntimeConfig(
+            provider,
+            Model(id = "unknown", modelId = "nvidia/model-without-tool-metadata", displayName = "Unknown"),
+        )
+        val explicitlyDisabled = RuntimeConfigRepository.buildRuntimeConfig(
+            provider,
+            Model(id = "disabled", modelId = "nvidia/text-chat", displayName = "No tools", toolCall = false),
+        )
+        val explicitlyEnabled = RuntimeConfigRepository.buildRuntimeConfig(
+            provider,
+            Model(id = "enabled", modelId = "nvidia/tool-chat", displayName = "Tools", toolCall = true),
+        )
+
+        assertEquals(false, unknown.supportsToolCalling)
+        assertEquals(false, explicitlyDisabled.supportsToolCalling)
+        assertEquals(true, explicitlyEnabled.supportsToolCalling)
+    }
+
+    @Test
     fun visionSupportReflectsAuthoritativeCatalogAndRemoteMetadataWithoutBlockingManualModels() {
         val provider = OpenAiCompatibleProviderSetting(
             id = "gateway",
