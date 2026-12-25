@@ -34,7 +34,7 @@ class TerminalExecutionProbeTest {
         assertTrue(script.contains("kotlinc"))
         assertTrue(script.contains("kotlin"))
         assertTrue(script.contains("kapt"))
-        assertTrue(script.contains("7zz"))
+        assertTrue(script.contains("7z"))
         assertTrue(script.contains("pdfinfo"))
         assertTrue(script.contains("pdftotext"))
         assertTrue(script.contains("qpdf"))

@@ -21,7 +21,7 @@ internal object TerminalExecutionProbe {
         "ftp", "lftp", "smbclient", "smbget", "mount.cifs", "showmount", "nfsstat",
         "nmap", "mtr", "iperf3", "gh", "git-lfs",
         "kotlinc", "kotlin", "kapt", "kotlinc-js", "kotlin-dce-js", "kotlinp",
-        "7zz", "pdfinfo", "pdftotext", "pdftoppm", "qpdf", "gs", "yq", "xml", "apt-file",
+        "7z", "pdfinfo", "pdftotext", "pdftoppm", "qpdf", "gs", "yq", "xml", "apt-file",
         "soffice", "libreoffice", "mdb-tables", "mdb-schema", "mdb-export", "mdb-json",
         "mdb-sql", "mdb-import", "ffmpeg", "ffprobe", "mediainfo", "sox", "soxi",
         "flac", "metaflac", "oggenc", "oggdec", "opusenc", "opusdec", "lame",
