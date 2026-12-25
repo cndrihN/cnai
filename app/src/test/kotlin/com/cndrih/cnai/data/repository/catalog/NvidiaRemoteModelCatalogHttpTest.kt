@@ -156,7 +156,7 @@ class NvidiaRemoteModelCatalogHttpTest {
             assertEquals(true, kimi.toolCall)
 
             val qwen = result.models[1]
-            assertEquals(1_048_576, qwen.effectiveContextWindow)
+            assertNull(qwen.contextWindow)
             assertTrue(qwen.supportsVision)
             assertFalse(qwen.isKnownTextOnly)
             assertTrue(qwen.supportsReasoning)
