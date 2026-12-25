@@ -59,7 +59,7 @@ internal object LinuxEnvironmentBackendFallback {
             cn_parent=${shellQuote(targetParent.absolutePath)}
             cn_parent2=${shellQuote(parent2.absolutePath)}
             cn_parent3=${shellQuote(parent3.absolutePath)}
-            [ -d "$cn_source" ] || exit 71
+            [ -d "\${'source" ] || exit 71
             [ ! -e "$cn_target" ] || exit 72
             /system/bin/toybox mkdir -p "$cn_parent" || exit 73
             /system/bin/toybox mv "$cn_source" "$cn_target" || exit 74
@@ -94,6 +94,443 @@ internal object LinuxEnvironmentBackendFallback {
             if [ -d "$cn_target" ] && [ ! -e "$cn_source" ]; then
               /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
               /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_source" ] || exit 71
+            [ ! -e "\${'target" ] || exit 72
+            /system/bin/toybox mkdir -p "$cn_parent" || exit 73
+            /system/bin/toybox mv "$cn_source" "$cn_target" || exit 74
+            /system/bin/toybox chown -R $uid:$uid "$cn_target" || exit 75
+            /system/bin/toybox chown $uid:$uid "$cn_parent3" "$cn_parent2" "$cn_parent" || exit 76
+            printf '%s\n' 'CN_LINUX_ROOTFS_MIGRATED'
+        """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+        if (result.exitCode != 0 || !LinuxEnvironmentPaths.rootfsReady(targetRootfs.absolutePath)) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+
+        try {
+            LinuxEnvironmentSettingsRepository.selectBackend(distribution, LinuxExecutionBackend.PROOT)
+        } catch (_: Exception) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+        true
+    }
+
+    private suspend fun rollback(targetRootfs: File, chrootRootfs: File) {
+        val command = """
+            cn_source=${shellQuote(chrootRootfs.absolutePath)}
+            cn_target=${shellQuote(targetRootfs.absolutePath)}
+            if [ -d "$cn_target" ] && [ ! -e "$cn_source" ]; then
+              /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_target" ] || exit 72
+            /system/bin/toybox mkdir -p "\${'parent" || exit 73
+            /system/bin/toybox mv "$cn_source" "$cn_target" || exit 74
+            /system/bin/toybox chown -R $uid:$uid "$cn_target" || exit 75
+            /system/bin/toybox chown $uid:$uid "$cn_parent3" "$cn_parent2" "$cn_parent" || exit 76
+            printf '%s\n' 'CN_LINUX_ROOTFS_MIGRATED'
+        """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+        if (result.exitCode != 0 || !LinuxEnvironmentPaths.rootfsReady(targetRootfs.absolutePath)) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+
+        try {
+            LinuxEnvironmentSettingsRepository.selectBackend(distribution, LinuxExecutionBackend.PROOT)
+        } catch (_: Exception) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+        true
+    }
+
+    private suspend fun rollback(targetRootfs: File, chrootRootfs: File) {
+        val command = """
+            cn_source=${shellQuote(chrootRootfs.absolutePath)}
+            cn_target=${shellQuote(targetRootfs.absolutePath)}
+            if [ -d "$cn_target" ] && [ ! -e "$cn_source" ]; then
+              /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_parent" || exit 73
+            /system/bin/toybox mv "\${'source" "$cn_target" || exit 74
+            /system/bin/toybox chown -R $uid:$uid "$cn_target" || exit 75
+            /system/bin/toybox chown $uid:$uid "$cn_parent3" "$cn_parent2" "$cn_parent" || exit 76
+            printf '%s\n' 'CN_LINUX_ROOTFS_MIGRATED'
+        """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+        if (result.exitCode != 0 || !LinuxEnvironmentPaths.rootfsReady(targetRootfs.absolutePath)) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+
+        try {
+            LinuxEnvironmentSettingsRepository.selectBackend(distribution, LinuxExecutionBackend.PROOT)
+        } catch (_: Exception) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+        true
+    }
+
+    private suspend fun rollback(targetRootfs: File, chrootRootfs: File) {
+        val command = """
+            cn_source=${shellQuote(chrootRootfs.absolutePath)}
+            cn_target=${shellQuote(targetRootfs.absolutePath)}
+            if [ -d "$cn_target" ] && [ ! -e "$cn_source" ]; then
+              /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_source" "\${'target" || exit 74
+            /system/bin/toybox chown -R $uid:$uid "$cn_target" || exit 75
+            /system/bin/toybox chown $uid:$uid "$cn_parent3" "$cn_parent2" "$cn_parent" || exit 76
+            printf '%s\n' 'CN_LINUX_ROOTFS_MIGRATED'
+        """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+        if (result.exitCode != 0 || !LinuxEnvironmentPaths.rootfsReady(targetRootfs.absolutePath)) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+
+        try {
+            LinuxEnvironmentSettingsRepository.selectBackend(distribution, LinuxExecutionBackend.PROOT)
+        } catch (_: Exception) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+        true
+    }
+
+    private suspend fun rollback(targetRootfs: File, chrootRootfs: File) {
+        val command = """
+            cn_source=${shellQuote(chrootRootfs.absolutePath)}
+            cn_target=${shellQuote(targetRootfs.absolutePath)}
+            if [ -d "$cn_target" ] && [ ! -e "$cn_source" ]; then
+              /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_target" || exit 74
+            /system/bin/toybox chown -R $uid:$uid "\${'target" || exit 75
+            /system/bin/toybox chown $uid:$uid "$cn_parent3" "$cn_parent2" "$cn_parent" || exit 76
+            printf '%s\n' 'CN_LINUX_ROOTFS_MIGRATED'
+        """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+        if (result.exitCode != 0 || !LinuxEnvironmentPaths.rootfsReady(targetRootfs.absolutePath)) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+
+        try {
+            LinuxEnvironmentSettingsRepository.selectBackend(distribution, LinuxExecutionBackend.PROOT)
+        } catch (_: Exception) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+        true
+    }
+
+    private suspend fun rollback(targetRootfs: File, chrootRootfs: File) {
+        val command = """
+            cn_source=${shellQuote(chrootRootfs.absolutePath)}
+            cn_target=${shellQuote(targetRootfs.absolutePath)}
+            if [ -d "$cn_target" ] && [ ! -e "$cn_source" ]; then
+              /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_target" || exit 75
+            /system/bin/toybox chown $uid:$uid "\${'parent3" "$cn_parent2" "$cn_parent" || exit 76
+            printf '%s\n' 'CN_LINUX_ROOTFS_MIGRATED'
+        """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+        if (result.exitCode != 0 || !LinuxEnvironmentPaths.rootfsReady(targetRootfs.absolutePath)) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+
+        try {
+            LinuxEnvironmentSettingsRepository.selectBackend(distribution, LinuxExecutionBackend.PROOT)
+        } catch (_: Exception) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+        true
+    }
+
+    private suspend fun rollback(targetRootfs: File, chrootRootfs: File) {
+        val command = """
+            cn_source=${shellQuote(chrootRootfs.absolutePath)}
+            cn_target=${shellQuote(targetRootfs.absolutePath)}
+            if [ -d "$cn_target" ] && [ ! -e "$cn_source" ]; then
+              /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_parent3" "\${'parent2" "$cn_parent" || exit 76
+            printf '%s\n' 'CN_LINUX_ROOTFS_MIGRATED'
+        """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+        if (result.exitCode != 0 || !LinuxEnvironmentPaths.rootfsReady(targetRootfs.absolutePath)) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+
+        try {
+            LinuxEnvironmentSettingsRepository.selectBackend(distribution, LinuxExecutionBackend.PROOT)
+        } catch (_: Exception) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+        true
+    }
+
+    private suspend fun rollback(targetRootfs: File, chrootRootfs: File) {
+        val command = """
+            cn_source=${shellQuote(chrootRootfs.absolutePath)}
+            cn_target=${shellQuote(targetRootfs.absolutePath)}
+            if [ -d "$cn_target" ] && [ ! -e "$cn_source" ]; then
+              /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_parent2" "\${'parent" || exit 76
+            printf '%s\n' 'CN_LINUX_ROOTFS_MIGRATED'
+        """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+        if (result.exitCode != 0 || !LinuxEnvironmentPaths.rootfsReady(targetRootfs.absolutePath)) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+
+        try {
+            LinuxEnvironmentSettingsRepository.selectBackend(distribution, LinuxExecutionBackend.PROOT)
+        } catch (_: Exception) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+        true
+    }
+
+    private suspend fun rollback(targetRootfs: File, chrootRootfs: File) {
+        val command = """
+            cn_source=${shellQuote(chrootRootfs.absolutePath)}
+            cn_target=${shellQuote(targetRootfs.absolutePath)}
+            if [ -d "$cn_target" ] && [ ! -e "$cn_source" ]; then
+              /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_parent" || exit 76
+            printf '%s\n' 'CN_LINUX_ROOTFS_MIGRATED'
+        """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+        if (result.exitCode != 0 || !LinuxEnvironmentPaths.rootfsReady(targetRootfs.absolutePath)) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+
+        try {
+            LinuxEnvironmentSettingsRepository.selectBackend(distribution, LinuxExecutionBackend.PROOT)
+        } catch (_: Exception) {
+            rollback(targetRootfs, chrootRootfs)
+            return@withContext false
+        }
+        true
+    }
+
+    private suspend fun rollback(targetRootfs: File, chrootRootfs: File) {
+        val command = """
+            cn_source=${shellQuote(chrootRootfs.absolutePath)}
+            cn_target=${shellQuote(targetRootfs.absolutePath)}
+            if [ -d "\${'target" ] && [ ! -e "$cn_source" ]; then
+              /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_target" ] && [ ! -e "\${'source" ]; then
+              /system/bin/toybox chown -R 0:0 "$cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_source" ]; then
+              /system/bin/toybox chown -R 0:0 "\${'target" 2>/dev/null || true
+              /system/bin/toybox mv "$cn_target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_target" 2>/dev/null || true
+              /system/bin/toybox mv "\${'target" "$cn_source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_target" "\${'source" 2>/dev/null || true
+            fi
+        """.trimIndent()
+        InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 300,
+            environment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+    }
+}
+}cn_source" 2>/dev/null || true
             fi
         """.trimIndent()
         InstallerShellRunner.run(
