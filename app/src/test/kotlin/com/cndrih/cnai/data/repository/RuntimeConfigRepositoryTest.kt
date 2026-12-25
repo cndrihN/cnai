@@ -259,7 +259,7 @@ class RuntimeConfigRepositoryTest {
     }
 
     @Test
-    fun nvidiaToolSupportFailsClosedUnlessRemoteMetadataExplicitlyEnablesIt() {
+    fun nvidiaUnknownToolSupportRemainsUnspecifiedAndExplicitMetadataWins() {
         val provider = OpenAiCompatibleProviderSetting(
             id = "nvidia",
             name = "NVIDIA",
@@ -279,7 +279,7 @@ class RuntimeConfigRepositoryTest {
             Model(id = "enabled", modelId = "nvidia/tool-chat", displayName = "Tools", toolCall = true),
         )
 
-        assertEquals(false, unknown.supportsToolCalling)
+        assertEquals(null, unknown.supportsToolCalling)
         assertEquals(false, explicitlyDisabled.supportsToolCalling)
         assertEquals(true, explicitlyEnabled.supportsToolCalling)
     }

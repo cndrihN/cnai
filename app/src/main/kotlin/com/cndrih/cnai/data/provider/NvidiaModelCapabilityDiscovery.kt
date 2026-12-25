@@ -204,11 +204,13 @@ internal object NvidiaModelCapabilityDiscovery {
         val catalog = runCatching {
             context.assets.open(BUNDLED_CATALOG).bufferedReader().use { parseBundledCatalog(it.readText()) }
         }.getOrDefault(emptyMap())
-        if (catalog.isEmpty()) return models
-        return models.map { model ->
+        return enrichBundled(models, catalog)
+    }
+
+    internal fun enrichBundled(models: List<Model>, catalog: Map<String, NvidiaModelMetadata>): List<Model> =
+        models.map { model ->
             catalog[model.modelId.trim().lowercase(Locale.ROOT)]?.applyTo(model) ?: model
         }
-    }
 
     suspend fun discover(modelId: String, client: OkHttpClient = AgentHttpClient.client): NvidiaModelMetadata =
         withContext(Dispatchers.IO) {

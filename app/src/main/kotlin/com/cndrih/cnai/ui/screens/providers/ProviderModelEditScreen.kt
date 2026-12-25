@@ -250,7 +250,8 @@ private fun ProviderModelEditContent(
             if (nativeGemini) {
                 initialModel.reasoningOverride ?: initialCapabilities?.supportedEfforts.orEmpty().isNotEmpty()
             } else {
-                initialModel.supportsReasoning
+                initialModel.supportsReasoning ||
+                    (isNvidiaProvider && initialModel.hasKnownNvidiaReasoningRequestControl)
             },
         )
     }

@@ -352,8 +352,9 @@ internal object RuntimeConfigRepository {
                 !model.isKnownTextOnly
             },
             supportsTemperature = model.supportsTemperature,
-            // NVIDIA's remote model list is authoritative: only advertise function tools when it explicitly confirms support.
-            supportsToolCalling = if (sourceType == ProviderSourceTypes.NVIDIA) model.toolCall == true else model.toolCall,
+            // NVIDIA /v1/models is only an ID catalog. Unknown support must stay nullable so
+            // callers send tools unless capability metadata explicitly disables them.
+            supportsToolCalling = model.toolCall,
             reasoningReplayField = model.normalizedReasoningField,
             reasoningRequestFormat = model.reasoningRequestFormat,
             autoCompactionEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED),

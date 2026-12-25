@@ -110,6 +110,40 @@ class RemoteModelReconciliationTest {
     }
 
     @Test
+    fun idOnlyRefreshPreservesPreviouslyDiscoveredCapabilities() {
+        val previouslyEnriched = model("kept", "vendor/model", ModelSource.MANUAL).copy(
+            inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+            outputModalities = listOf(Model.TEXT_MODALITY),
+            attachment = true,
+            toolCall = true,
+            reasoning = true,
+            reasoningCapabilities = ModelReasoningCapabilities(defaultEnabled = true),
+            structuredOutput = true,
+            supportsTemperature = true,
+            reasoningField = "reasoning_content",
+            reasoningRequestFormat = "reasoning_effort",
+        )
+        val idOnly = model("remote", "vendor/model", ModelSource.REMOTE).copy(
+            inputModalities = emptyList(),
+            outputModalities = emptyList(),
+        )
+        val reconciled = reconcileRemoteModels(
+            listOf(previouslyEnriched), listOf(idOnly), emptySet(), ProviderAuthModes.API_KEY,
+        ).models.single()
+
+        assertEquals(previouslyEnriched.inputModalities, reconciled.inputModalities)
+        assertEquals(previouslyEnriched.outputModalities, reconciled.outputModalities)
+        assertEquals(true, reconciled.attachment)
+        assertEquals(true, reconciled.toolCall)
+        assertEquals(true, reconciled.reasoning)
+        assertEquals(previouslyEnriched.reasoningCapabilities, reconciled.reasoningCapabilities)
+        assertEquals(true, reconciled.structuredOutput)
+        assertEquals(true, reconciled.supportsTemperature)
+        assertEquals(previouslyEnriched.reasoningField, reconciled.reasoningField)
+        assertEquals(previouslyEnriched.reasoningRequestFormat, reconciled.reasoningRequestFormat)
+    }
+
+    @Test
     fun validEmptyAccountCatalogRemovesAutomaticModelsButNotManualConfiguration() {
         val existing = listOf(
             model("catalog", "catalog", ModelSource.CATALOG),

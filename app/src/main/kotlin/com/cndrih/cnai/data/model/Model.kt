@@ -60,8 +60,8 @@ data class Model(
         get() = attachment ?: inputModalities.any { it.equals(IMAGE_MODALITY, ignoreCase = true) }
 
     /**
-     * 仅在权威元数据明确声明不支持视觉输入时返回 `true`（远端显式标记 `attachment = false`，
-     * 或官方/社区目录未声明图片模态）；手动添加或未返回模态元数据的 `/models` 模型默认放行图片。
+     * Whether authoritative metadata identifies the model as text-only. Unknown modality is not
+     * itself evidence that an endpoint accepts images.
      */
     val isKnownTextOnly: Boolean
         get() = attachment == false || (source == ModelSource.CATALOG && !supportsVision)
