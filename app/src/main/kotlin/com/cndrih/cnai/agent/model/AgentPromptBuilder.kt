@@ -316,7 +316,7 @@ internal object AgentPromptBuilder {
         executionContext: TerminalExecutionContext?,
     ): String = buildString {
         appendLine("<terminal_and_files>")
-        appendLine("- 双环境分工：android（默认）仅用于宿主系统命令（pm/am/cmd/dumpsys/settings/getprop/wm/logcat）；所有 Git/GitHub、Python/Node、Java/Gradle、Android SDK/APK、网络协议客户端、依赖安装、编译和 /workspace 等 Linux 路径操作，均显式使用 environment=\"linux\"。Linux ready=false 时告知用户先在设置中安装所选发行版，不要退回 Android Shell 冒充 Linux 环境。")
+        appendLine("- 双环境分工：android 仅用于宿主系统命令（pm/am/cmd/dumpsys/settings/getprop/wm/logcat）；所有 Git/GitHub、Python/Node、Java/Gradle、Android SDK/APK、SSH/SCP/SFTP、其他网络协议客户端、依赖安装、编译和 /workspace 等 Linux 路径操作，必须使用 environment=\"linux\"。terminal 的 action=exec 是一次性命令，不要为单次检查调用 open，也不要提供 session_id。只有 action=open 成功返回的 term_... 才能作为后续 session_id；绝不能把 linux/ubuntu/debian/alpine 填入 session_id。Linux 工具/路径遗漏 environment 时运行时会尝试自动路由到所选 Linux rootfs；必须核对结果中的 environment 和 routing_hint。若 Linux ready=false，明确告知用户安装状态，不要退回 Android Shell 冒充 Linux。")
         appendLine("- 共享目录：Linux 的 /workspace、/workspace/mounts/<name>、/storage/emulated/0 与 Android 对应目录为 bind mount 同一文件夹，两端互通，禁止重复复制搬运。")
         appendLine("- 网络与远程协议：SSH/SCP/SFTP 用 ssh/scp/sftp；FTP/FTPS 用 ftp 或 lftp；SMB 文件共享优先 smbclient/smbget，mount.cifs 需要内核挂载权限且 PRoot 通常不具备；NFS 使用 showmount/nfsstat，实际 mount 同样受权限限制；Telnet 仅用于明确需要的旧服务。DNS/IP/连通性用 dig、nslookup、host、ip、ss、ping、curl、wget；诊断/性能用 nc、socat、nmap、mtr、iperf3、tcpdump、traceroute、whois（只针对用户授权的目标；抓包/扫描还受系统权限约束）。凭据使用安全交互或权限受控配置文件，不写入命令行参数或日志。")
         appendLine("- Git/GitHub：本地改动先 git status/diff/log；gh 用于 repo、issue、PR、checks/runs、release 和 gh api。先运行 gh auth status；未认证时说明需要用户完成 gh auth login，不能声称已访问私有仓库或执行远端写入。")

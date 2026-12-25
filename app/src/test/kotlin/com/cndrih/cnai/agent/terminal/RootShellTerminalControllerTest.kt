@@ -121,6 +121,45 @@ class RootShellTerminalControllerTest {
     }
 
     @Test
+    fun linuxEnvironmentNameMisplacedInSessionIdIsCorrectedToOneShotLinuxExecution() {
+        val controller = RootShellTerminalController(NoopLogger, rootAvailable = { false })
+        try {
+            val result = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("command", "ssh -V")
+                .put("environment", "linux")
+                .put("session_id", "linux")))
+            assertFalse(result.toString(), result.getBoolean("ok"))
+            assertEquals("LINUX_ENVIRONMENT_NOT_READY", result.getString("code"))
+            assertTrue(result.getBoolean("environment_auto_selected"))
+            assertTrue(result.getString("routing_hint").contains("environment name"))
+        } finally { controller.closeAll() }
+    }
+
+    @Test
+    fun omittedEnvironmentAutoRoutesLinuxGuestPathsAwayFromAndroidHostShell() {
+        val controller = RootShellTerminalController(NoopLogger, rootAvailable = { false })
+        try {
+            val result = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("command", "cat /etc/os-release")))
+            assertFalse(result.toString(), result.getBoolean("ok"))
+            assertEquals("LINUX_ENVIRONMENT_NOT_READY", result.getString("code"))
+            assertTrue(result.getBoolean("environment_auto_selected"))
+            assertTrue(result.getString("routing_hint").contains("Android mksh"))
+        } finally { controller.closeAll() }
+    }
+
+    @Test
+    fun missingOneShotCommandReturnsStructuredArgumentError() {
+        val controller = RootShellTerminalController(NoopLogger, rootAvailable = { false })
+        try {
+            val result = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("action", "exec")))
+            assertFalse(result.getBoolean("ok"))
+            assertEquals("COMMAND_REQUIRED", result.getString("code"))
+        } finally { controller.closeAll() }
+    }
+
+    @Test
     fun terminalExecAcceptsExtraFieldsAndUsesExecutionDefaults() {
         val controller = RootShellTerminalController(NoopLogger, rootAvailable = { false })
         try {

@@ -174,6 +174,9 @@ class AgentToolCatalogTest {
         assertTrue(description.contains("Do not open a persistent shell just to inspect tools"))
         assertTrue(description.contains("do not repeat the same open call"))
         assertTrue(description.contains("environment=linux"))
+        assertTrue(description.contains("Never put linux, ubuntu, debian or alpine in session_id"))
+        assertTrue(description.contains("exactly from a successful action=open result"))
+        assertTrue(description.contains("automatically routed to the selected Linux rootfs"))
     }
 
     @Test

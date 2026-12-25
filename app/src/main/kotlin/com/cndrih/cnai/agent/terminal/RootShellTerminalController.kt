@@ -104,19 +104,105 @@ internal class RootShellTerminalController(
         "open" -> openSession(
             identity = args.optString("identity"),
             cwd = args.optString("cwd").ifBlank { null },
-            environment = args.optString("environment", "android"),
+            environment = linuxEnvironmentAlias(args.optString("session_id"))
+                ?: args.optString("environment", "android"),
         )
-        "exec" -> execInTerminal(
-            command = args.requiredText("command"),
+        "exec" -> executeTerminalCommand(args)
+        "close" -> closeTerminal(args.optString("session_id"))
+        else -> errorJson("UNSUPPORTED_TERMINAL_ACTION", "terminal action 仅支持 exec/open/close")
+    }
+
+    /**
+     * Models sometimes confuse the Linux environment selector with a persistent session ID.
+     * Correct known aliases before session lookup, and never silently run a Linux-only command
+     * in Android mksh when the model omitted the environment selector.
+     */
+    private fun executeTerminalCommand(args: JSONObject): String {
+        val command = args.opt("command") as? String
+        if (command.isNullOrBlank()) {
+            return errorJson(
+                "COMMAND_REQUIRED",
+                "terminal action=exec requires a non-empty text command. For one-shot work omit session_id; for a persistent shell use only the exact session_id returned by action=open.",
+            )
+        }
+
+        val suppliedSessionId = args.optString("session_id").trim()
+        val environmentFromSessionAlias = linuxEnvironmentAlias(suppliedSessionId)
+        val explicitEnvironment = args.has("environment") &&
+            !args.isNull("environment") &&
+            args.optString("environment").isNotBlank()
+        val autoSelectLinux = environmentFromSessionAlias == null &&
+            !explicitEnvironment &&
+            looksLikeLinuxEnvironmentCommand(command)
+        val environment = environmentFromSessionAlias
+            ?: if (autoSelectLinux) "linux" else args.optString("environment").ifBlank { "android" }
+        val sessionId = suppliedSessionId.takeIf { it.isNotBlank() && environmentFromSessionAlias == null }
+
+        val result = execInTerminal(
+            command = command,
             cwd = args.optString("cwd").ifBlank { null },
             timeoutMs = args.optInt("timeout_ms", 30_000),
             identity = args.optString("identity"),
-            environment = args.optString("environment", "android"),
+            environment = environment,
             mergeStderr = args.optBoolean("merge_stderr", false),
-            sessionId = args.optString("session_id").ifBlank { null },
+            sessionId = sessionId,
         )
-        "close" -> closeTerminal(args.optString("session_id"))
-        else -> errorJson("UNSUPPORTED_TERMINAL_ACTION", "terminal action 仅支持 exec/open/close")
+        val routingReason = when {
+            environmentFromSessionAlias != null ->
+                "A known environment name was supplied as session_id. It was treated as the environment selector and executed one-shot; omit session_id unless reusing an exact term_... ID returned by action=open."
+            autoSelectLinux ->
+                "The command references a Linux tool or guest path. The selected Linux rootfs was chosen automatically instead of Android mksh. Pass environment=android only for Android host commands."
+            else -> null
+        }
+        return routingReason?.let { addEnvironmentRoutingHint(result, it) } ?: result
+    }
+
+    private fun linuxEnvironmentAlias(sessionId: String): String? =
+        when (sessionId.lowercase()) {
+            "linux", "ubuntu", "debian", "alpine" -> "linux"
+            else -> null
+        }
+
+    private fun looksLikeLinuxEnvironmentCommand(command: String): Boolean {
+        val linuxPaths = Regex(
+            """(?:^|[\s"'=])/(?:etc/os-release|usr/(?:bin|sbin|local/bin)(?:/|$)|workspace(?:/|$)|root(?:/|$)|opt(?:/|$))""",
+            RegexOption.IGNORE_CASE,
+        )
+        if (linuxPaths.containsMatchIn(command)) return true
+
+        val linuxExecutables = setOf(
+            "ssh", "scp", "sftp", "ftp", "lftp", "smbclient", "smbget", "mount.cifs",
+            "git", "gh", "python3", "pip3", "node", "npm", "java", "javac", "gradle",
+            "kotlinc", "kotlin", "kapt", "gcc", "g++", "clang", "cmake", "ninja",
+            "cn-apt", "apt", "apt-get", "dpkg", "dpkg-query", "apt-file", "apk", "dnf",
+            "pacman", "zypper", "ffmpeg", "ffprobe", "soffice", "libreoffice",
+            "mdb-tables", "mdb-schema", "mdb-export", "mdb-json", "mdb-sql",
+            "pdftotext", "pdfinfo", "pdftoppm", "qpdf", "gs", "7z", "7zz",
+            "nmap", "mtr", "iperf3", "tcpdump", "traceroute", "socat", "dig",
+        )
+        val invocations = Regex(
+            """(?:^|[\n;&|({])\s*(?:(?:sudo|command|env|time|nice)\s+)*(?:[^\s;&|]+/)?([a-z0-9_.+-]+)(?=\s|$)""",
+            RegexOption.IGNORE_CASE,
+        )
+        if (invocations.findAll(command).any { it.groupValues[1].lowercase() in linuxExecutables }) return true
+
+        val probes = Regex(
+            """(?:^|[\s;&|])(?:which|type)\s+([a-z0-9_.+-]+)|command\s+-v\s+([a-z0-9_.+-]+)""",
+            RegexOption.IGNORE_CASE,
+        )
+        return probes.findAll(command).any { match ->
+            val name = match.groupValues.getOrNull(1).orEmpty()
+                .ifBlank { match.groupValues.getOrNull(2).orEmpty() }
+                .lowercase()
+            name in linuxExecutables
+        }
+    }
+
+    private fun addEnvironmentRoutingHint(rawResult: String, reason: String): String {
+        val json = runCatching { JSONObject(rawResult) }.getOrNull() ?: return rawResult
+        json.put("environment_auto_selected", true)
+        json.put("routing_hint", reason)
+        return json.toString()
     }
 
     private fun terminalJob(args: JSONObject): String {
