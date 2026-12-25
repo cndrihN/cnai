@@ -9,7 +9,13 @@ import com.cndrih.cnai.agent.terminal.TerminalPrivateStorage
 
 /** 两个 Linux rootfs 共用的磁盘布局和就绪判定。 */
 internal object LinuxEnvironmentPaths {
-    const val READY_MARKER = ".eta-environment-ready"
+    const val READY_MARKER = ".cnai-environment-ready"
+    const val LEGACY_READY_MARKER = ".eta-environment-ready"
+    val READY_MARKERS: List<String> = listOf(
+        READY_MARKER,
+        LEGACY_READY_MARKER,
+        UbuntuEnvironmentPaths.READY_MARKER,
+    )
 
     fun environmentDir(context: Context, distribution: LinuxDistribution): File =
         environmentDir(context, distribution, LinuxEnvironmentSettingsRepository.backend(context, distribution))
@@ -36,10 +42,34 @@ internal object LinuxEnvironmentPaths {
     fun rootfsReady(rootfsPath: String?): Boolean {
         if (rootfsPath.isNullOrBlank()) return false
         val rootfs = File(rootfsPath)
-        return File(rootfs, READY_MARKER).isFile ||
-            // Existing user rootfs installations created before the CN rename remain valid.
-            File(rootfs, ".eta-environment-ready").isFile ||
-            File(rootfs, UbuntuEnvironmentPaths.READY_MARKER).isFile
+        if (!rootfs.isDirectory || !rootfs.canRead()) return false
+        if (READY_MARKERS.none { File(rootfs, it).isFile }) return false
+        if (!File(rootfs, "etc").isDirectory) return false
+
+        // Alpine commonly stores /bin/sh as an absolute symlink to /bin/busybox.
+        // Resolve that link inside the guest rootfs, not against Android's host root.
+        val hasShell = guestExecutableExists(rootfs, "/bin/sh")
+        val hasEnv = guestExecutableExists(rootfs, "/usr/bin/env") ||
+            guestExecutableExists(rootfs, "/bin/busybox")
+        return hasShell && hasEnv
+    }
+
+    internal fun guestExecutableExists(rootfs: File, guestPath: String): Boolean {
+        val candidate = File(rootfs, guestPath.trimStart('/'))
+        if (candidate.isFile && candidate.canRead() && candidate.canExecute()) return true
+        if (!java.nio.file.Files.isSymbolicLink(candidate.toPath())) return false
+
+        val target = runCatching { java.nio.file.Files.readSymbolicLink(candidate.toPath()) }.getOrNull()
+            ?: return false
+        val rootPath = rootfs.toPath().toAbsolutePath().normalize()
+        val resolved = if (target.isAbsolute) {
+            rootPath.resolve(target.toString().trimStart('/')).normalize()
+        } else {
+            candidate.toPath().parent.resolve(target).normalize()
+        }
+        if (!resolved.startsWith(rootPath)) return false
+        val resolvedFile = resolved.toFile()
+        return resolvedFile.isFile && resolvedFile.canRead() && resolvedFile.canExecute()
     }
 
     fun commonToolsReady(rootfsPath: String?): Boolean {
