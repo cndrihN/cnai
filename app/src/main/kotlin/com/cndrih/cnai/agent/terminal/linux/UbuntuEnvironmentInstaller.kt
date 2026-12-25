@@ -36,7 +36,7 @@ internal class UbuntuEnvironmentInstaller(
     fun lastErrorMessage(): String? = installationError
 
     fun status(): UbuntuEnvironmentStatus = statusForEmbeddedBundle(
-        baseReady = File(rootfs, UbuntuEnvironmentPaths.READY_MARKER).isFile,
+        baseReady = LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath),
     )
 
     private fun writeRuntimeHelpers(targetRoot: File) {
