@@ -284,8 +284,8 @@ internal class ShellProcessSupervisor(
             ash
         }
         return "$discovery; " +
-            "if [ -n \"${'\" ]; then " +
-            "export ETA_BUSYBOX=\"${'$' }eta_busybox\"; " +
+            "if [ -n \"${'$'}eta_busybox\" ]; then " +
+            "export ETA_BUSYBOX=\"${'$'}eta_busybox\"; " +
             "$busyBoxShell; " +
             "else sh $shellArgument; fi"
     }

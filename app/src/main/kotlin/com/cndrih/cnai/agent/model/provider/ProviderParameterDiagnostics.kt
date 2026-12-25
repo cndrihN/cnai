@@ -26,7 +26,7 @@ internal object ProviderParameterDiagnostics {
         val messageHint = safeMessageHint(error.optString("message"))
         val separator = AppStrings.get(R.string.provider_param_separator, "；")
         return (codes.take(1) + fields.take(3).map {
-            AppStrings.get(R.string.provider_param_field, "字段 %1\\$s", it)
+            AppStrings.get(R.string.provider_param_field, "字段 %1\$s", it)
         } + listOfNotNull(messageHint)).joinToString(separator).ifEmpty { null }
     }
 
