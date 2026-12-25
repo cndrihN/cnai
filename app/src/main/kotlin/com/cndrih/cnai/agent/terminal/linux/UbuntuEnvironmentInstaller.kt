@@ -406,7 +406,7 @@ internal class UbuntuEnvironmentInstaller(
               OpenJDK 21 (ARM64), Gradle 9.9.4 and Kotlin CLI 2.4.21 (kotlinc/kotlin/kapt)
               Office files: DOC/DOCX/ODT/RTF, XLS/XLSX/XLSM/ODS/CSV and PPT/PPTX/ODP
               Office tooling: LibreOffice Writer/Calc/Impress/Base and Python docx/openpyxl/xlrd/pptx/odf/pandas
-              Access MDB: mdb-tables, mdb-schema, mdb-export, mdb-json, mdb-sql and mdb-import (format-limited)
+              Access MDBTools: mdb-tables, mdb-schema, mdb-export, mdb-json, mdb-sql and mdb-import (format-limited)
               Media: FFmpeg/ffprobe, MediaInfo, SoX, FLAC, Ogg/Vorbis, Opus and MP3 tools
               File tools: 7z, file, jq/yq, XMLStarlet, PDF utilities, qpdf, tar/zip and compression tools
               apt-file package ownership search; SSH/SCP/SFTP, FTP/FTPS, SMB/CIFS and network diagnostic clients
