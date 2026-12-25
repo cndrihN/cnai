@@ -249,6 +249,84 @@ class ProviderReasoningTest {
     }
 
     @Test
+    fun nvidiaThinkingRequestFormatComesFromEachModelCardRatherThanModelFamilyName() {
+        val toggleRequest = JSONObject()
+        ProviderReasoning.applyOpenAiCompatibleRequest(
+            toggleRequest,
+            config(
+                source = ProviderSourceTypes.NVIDIA,
+                model = "nvidia/nemotron-3.5-super-vl-120b-a12b",
+                effort = ReasoningEffort.HIGH,
+                reasoningRequestFormat = "chat_template_kwargs.enable_thinking",
+            ),
+        )
+        assertEquals(true, toggleRequest.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
+        assertFalse(toggleRequest.has("reasoning_effort"))
+
+        val effortRequest = JSONObject()
+        ProviderReasoning.applyOpenAiCompatibleRequest(
+            effortRequest,
+            config(
+                source = ProviderSourceTypes.NVIDIA,
+                model = "meta/llama-3.3-70b-instruct",
+                effort = ReasoningEffort.HIGH,
+                reasoningRequestFormat = "reasoning_effort",
+            ),
+        )
+        assertEquals("high", effortRequest.getString("reasoning_effort"))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ProviderReasoning.applyOpenAiCompatibleRequest(
+                JSONObject(),
+                config(
+                    source = ProviderSourceTypes.NVIDIA,
+                    model = "nvidia/unknown-model",
+                    effort = ReasoningEffort.HIGH,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun nvidiaChatTemplateDefaultAndOffAlwaysOverrideConflictingCustomBodyValues() {
+        val capabilities = ModelReasoningCapabilities(
+            defaultEnabled = true,
+            canDisable = true,
+        )
+        val defaultRequest = JSONObject().put(
+            "chat_template_kwargs",
+            JSONObject().put("enable_thinking", false).put("other_option", "preserved"),
+        )
+        ProviderReasoning.applyOpenAiCompatibleRequest(
+            defaultRequest,
+            config(
+                source = ProviderSourceTypes.NVIDIA,
+                model = "vendor/some-reasoning-model",
+                effort = ReasoningEffort.DEFAULT,
+                reasoningRequestFormat = "chat_template_kwargs.enable_thinking",
+            ).copy(reasoningCapabilities = capabilities),
+        )
+        assertEquals(true, defaultRequest.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
+        assertEquals("preserved", defaultRequest.getJSONObject("chat_template_kwargs").getString("other_option"))
+
+        val offRequest = JSONObject().put(
+            "chat_template_kwargs",
+            JSONObject().put("enable_thinking", true).put("other_option", "preserved"),
+        )
+        ProviderReasoning.applyOpenAiCompatibleRequest(
+            offRequest,
+            config(
+                source = ProviderSourceTypes.NVIDIA,
+                model = "vendor/some-reasoning-model",
+                effort = ReasoningEffort.OFF,
+                reasoningRequestFormat = "chat_template_kwargs.enable_thinking",
+            ).copy(reasoningCapabilities = capabilities),
+        )
+        assertEquals(false, offRequest.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
+        assertEquals("preserved", offRequest.getJSONObject("chat_template_kwargs").getString("other_option"))
+    }
+
+    @Test
     fun deepSeekWritesThinkingTypeAndExactEffort() {
         val request = JSONObject()
 
@@ -508,11 +586,13 @@ class ProviderReasoningTest {
         source: String,
         effort: ReasoningEffort,
         model: String = "test-model",
+        reasoningRequestFormat: String? = null,
     ) = AgentModelClient.ModelConfig(
         providerSourceType = source,
         baseUrl = "https://example.com/v1",
         apiKey = "key",
         model = model,
+        reasoningRequestFormat = reasoningRequestFormat,
         systemPrompt = "system",
         thinkingEnabled = effort.enablesReasoning,
         reasoningEffort = effort,

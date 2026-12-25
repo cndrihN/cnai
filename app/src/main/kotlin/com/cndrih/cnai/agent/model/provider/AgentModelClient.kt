@@ -400,6 +400,8 @@ internal object AgentModelClient {
         /** Null keeps legacy/custom-provider behavior; false means the model must receive no function tools. */
         val supportsToolCalling: Boolean? = null,
         val reasoningReplayField: String? = null,
+        /** Request parameter format documented for this exact model, not inferred from provider brand. */
+        val reasoningRequestFormat: String? = null,
         val systemPrompt: String,
         val anthropicVersion: String = AnthropicProviderSetting.DEFAULT_ANTHROPIC_VERSION,
         val openAiEndpointMode: String = OpenAiEndpointMode.CHAT_COMPLETIONS,

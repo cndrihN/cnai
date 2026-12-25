@@ -1,0 +1,198 @@
+package com.cndrih.cnai.data.provider
+
+import com.cndrih.cnai.data.model.Model
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NvidiaModelCapabilityDiscoveryTest {
+    @Test
+    fun buildPageParserReadsHostedContextModalitiesAndCapabilities() {
+        val metadata = NvidiaModelCapabilityDiscovery.parseBuildPageHtml(
+            """
+            <html><body>
+              <h2>Specifications</h2>
+              <div>Context Length</div><div>262K</div>
+              <div>Input Modalities</div><div>Text, Image, Video</div>
+              <div>Output Modalities</div><div>Text</div>
+              <pre>{"reasoning_content":"the private reasoning stream"}</pre>
+              <pre>extra_body={"chat_template_kwargs":{"enable_thinking":true}}</pre>
+              <h3>Capabilities</h3>
+              <div>Function Calling</div><div>Supported</div>
+              <div>Structured Output</div><div>Supported</div>
+              <div>Reasoning</div><div>Supported</div>
+            </body></html>
+            """.trimIndent(),
+        )
+
+        assertEquals(262_000, metadata.contextWindow)
+        assertEquals(listOf("text", "image", "video"), metadata.inputModalities)
+        assertEquals(listOf("text"), metadata.outputModalities)
+        assertEquals("reasoning_content", metadata.reasoningField)
+        assertEquals(NvidiaModelCapabilityDiscovery.NVIDIA_CHAT_TEMPLATE_THINKING, metadata.reasoningRequestFormat)
+        assertEquals(true, metadata.toolCall)
+        assertEquals(true, metadata.reasoning)
+        assertEquals(true, metadata.structuredOutput)
+    }
+
+    @Test
+    fun buildPageParserReadsHydratedJsonAndDoesNotTreatReasoningFlagAsResponseField() {
+        val metadata = NvidiaModelCapabilityDiscovery.parseBuildPageHtml(
+            """
+            <html><body>
+              <script id="__NEXT_DATA__" type="application/json">
+                {
+                  "context_length": "128K",
+                  "input_modalities": ["text", "audio"],
+                  "output_modalities": ["text", "audio"],
+                  "function_calling": true,
+                  "reasoning": false,
+                  "structured_output": false,
+                  "reasoning_effort": "high"
+                }
+              </script>
+            </body></html>
+            """.trimIndent(),
+        )
+
+        assertEquals(128_000, metadata.contextWindow)
+        assertEquals(listOf("text", "audio"), metadata.inputModalities)
+        assertEquals(listOf("text", "audio"), metadata.outputModalities)
+        assertEquals(true, metadata.toolCall)
+        assertEquals(false, metadata.reasoning)
+        assertEquals(false, metadata.structuredOutput)
+        assertNull(metadata.reasoningField)
+        assertEquals(NvidiaModelCapabilityDiscovery.OPENAI_REASONING_EFFORT, metadata.reasoningRequestFormat)
+    }
+
+    @Test
+    fun modelCardParserSeparatesUpstreamMaximumFromHostedDeploymentLimit() {
+        val card = NvidiaModelCapabilityDiscovery.parseModelCardHtml(
+            """
+            <html><body>
+              <div>Context Length</div><div>Up to 1M tokens</div>
+              <div>Input Types: Text, Image, Video</div>
+              <div>Reasoning Mode</div><div>Supported</div>
+            </body></html>
+            """.trimIndent(),
+        )
+        val build = NvidiaModelCapabilityDiscovery.parseBuildPageHtml(
+            "<div>Context Length 262K</div><div>Input Modalities Text, Image, Video</div>",
+        )
+        assertNull(card.contextWindow)
+        assertEquals(1_000_000, card.upstreamContextWindow)
+        assertEquals(262_000, build.contextWindow)
+        val combined = build.copy(
+            upstreamContextWindow = card.upstreamContextWindow,
+            contextSource = "NVIDIA Build hosted limit",
+        )
+        assertTrue(combined.summary().contains("262K hosted context"))
+        assertTrue(combined.summary().contains("1M upstream"))
+    }
+
+    @Test
+    fun buildPageParserKeepsExplicitUnsupportedCapabilities() {
+        val metadata = NvidiaModelCapabilityDiscovery.parseBuildPageHtml(
+            "<div>Context Length 128K</div><div>Input Modalities Text</div>" +
+                "<div>Function Calling Not Supported</div><div>Reasoning Not Available</div>",
+        )
+
+        assertEquals(128_000, metadata.contextWindow)
+        assertEquals(false, metadata.toolCall)
+        assertEquals(false, metadata.reasoning)
+        assertNull(metadata.structuredOutput)
+    }
+
+    @Test
+    fun huggingFaceConfigUsesTextConfigAndVisionAndVideoMarkers() {
+        val metadata = NvidiaModelCapabilityDiscovery.parseHuggingFaceConfigJson(
+            """
+            {
+              "model_type":"qwen4_moe",
+              "text_config":{"max_position_embeddings":1048576},
+              "vision_config":{"model_type":"vision"},
+              "video_token_id":248057
+            }
+            """.trimIndent(),
+        )
+
+        assertNull(metadata.contextWindow)
+        assertEquals(1_048_576, metadata.upstreamContextWindow)
+        assertEquals(listOf("image", "video", "text"), metadata.inputModalities)
+        assertEquals("Hugging Face config.json (upstream maximum)", metadata.contextSource)
+    }
+
+    @Test
+    fun huggingFaceConfigDetectsAudioInputAndGeneratedAudioSeparately() {
+        val metadata = NvidiaModelCapabilityDiscovery.parseHuggingFaceConfigJson(
+            """
+            {
+              "model_type":"audio_language_model",
+              "audio_config":{"num_mel_bins":80},
+              "talker_config":{"hidden_size":2048},
+              "max_position_embeddings":65536
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("audio", "text"), metadata.inputModalities)
+        assertEquals(listOf("audio", "text"), metadata.outputModalities)
+        assertEquals(65_536, metadata.upstreamContextWindow)
+    }
+
+    @Test
+    fun bundledCatalogIsKeyedByModelIdAndAppliesMetadata() {
+        val catalog = NvidiaModelCapabilityDiscovery.parseBundledCatalog(
+            """
+            {
+              "Qwen/Qwen4-35B-A3B": {
+                "context_window": 1048576,
+                "input_modalities": ["text", "image"],
+                "tool_call": true,
+                "reasoning": true,
+                "reasoning_field": "reasoning_content",
+                "reasoning_request_format": "chat_template_kwargs.enable_thinking",
+                "output_modalities": ["text"]
+              }
+            }
+            """.trimIndent(),
+        )
+        val base = Model(id = "m1", modelId = "qwen/qwen4-35b-a3b", displayName = "Qwen")
+        val updated = catalog.getValue("qwen/qwen4-35b-a3b").applyTo(base)
+
+        assertEquals(1_048_576, updated.contextWindow)
+        assertTrue(updated.supportsVision)
+        assertTrue(updated.supportsTools)
+        assertTrue(updated.supportsReasoning)
+        assertEquals("reasoning_content", updated.reasoningField)
+        assertEquals("chat_template_kwargs.enable_thinking", updated.reasoningRequestFormat)
+        assertEquals(listOf("text"), updated.outputModalities)
+    }
+
+    @Test
+    fun buildPageUrlSupportsDifferentNvidiaModelNamespacesWithoutFamilyAllowlisting() {
+        assertEquals(
+            "https://build.nvidia.com/meta/llama-3.3-70b-instruct/build",
+            NvidiaModelCapabilityDiscovery.buildPageUrl("meta/llama-3.3-70b-instruct"),
+        )
+        assertEquals(
+            "https://build.nvidia.com/deepseek-ai/deepseek-r1/build",
+            NvidiaModelCapabilityDiscovery.buildPageUrl("deepseek-ai/deepseek-r1"),
+        )
+        assertEquals(
+            "https://build.nvidia.com/mistralai/mistral-large-3/build",
+            NvidiaModelCapabilityDiscovery.buildPageUrl("mistralai/mistral-large-3"),
+        )
+    }
+
+    @Test
+    fun modelIdMustNotEscapeTheNvidiaBuildPath() {
+        assertEquals(
+            "https://build.nvidia.com/qwen/qwen4-35b-a3b/build",
+            NvidiaModelCapabilityDiscovery.buildPageUrl("qwen/Qwen4-35B-A3B"),
+        )
+        assertNull(NvidiaModelCapabilityDiscovery.buildPageUrl("../qwen/model"))
+        assertNull(NvidiaModelCapabilityDiscovery.buildPageUrl("model-without-namespace"))
+    }
+}

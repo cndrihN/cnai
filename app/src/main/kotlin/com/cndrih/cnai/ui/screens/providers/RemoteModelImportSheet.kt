@@ -16,10 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
@@ -29,10 +31,14 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.data.model.Model
+import com.cndrih.cnai.data.model.ProviderSourceTypes
+import com.cndrih.cnai.data.provider.NvidiaModelCapabilityDiscovery
+import com.cndrih.cnai.data.provider.ProviderSourceRegistry
 import com.cndrih.cnai.data.repository.catalog.RemoteModelCatalog
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
 import com.cndrih.cnai.ui.components.glassOverlayFieldBackgroundColor
 import com.cndrih.cnai.ui.model.ModelSearchQuery
+import com.cndrih.cnai.ui.model.formatCompactTokenCount
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.InputField
@@ -43,6 +49,16 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 /** 一次拉取的待选结果；确认时保留连接和账号绑定，避免将过期目录写到另一连接。 */
 internal data class RemoteModelImport(
@@ -80,7 +96,7 @@ internal fun RemoteModelImportSheet(
                     selected = selected,
                     onSelectionChange = { selected = it },
                     confirmText = confirmText,
-                    onConfirm = { selected -> onConfirm(current, selected) },
+                    onConfirm = { enriched, selected -> onConfirm(enriched, selected) },
                 )
             }
         }
@@ -93,9 +109,76 @@ private fun RemoteModelImportContent(
     selected: Set<String>,
     onSelectionChange: (Set<String>) -> Unit,
     confirmText: String,
-    onConfirm: (Set<String>) -> Unit,
+    onConfirm: (RemoteModelImport, Set<String>) -> Unit,
 ) {
-    val candidates = pending.candidates
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isNvidia = remember(pending) {
+        ProviderSourceRegistry.resolve(pending.catalog.connection) == ProviderSourceTypes.NVIDIA
+    }
+    val candidates = remember(pending, context) {
+        if (isNvidia) NvidiaModelCapabilityDiscovery.enrichBundled(context, pending.candidates)
+        else pending.candidates
+    }
+    var discovering by remember(pending) { mutableStateOf(false) }
+    var discoveryProgress by remember(pending) { mutableStateOf("") }
+    val effectiveConfirmText = if (discovering) discoveryProgress else confirmText
+
+    fun confirmSelection(ids: Set<String>) {
+        if (ids.isEmpty() || discovering) return
+        if (!isNvidia) {
+            onConfirm(pending, ids)
+            return
+        }
+        scope.launch {
+            discovering = true
+            discoveryProgress = "Reading capability cards for selected NVIDIA models…"
+            try {
+                val selectedModels = candidates.filter { it.modelId in ids }
+                val semaphore = Semaphore(permits = 3)
+                val completed = AtomicInteger(0)
+                val discoveries = coroutineScope {
+                    selectedModels.map { model ->
+                        async(Dispatchers.IO) {
+                            semaphore.withPermit {
+                                val metadata = try {
+                                    NvidiaModelCapabilityDiscovery.discover(model.modelId)
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    null
+                                }
+                                val count = completed.incrementAndGet()
+                                withContext(Dispatchers.Main) {
+                                    discoveryProgress = "Reading NVIDIA model cards: $count / ${selectedModels.size}"
+                                }
+                                model.modelId to metadata?.applyTo(model)
+                            }
+                        }
+                    }.awaitAll()
+                }
+                val enrichedById = discoveries.mapNotNull { (id, model) -> model?.let { id to it } }.toMap()
+                val candidateById = candidates.associateBy { it.modelId }
+                val enrichedCandidates = candidates.map { enrichedById[it.modelId] ?: it }
+                val enrichedCatalogModels = pending.catalog.models.map { fetched ->
+                    enrichedById[fetched.modelId]
+                        ?: candidateById[fetched.modelId]
+                        ?: fetched
+                }
+                val enrichedCatalog = RemoteModelCatalog(
+                    models = enrichedCatalogModels,
+                    connection = pending.catalog.connection,
+                    accountBinding = pending.catalog.accountBinding,
+                )
+                // A model whose public page is missing still imports with unknown fields and remains editable.
+                onConfirm(RemoteModelImport(enrichedCatalog, enrichedCandidates), ids)
+            } finally {
+                discovering = false
+                discoveryProgress = ""
+            }
+        }
+    }
+
     var query by remember { mutableStateOf("") }
     val visible = remember(candidates, query) {
         val search = ModelSearchQuery(query)
@@ -184,9 +267,9 @@ private fun RemoteModelImportContent(
             }
         }
         TextButton(
-            text = confirmText,
-            onClick = { onConfirm(selected) },
-            enabled = selected.isNotEmpty(),
+            text = effectiveConfirmText,
+            onClick = { confirmSelection(selected) },
+            enabled = selected.isNotEmpty() && !discovering,
             colors = ButtonDefaults.textButtonColorsPrimary(),
             modifier = Modifier
                 .fillMaxWidth()
@@ -227,6 +310,33 @@ private fun RemoteModelRow(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val capabilitySummary = buildList {
+                model.effectiveContextWindow?.let { add(formatCompactTokenCount(it) + " hosted context") }
+                model.upstreamContextWindow
+                    ?.takeIf { it != model.effectiveContextWindow }
+                    ?.let { add("Upstream " + formatCompactTokenCount(it)) }
+                if (model.supportsVision) add("Vision")
+                if (model.inputModalities.any { it.equals(Model.VIDEO_MODALITY, ignoreCase = true) }) add("Video")
+                if (model.inputModalities.any { it.equals(Model.AUDIO_MODALITY, ignoreCase = true) }) add("Audio")
+                when (model.toolCall) {
+                    true -> add("Tools")
+                    false -> add("No tools")
+                    null -> Unit
+                }
+                if (model.supportsReasoning) add("Reasoning")
+                if (model.structuredOutput == true) add("JSON")
+                if (model.outputModalities.any { it.equals(Model.AUDIO_MODALITY, ignoreCase = true) }) add("Audio output")
+            }.joinToString(" · ")
+            if (capabilitySummary.isNotBlank()) {
+                Text(
+                    text = capabilitySummary,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }

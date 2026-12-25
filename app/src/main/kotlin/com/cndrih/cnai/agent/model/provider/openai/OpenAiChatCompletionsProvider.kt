@@ -29,7 +29,6 @@ import com.cndrih.cnai.core.AppStrings
 import com.cndrih.cnai.data.model.OpenAiEndpointMode
 import com.cndrih.cnai.data.model.ProviderSourceTypes
 import okhttp3.Headers
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -170,7 +169,6 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 }
                 applyDefaultMaxTokens(request, config, compat, wireMessages, wireTools)
                 ProviderReasoning.applyOpenAiCompatibleRequest(request, config)
-                applyNvidiaQwenThinkingOption(request, config)
                 sanitizeTemperature(request, compat)
             }
         }
@@ -190,7 +188,6 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 RequestBodyMerge.mergeCustomBody(request, CustomBodyFilter.sanitize(config.customBody))
                 applyDefaultMaxTokens(request, config, compat, wireMessages, wireTools)
                 ProviderReasoning.applyOpenAiCompatibleRequest(request, config)
-                applyNvidiaQwenThinkingOption(request, config)
                 sanitizeTemperature(request, compat)
             }
     }
@@ -211,27 +208,6 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
         )?.let { limit ->
             request.put(compat.maxTokensField.wireKey, limit)
         }
-    }
-
-    /**
-     * NVIDIA NIM Qwen chat templates may enable thinking by default. Honor CNAI's
-     * reasoning Off/On setting with the endpoint's native chat_template_kwargs flag.
-     * An explicit provider custom-body value takes precedence.
-     */
-    private fun applyNvidiaQwenThinkingOption(
-        request: JSONObject,
-        config: AgentModelClient.ModelConfig,
-    ) {
-        val host = config.baseUrl.toHttpUrlOrNull()?.host ?: return
-        if (host != "integrate.api.nvidia.com" ||
-            !ProtocolCompat.isNvidiaQwenThinkingModel(config.model)
-        ) return
-
-        val options = request.optJSONObject("chat_template_kwargs") ?: JSONObject()
-        if (!options.has("enable_thinking")) {
-            options.put("enable_thinking", config.effectiveReasoningEffort.enablesReasoning)
-        }
-        request.put("chat_template_kwargs", options)
     }
 
     private fun sanitizeTemperature(request: JSONObject, compat: OpenAiChatProtocolCompat) {

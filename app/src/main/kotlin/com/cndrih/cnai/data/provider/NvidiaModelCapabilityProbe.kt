@@ -1,0 +1,286 @@
+package com.cndrih.cnai.data.provider
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.util.Base64
+import com.cndrih.cnai.agent.model.provider.AgentHttpClient
+import com.cndrih.cnai.agent.model.provider.ProviderUrls
+import com.cndrih.cnai.data.model.Model
+import com.cndrih.cnai.data.model.ModelReasoningCapabilities
+import com.cndrih.cnai.data.model.ProviderSetting
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Results from live tests against the configured NVIDIA endpoint. Null means not verified. */
+internal data class NvidiaModelCapabilityProbeResult(
+    val supportsTools: Boolean? = null,
+    val supportsImageInput: Boolean? = null,
+    val reasoningField: String? = null,
+) {
+    fun applyTo(model: Model): Model {
+        val modalities = model.inputModalities.toMutableList().ifEmpty {
+            mutableListOf(Model.TEXT_MODALITY)
+        }
+        when (supportsImageInput) {
+            true -> if (modalities.none { it.equals(Model.IMAGE_MODALITY, true) }) modalities += Model.IMAGE_MODALITY
+            false -> modalities.removeAll { it.equals(Model.IMAGE_MODALITY, true) }
+            null -> Unit
+        }
+        return model.copy(
+            inputModalities = modalities.distinct().ifEmpty { listOf(Model.TEXT_MODALITY) },
+            attachment = supportsImageInput ?: model.attachment,
+            toolCall = supportsTools ?: model.toolCall,
+            reasoning = if (reasoningField != null) true else model.reasoning,
+            reasoningCapabilities = if (reasoningField != null) {
+                model.reasoningCapabilities ?: ModelReasoningCapabilities(
+                    defaultEnabled = true,
+                    mandatory = model.reasoningRequestFormat == null,
+                    canDisable = model.reasoningRequestFormat != null,
+                )
+            } else {
+                model.reasoningCapabilities
+            },
+            reasoningField = reasoningField ?: model.reasoningField,
+        )
+    }
+
+    fun summary(): String = buildList {
+        supportsTools?.let { add("Function calling: " + if (it) "confirmed" else "not supported by this endpoint") }
+        supportsImageInput?.let { add("Image input: " + if (it) "confirmed (red-square check)" else "not supported by this endpoint") }
+        reasoningField?.let { add("Reasoning response field: $it") }
+        if (isEmpty()) add("No capability was confirmed by the live probes. Keep the model-card values or edit them manually.")
+    }.joinToString(" · ")
+}
+
+/**
+ * Optional low-cost verification for the actual hosted endpoint. It does not execute a tool;
+ * it only checks whether the model returns a function call. Image support requires the correct
+ * identification of a known red square, not merely a successful HTTP response.
+ */
+internal object NvidiaModelCapabilityProbe {
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+    suspend fun run(
+        provider: ProviderSetting,
+        model: Model,
+        client: OkHttpClient = AgentHttpClient.client,
+    ): NvidiaModelCapabilityProbeResult = withContext(Dispatchers.IO) {
+        require(provider.apiKey.isNotBlank()) { "Add the NVIDIA API key before testing endpoint capabilities." }
+        val baseUrl = model.normalizedBaseUrlOverride ?: provider.baseUrl
+        val endpoint = ProviderUrls.openAiChatCompletionsUrl(baseUrl)
+        val http = client.newBuilder()
+            .callTimeout(35, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+
+        NvidiaModelCapabilityProbeResult(
+            supportsTools = probeToolCalling(http, endpoint, provider, model),
+            supportsImageInput = probeImageInput(http, endpoint, provider, model),
+            reasoningField = probeReasoning(http, endpoint, provider, model),
+        )
+    }
+
+    private fun probeToolCalling(
+        client: OkHttpClient,
+        endpoint: String,
+        provider: ProviderSetting,
+        model: Model,
+    ): Boolean? {
+        val function = JSONObject()
+            .put("name", "cnai_capability_probe")
+            .put("description", "Return the exact nonce supplied by the user.")
+            .put(
+                "parameters",
+                JSONObject()
+                    .put("type", "object")
+                    .put(
+                        "properties",
+                        JSONObject().put("nonce", JSONObject().put("type", "string")),
+                    )
+                    .put("required", JSONArray().put("nonce"))
+                    .put("additionalProperties", false),
+            )
+        val body = JSONObject()
+            .put("model", model.modelId)
+            .put("stream", false)
+            .put("max_tokens", 64)
+            .put(
+                "messages",
+                JSONArray()
+                    .put(
+                        JSONObject()
+                            .put("role", "system")
+                            .put("content", "You must call the requested function. Do not answer in plain text."),
+                    )
+                    .put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("content", "Call cnai_capability_probe with nonce CNAI-7319."),
+                    ),
+            )
+            .put("tools", JSONArray().put(JSONObject().put("type", "function").put("function", function)))
+        val response = execute(client, endpoint, provider, model, body) ?: return null
+        if (!response.successful) return false.takeIf { clearlyUnsupported(response.errorBody) }
+        val calls = response.message?.optJSONArray("tool_calls") ?: return null
+        val matched = (0 until calls.length()).any { index ->
+            calls.optJSONObject(index)
+                ?.optJSONObject("function")
+                ?.optString("name") == "cnai_capability_probe"
+        }
+        return true.takeIf { matched }
+    }
+
+    private fun probeImageInput(
+        client: OkHttpClient,
+        endpoint: String,
+        provider: ProviderSetting,
+        model: Model,
+    ): Boolean? {
+        val imageData = makeRedSquareDataUrl()
+        val content = JSONArray()
+            .put(
+                JSONObject()
+                    .put("type", "text")
+                    .put("text", "Look at this simple image. What color is the square in the center? Reply with the color only."),
+            )
+            .put(
+                JSONObject()
+                    .put("type", "image_url")
+                    .put("image_url", JSONObject().put("url", imageData)),
+            )
+        val body = JSONObject()
+            .put("model", model.modelId)
+            .put("stream", false)
+            .put("max_tokens", 24)
+            .put(
+                "messages",
+                JSONArray().put(JSONObject().put("role", "user").put("content", content)),
+            )
+        val response = execute(client, endpoint, provider, model, body) ?: return null
+        if (!response.successful) {
+            return false.takeIf { clearlyUnsupported(response.errorBody, "image", "vision", "multimodal") }
+        }
+        val answer = response.message?.let(::messageText).orEmpty().lowercase()
+        return true.takeIf { "red" in answer || "scarlet" in answer || "crimson" in answer }
+    }
+
+    private fun probeReasoning(
+        client: OkHttpClient,
+        endpoint: String,
+        provider: ProviderSetting,
+        model: Model,
+    ): String? {
+        val body = JSONObject()
+            .put("model", model.modelId)
+            .put("stream", false)
+            .put("max_tokens", 96)
+            .put(
+                "messages",
+                JSONArray().put(
+                    JSONObject()
+                        .put("role", "user")
+                        .put("content", "Solve 19 × 23. Give a brief reasoning trace and then the answer."),
+                ),
+            )
+        when (model.reasoningRequestFormat) {
+            NvidiaModelCapabilityDiscovery.NVIDIA_CHAT_TEMPLATE_THINKING -> {
+                body.put("chat_template_kwargs", JSONObject().put("enable_thinking", true))
+            }
+            NvidiaModelCapabilityDiscovery.OPENAI_REASONING_EFFORT -> body.put("reasoning_effort", "high")
+        }
+        val response = execute(client, endpoint, provider, model, body) ?: return null
+        if (!response.successful) return null
+        val message = response.message ?: return null
+        for (field in Model.KNOWN_REASONING_FIELDS) {
+            val value = message.opt(field)
+            if (value != null && value != JSONObject.NULL && value.toString().isNotBlank()) return field
+        }
+        return null
+    }
+
+    private data class ProbeResponse(
+        val successful: Boolean,
+        val message: JSONObject? = null,
+        val errorBody: String = "",
+    )
+
+    private fun execute(
+        client: OkHttpClient,
+        endpoint: String,
+        provider: ProviderSetting,
+        model: Model,
+        body: JSONObject,
+    ): ProbeResponse? {
+        val requestBody = body.toString().toRequestBody(jsonMediaType)
+        val request = Request.Builder()
+            .url(endpoint)
+            .header("Authorization", "Bearer ${provider.apiKey.trim()}")
+            .header("Accept", "application/json")
+            .apply {
+                (provider.customHeaders + model.customHeaders).forEach { custom ->
+                    if (custom.name.isNotBlank()) this.header(custom.name, custom.value)
+                }
+            }
+            .post(requestBody)
+            .build()
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                val raw = response.body.string()
+                if (!response.isSuccessful) {
+                    ProbeResponse(successful = false, errorBody = raw.take(4_000))
+                } else {
+                    val root = JSONObject(raw)
+                    val message = root.optJSONArray("choices")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("message")
+                    ProbeResponse(successful = true, message = message)
+                }
+            }
+        }.getOrNull()
+    }
+
+    private fun messageText(message: JSONObject): String {
+        val content = message.opt("content")
+        if (content is String) return content
+        if (content is JSONArray) {
+            return (0 until content.length()).mapNotNull { index ->
+                content.optJSONObject(index)?.optString("text")?.takeIf(String::isNotBlank)
+            }.joinToString(" ")
+        }
+        return ""
+    }
+
+    private fun clearlyUnsupported(error: String, vararg markers: String): Boolean {
+        val text = error.lowercase()
+        val subject = markers.toList().ifEmpty { listOf("tool", "function") }
+        return subject.any { it in text } &&
+            listOf("not supported", "unsupported", "does not support", "not available").any { it in text }
+    }
+
+    private fun makeRedSquareDataUrl(): String {
+        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        return try {
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.WHITE)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.RED }
+            canvas.drawRect(RectF(16f, 16f, 48f, 48f), paint)
+            ByteArrayOutputStream().use { output ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                "data:image/png;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+}

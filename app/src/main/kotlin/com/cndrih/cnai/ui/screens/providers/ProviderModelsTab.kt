@@ -723,5 +723,19 @@ private fun capabilityTags(model: Model, protocolBadge: String?): List<String> =
             )
         } ?: stringResource(R.string.page_context_unknown_b6ae7b)
     )
+    if (model.upstreamContextWindow != null && model.upstreamContextWindow != model.effectiveContextWindow) {
+        add("Upstream " + formatCompactTokenCount(model.upstreamContextWindow))
+    }
+    if (model.supportsVision) add("Vision")
+    else if (model.attachment == false) add("Text only")
+    if (model.inputModalities.any { it.equals(Model.VIDEO_MODALITY, ignoreCase = true) }) add("Video")
+    if (model.inputModalities.any { it.equals(Model.AUDIO_MODALITY, ignoreCase = true) }) add("Audio")
+    if (model.outputModalities.any { it.equals(Model.AUDIO_MODALITY, ignoreCase = true) }) add("Audio output")
+    when (model.toolCall) {
+        true -> add("Tools")
+        false -> add("No tools")
+        null -> Unit
+    }
+    if (model.structuredOutput == true) add("JSON")
     if (model.supportsReasoning) add(stringResource(R.string.page_support_thinking_5b9e4c))
 }

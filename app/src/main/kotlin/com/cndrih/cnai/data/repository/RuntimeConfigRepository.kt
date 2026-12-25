@@ -323,7 +323,17 @@ internal object RuntimeConfigRepository {
         val effectiveProtocol = provider.effectiveProtocolFor(model)
         val effectiveBaseUrl = provider.effectiveBaseUrlFor(model)
         val sourceType = resolveSourceType(provider, effectiveProtocol, effectiveBaseUrl)
-        val reasoningCapabilities = reasoningCapabilities(provider, model)
+        val detectedReasoningCapabilities = reasoningCapabilities(provider, model)
+        // NVIDIA cards may document a private reasoning response without a request control. Keep
+        // the response capability on Model, but don't show an interactive thinking toggle unless
+        // the exact request parameter is known for this model.
+        val reasoningCapabilities = if (
+            sourceType == ProviderSourceTypes.NVIDIA && !model.hasKnownNvidiaReasoningRequestControl
+        ) {
+            null
+        } else {
+            detectedReasoningCapabilities
+        }
         return AgentModelClient.ModelConfig(
             providerId = provider.id,
             providerName = provider.name,
@@ -336,11 +346,16 @@ internal object RuntimeConfigRepository {
             modelDisplayName = model.displayName.trim(),
             contextWindow = model.effectiveContextWindow,
             maxOutputTokens = model.effectiveMaxOutputTokens,
-            supportsImageInput = !model.isKnownTextOnly,
+            supportsImageInput = if (sourceType == ProviderSourceTypes.NVIDIA) {
+                model.supportsVision
+            } else {
+                !model.isKnownTextOnly
+            },
             supportsTemperature = model.supportsTemperature,
             // NVIDIA's remote model list is authoritative: only advertise function tools when it explicitly confirms support.
             supportsToolCalling = if (sourceType == ProviderSourceTypes.NVIDIA) model.toolCall == true else model.toolCall,
             reasoningReplayField = model.normalizedReasoningField,
+            reasoningRequestFormat = model.reasoningRequestFormat,
             autoCompactionEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED),
             subagentTools = Prefs.isEnabled(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
             systemPrompt = systemPrompt,
@@ -356,7 +371,9 @@ internal object RuntimeConfigRepository {
             vertexLocation = (provider as? GeminiProviderSetting)?.vertexLocation?.trim()
                 ?.ifBlank { GeminiProviderSetting.DEFAULT_VERTEX_LOCATION }
                 ?: GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
-            hostedWebSearchEnabled = provider.hostedWebSearchEnabled && effectiveProtocol.supportsHostedWebSearch,
+            hostedWebSearchEnabled = provider.hostedWebSearchEnabled &&
+                effectiveProtocol.supportsHostedWebSearch &&
+                (sourceType != ProviderSourceTypes.NVIDIA || model.toolCall == true),
             thinkingEnabled = reasoningCapabilities != null,
             reasoningEffort = reasoningCapabilities?.let { ReasoningEffort.DEFAULT }
                 ?: ReasoningEffort.OFF,

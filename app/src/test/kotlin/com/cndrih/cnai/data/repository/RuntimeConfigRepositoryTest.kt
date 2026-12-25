@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuntimeConfigRepositoryTest {
@@ -281,6 +282,96 @@ class RuntimeConfigRepositoryTest {
         assertEquals(false, unknown.supportsToolCalling)
         assertEquals(false, explicitlyDisabled.supportsToolCalling)
         assertEquals(true, explicitlyEnabled.supportsToolCalling)
+    }
+
+    @Test
+    fun nvidiaVisionFailsClosedWhenUnknownAndExplicitFalseOverridesImageModality() {
+        val provider = OpenAiCompatibleProviderSetting(
+            id = "nvidia",
+            name = "NVIDIA",
+            baseUrl = "https://integrate.api.nvidia.com/v1",
+            sourceType = ProviderSourceTypes.NVIDIA,
+        )
+        val unknown = RuntimeConfigRepository.buildRuntimeConfig(
+            provider,
+            Model(id = "unknown", modelId = "meta/llama-3.3-70b-instruct", displayName = "Unknown", source = ModelSource.REMOTE),
+        )
+        val vision = RuntimeConfigRepository.buildRuntimeConfig(
+            provider,
+            Model(
+                id = "vision",
+                modelId = "meta/llama-3.2-11b-vision-instruct",
+                displayName = "Vision",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                attachment = true,
+            ),
+        )
+        val disabled = RuntimeConfigRepository.buildRuntimeConfig(
+            provider,
+            Model(
+                id = "disabled",
+                modelId = "nvidia/disabled",
+                displayName = "Disabled",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                attachment = false,
+            ),
+        )
+
+        assertFalse(unknown.supportsImageInput)
+        assertTrue(vision.supportsImageInput)
+        assertFalse(disabled.supportsImageInput)
+    }
+
+    @Test
+    fun nvidiaReasoningResponseAndRequestControlAreSeparateCapabilities() {
+        val provider = OpenAiCompatibleProviderSetting(
+            id = "nvidia",
+            name = "NVIDIA",
+            baseUrl = "https://integrate.api.nvidia.com/v1",
+            sourceType = ProviderSourceTypes.NVIDIA,
+        )
+        val responseOnly = RuntimeConfigRepository.buildRuntimeConfig(
+            provider,
+            Model(
+                id = "response-only",
+                modelId = "vendor/reasoning-model",
+                displayName = "Reasoning model",
+                reasoning = true,
+                reasoningField = "reasoning_content",
+                reasoningCapabilities = ModelReasoningCapabilities(defaultEnabled = true),
+            ),
+        )
+        val controllable = RuntimeConfigRepository.buildRuntimeConfig(
+            provider,
+            Model(
+                id = "controllable",
+                modelId = "vendor/controllable-model",
+                displayName = "Controllable model",
+                reasoning = true,
+                reasoningField = "reasoning",
+                reasoningRequestFormat = "chat_template_kwargs.enable_thinking",
+                reasoningCapabilities = ModelReasoningCapabilities(defaultEnabled = true, canDisable = true),
+            ),
+        )
+
+        assertEquals(null, responseOnly.reasoningCapabilities)
+        assertEquals("reasoning_content", responseOnly.reasoningReplayField)
+        assertEquals("chat_template_kwargs.enable_thinking", controllable.reasoningRequestFormat)
+        assertTrue(controllable.reasoningCapabilities != null)
+
+        val unrecognizedControl = RuntimeConfigRepository.buildRuntimeConfig(
+            provider,
+            Model(
+                id = "unrecognized",
+                modelId = "vendor/unrecognized-control-model",
+                displayName = "Unrecognized",
+                reasoning = true,
+                reasoningField = "reasoning_content",
+                reasoningRequestFormat = "vendor_specific_unknown_field",
+                reasoningCapabilities = ModelReasoningCapabilities(defaultEnabled = true, canDisable = true),
+            ),
+        )
+        assertEquals(null, unrecognizedControl.reasoningCapabilities)
     }
 
     @Test

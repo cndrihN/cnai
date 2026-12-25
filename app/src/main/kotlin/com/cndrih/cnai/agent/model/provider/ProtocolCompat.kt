@@ -20,7 +20,7 @@ internal enum class OpenAiChatThinkingFormat {
     THINKING_TOGGLE,
     ZHIPU_THINKING,
     QWEN_BUDGET,
-    NVIDIA_QWEN_TOGGLE,
+    NVIDIA_CHAT_TEMPLATE_TOGGLE,
     SILICONFLOW_BUDGET,
     UNSUPPORTED,
 }
@@ -153,13 +153,6 @@ internal object ProtocolCompat {
         ReasoningEffort.LOW to ReasoningEffort.LOW,
         ReasoningEffort.HIGH to ReasoningEffort.HIGH,
     )
-
-    fun isNvidiaQwenThinkingModel(modelId: String): Boolean {
-        val familyId = modelId.trim().lowercase().removePrefix("qwen/")
-        return familyId.startsWith("qwen3") ||
-            familyId.startsWith("qwen4") ||
-            familyId.startsWith("qwq")
-    }
 
     fun sourceType(config: AgentModelClient.ModelConfig): String =
         ProviderConnectionProfile.forAuthMode(config.authMode)?.sourceType
@@ -394,15 +387,18 @@ internal object ProtocolCompat {
                 label = "Mistral",
                 format = OpenAiChatThinkingFormat.OPENAI_EFFORT,
             )
-            ProviderSourceTypes.NVIDIA -> if (ProtocolCompat.isNvidiaQwenThinkingModel(model)) {
-                DialectSpec(
-                    label = "NVIDIA Qwen",
-                    format = OpenAiChatThinkingFormat.NVIDIA_QWEN_TOGGLE,
+            ProviderSourceTypes.NVIDIA -> when (config.reasoningRequestFormat) {
+                "chat_template_kwargs.enable_thinking" -> DialectSpec(
+                    label = "NVIDIA NIM model card",
+                    format = OpenAiChatThinkingFormat.NVIDIA_CHAT_TEMPLATE_TOGGLE,
                 )
-            } else {
-                DialectSpec(
-                    label = "NVIDIA NIM",
+                "reasoning_effort" -> DialectSpec(
+                    label = "NVIDIA NIM model card",
                     format = OpenAiChatThinkingFormat.OPENAI_EFFORT,
+                )
+                else -> DialectSpec(
+                    label = "NVIDIA NIM (no request control documented)",
+                    format = OpenAiChatThinkingFormat.UNSUPPORTED,
                 )
             }
             ProviderSourceTypes.STEPFUN -> DialectSpec(

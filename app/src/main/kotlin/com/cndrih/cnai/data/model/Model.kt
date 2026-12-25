@@ -12,6 +12,10 @@ data class Model(
     val isBuiltIn: Boolean = false,
     val sortOrder: Int = 0,
     val contextWindow: Int? = null,
+    /** Upstream architecture maximum from an NVIDIA Model Card / Hugging Face; not the hosted limit. */
+    val upstreamContextWindow: Int? = null,
+    /** Page used as the source for the last capability metadata refresh. */
+    val capabilitySourceUrl: String? = null,
     val contextWindowOverride: Int? = null,
     val maxOutputTokens: Int? = null,
     val maxOutputTokensOverride: Int? = null,
@@ -25,7 +29,10 @@ data class Model(
     val reasoningCapabilitiesOverride: ModelReasoningCapabilities? = null,
     val structuredOutput: Boolean? = null,
     val supportsTemperature: Boolean? = null,
+    /** Response field documented by the model, e.g. reasoning_content or reasoning. */
     val reasoningField: String? = null,
+    /** Request control documented for this model, e.g. chat_template_kwargs.enable_thinking. */
+    val reasoningRequestFormat: String? = null,
     val apiProtocolOverride: String? = null,
     val baseUrlOverride: String? = null,
     val customHeaders: List<CustomHeader> = emptyList(),
@@ -50,7 +57,7 @@ data class Model(
         }
 
     val supportsVision: Boolean
-        get() = attachment == true || inputModalities.any { it.equals(IMAGE_MODALITY, ignoreCase = true) }
+        get() = attachment ?: inputModalities.any { it.equals(IMAGE_MODALITY, ignoreCase = true) }
 
     /**
      * 仅在权威元数据明确声明不支持视觉输入时返回 `true`（远端显式标记 `attachment = false`，
@@ -74,7 +81,14 @@ data class Model(
     val normalizedReasoningField: String?
         get() = reasoningField?.trim()?.lowercase()?.takeIf { it in KNOWN_REASONING_FIELDS }
 
+    val hasKnownNvidiaReasoningRequestControl: Boolean
+        get() = reasoningRequestFormat in KNOWN_NVIDIA_REASONING_REQUEST_FORMATS
+
     companion object {
+        val KNOWN_NVIDIA_REASONING_REQUEST_FORMATS: Set<String> = setOf(
+            "chat_template_kwargs.enable_thinking",
+            "reasoning_effort",
+        )
         const val TEXT_MODALITY = "text"
         const val IMAGE_MODALITY = "image"
         const val AUDIO_MODALITY = "audio"

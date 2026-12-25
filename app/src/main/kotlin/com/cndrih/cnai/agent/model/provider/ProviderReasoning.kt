@@ -1,5 +1,7 @@
 package com.cndrih.cnai.agent.model.provider
 
+import com.cndrih.cnai.data.model.Model
+import com.cndrih.cnai.data.model.ProviderSourceTypes
 import com.cndrih.cnai.data.model.ReasoningEffort
 import kotlin.math.max
 import org.json.JSONObject
@@ -16,10 +18,24 @@ internal object ProviderReasoning {
     ) {
         val effort = validatedEffort(config)
         val compat = ProtocolCompat.openAiChat(config)
-        if (config.reasoningCapabilities == null && !compat.supportsLegacyReasoningFallback) {
+        val hasDocumentedNvidiaControl = ProtocolCompat.sourceType(config) != ProviderSourceTypes.NVIDIA ||
+            config.reasoningRequestFormat in Model.KNOWN_NVIDIA_REASONING_REQUEST_FORMATS
+        if (
+            config.reasoningCapabilities == null &&
+            !hasDocumentedNvidiaControl &&
+            !compat.supportsLegacyReasoningFallback
+        ) {
             return
         }
         if (effort == ReasoningEffort.DEFAULT) {
+            if (compat.thinkingFormat == OpenAiChatThinkingFormat.NVIDIA_CHAT_TEMPLATE_TOGGLE) {
+                val options = request.optJSONObject("chat_template_kwargs") ?: JSONObject()
+                options.put(
+                    "enable_thinking",
+                    config.reasoningCapabilities?.defaultEnabled != false,
+                )
+                request.put("chat_template_kwargs", options)
+            }
             if (compat.keepAllOnDefault && !request.has("thinking")) {
                 request.put("thinking", JSONObject().put("type", "enabled").put("keep", "all"))
             }
@@ -76,11 +92,10 @@ internal object ProviderReasoning {
             }
 
             OpenAiChatThinkingFormat.QWEN_BUDGET -> applyQwenBudget(request, config, compat.dialectLabel, effort)
-            OpenAiChatThinkingFormat.NVIDIA_QWEN_TOGGLE -> {
+            OpenAiChatThinkingFormat.NVIDIA_CHAT_TEMPLATE_TOGGLE -> {
                 val options = request.optJSONObject("chat_template_kwargs") ?: JSONObject()
-                if (!options.has("enable_thinking")) {
-                    options.put("enable_thinking", effort != ReasoningEffort.OFF)
-                }
+                // The selected user setting must override any stale or conflicting custom-body value.
+                options.put("enable_thinking", effort != ReasoningEffort.OFF)
                 request.put("chat_template_kwargs", options)
                 request.remove("reasoning_effort")
                 request.remove("reasoning")

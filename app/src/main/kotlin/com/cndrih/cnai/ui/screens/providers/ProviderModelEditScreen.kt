@@ -42,6 +42,10 @@ import com.cndrih.cnai.data.model.ModelReasoningCapabilities
 import com.cndrih.cnai.data.model.ProviderSetting
 import com.cndrih.cnai.data.model.ReasoningEffort
 import com.cndrih.cnai.data.provider.GeminiModelCapabilities
+import com.cndrih.cnai.data.provider.NvidiaModelCapabilityDiscovery
+import com.cndrih.cnai.data.provider.NvidiaModelCapabilityProbe
+import com.cndrih.cnai.data.provider.ProviderSourceRegistry
+import com.cndrih.cnai.data.model.ProviderSourceTypes
 import com.cndrih.cnai.data.provider.effectiveProtocol
 import com.cndrih.cnai.data.provider.supportsModelProtocolOverride
 import com.cndrih.cnai.data.repository.ModelRepository
@@ -206,6 +210,35 @@ private fun ProviderModelEditContent(
     val maxOutputTokensState = remember(formKey) {
         TextFieldState(initialModel.effectiveMaxOutputTokens?.toString().orEmpty())
     }
+    val reasoningRequestFormatState = remember(formKey) {
+        TextFieldState(initialModel.reasoningRequestFormat.orEmpty())
+    }
+    val reasoningFieldState = remember(formKey) {
+        TextFieldState(initialModel.reasoningField.orEmpty())
+    }
+
+    val isNvidiaProvider = remember(provider) {
+        ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA
+    }
+    var capabilityModel by remember(formKey) { mutableStateOf(initialModel) }
+    var imageSupportOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null) }
+    var toolSupportOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null) }
+    var videoSupportOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null) }
+    var audioSupportOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null) }
+    var structuredOutputOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null)
+    var reasoningSupportOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null) }
+    var discoveringCapabilities by remember { mutableStateOf(false) }
+    var capabilityDiscoveryMessage by remember { mutableStateOf("") }
+    var probingEndpoint by remember { mutableStateOf(false) }
+
+    val imageSupported = imageSupportOverride ?: capabilityModel.supportsVision
+    val toolCallingSupported = toolSupportOverride ?: (capabilityModel.toolCall == true)
+    val videoSupported = videoSupportOverride
+        ?: capabilityModel.inputModalities.any { it.equals(Model.VIDEO_MODALITY, ignoreCase = true) }
+    val audioSupported = audioSupportOverride
+        ?: capabilityModel.inputModalities.any { it.equals(Model.AUDIO_MODALITY, ignoreCase = true) }
+    val structuredOutputSupported = structuredOutputOverride ?: (capabilityModel.structuredOutput == true)
+    val reasoningSupported = reasoningSupportOverride ?: (capabilityModel.reasoning == true)
 
     var reasoningOverrideActive by rememberSaveable(formKey) {
         mutableStateOf(
@@ -243,6 +276,7 @@ private fun ProviderModelEditContent(
     val availableEfforts = when {
         vertexGemini -> GeminiModelCapabilities.requestReasoningCapabilities(modelIdState.text.toString()).supportedEfforts
         nativeGemini -> GeminiModelCapabilities.configurableEfforts
+        isNvidiaProvider -> listOf(ReasoningEffort.DEFAULT)
         else -> editableReasoningEfforts
     }
     val contextText = contextWindowState.text.toString()
@@ -298,7 +332,7 @@ private fun ProviderModelEditContent(
 
     fun resetAutomaticReasoning() {
         reasoningOverrideActive = false
-        val clearedModel = initialModel.copy(
+        val clearedModel = capabilityModel.copy(
             modelId = modelIdState.text.toString(),
             reasoningOverride = null,
             reasoningCapabilitiesOverride = null,
@@ -307,32 +341,60 @@ private fun ProviderModelEditContent(
             nativeGemini -> GeminiModelCapabilities.resolveReasoning(clearedModel)
             effectiveModelProtocol == ApiProtocol.GEMINI_GENERATE_CONTENT ->
                 GeminiModelCapabilities.resolveGenerateContentReasoning(clearedModel)
-            else -> initialModel.reasoningCapabilities
+            else -> capabilityModel.reasoningCapabilities
         }
         reasoningEnabled = if (nativeGemini) {
             automaticCapabilities?.supportedEfforts.orEmpty().isNotEmpty()
         } else {
-            initialModel.reasoning == true
+            capabilityModel.reasoning == true
         }
         selectedEffortWires = (automaticCapabilities?.selectableEfforts?.toSet().orEmpty() + ReasoningEffort.DEFAULT)
             .map { it.wireValue }
     }
 
-    fun buildUpdatedModel(): Model = initialModel.copy(
+    fun buildUpdatedModel(): Model {
+        val retainedModalities = capabilityModel.inputModalities.filterNot {
+            it.equals(Model.IMAGE_MODALITY, ignoreCase = true) ||
+                it.equals(Model.VIDEO_MODALITY, ignoreCase = true) ||
+                it.equals(Model.AUDIO_MODALITY, ignoreCase = true)
+        }
+        val updatedModalities = buildList {
+            addAll(retainedModalities)
+            if (imageSupported) add(Model.IMAGE_MODALITY)
+            if (videoSupported) add(Model.VIDEO_MODALITY)
+            if (audioSupported) add(Model.AUDIO_MODALITY)
+        }.distinct().ifEmpty { listOf(Model.TEXT_MODALITY) }
+        return capabilityModel.copy(
         displayName = displayNameState.text.toString().trim(),
         modelId = modelIdState.text.toString().trim(),
         apiProtocolOverride = if (allowProtocolOverride) protocolOverride?.wireId else initialModel.apiProtocolOverride,
         baseUrlOverride = if (allowProtocolOverride) rawBaseUrlOverride.takeIf(String::isNotEmpty) else initialModel.baseUrlOverride,
-        contextWindowOverride = contextText.trim().takeIf(String::isNotEmpty)?.toInt(),
-        maxOutputTokensOverride = maxOutputValue?.takeUnless { it == initialModel.maxOutputTokens },
-        reasoningOverride = reasoningEnabled.takeIf { reasoningOverrideActive },
-        reasoningCapabilitiesOverride = if (reasoningOverrideActive && reasoningEnabled) {
+        contextWindowOverride = contextValue?.takeUnless { it == capabilityModel.contextWindow },
+        maxOutputTokensOverride = maxOutputValue?.takeUnless { it == capabilityModel.maxOutputTokens },
+        reasoning = reasoningSupportOverride ?: capabilityModel.reasoning,
+        reasoningRequestFormat = reasoningRequestFormatState.text.toString().trim()
+            .takeIf(String::isNotBlank),
+        reasoningField = reasoningFieldState.text.toString().trim()
+            .lowercase()
+            .takeIf { it in Model.KNOWN_REASONING_FIELDS },
+        reasoningCapabilities = when {
+            reasoningSupportOverride == false -> null
+            reasoningSupportOverride == true -> capabilityModel.reasoningCapabilities
+                ?: ModelReasoningCapabilities(defaultEnabled = true, canDisable = true)
+            else -> capabilityModel.reasoningCapabilities
+        },
+        reasoningOverride = if (reasoningSupportOverride == false) {
+            null
+        } else {
+            reasoningEnabled.takeIf { reasoningOverrideActive }
+        },
+        reasoningCapabilitiesOverride = if (reasoningSupportOverride != false && reasoningOverrideActive && reasoningEnabled) {
             val canDisable = !nativeGemini && ReasoningEffort.OFF in selectedReasoningEfforts
-            (initialModel.effectiveReasoningCapabilities ?: ModelReasoningCapabilities()).copy(
+            (capabilityModel.effectiveReasoningCapabilities ?: ModelReasoningCapabilities()).copy(
                 supportedEfforts = availableEfforts.filter { effort ->
                     effort != ReasoningEffort.OFF && effort in selectedReasoningEfforts
                 },
-                defaultEffort = initialModel.effectiveReasoningCapabilities
+                defaultEffort = capabilityModel.effectiveReasoningCapabilities
                     ?.defaultEffort
                     ?.takeIf { it in selectedReasoningEfforts },
                 defaultEnabled = true,
@@ -342,8 +404,13 @@ private fun ProviderModelEditContent(
         } else {
             null
         },
-        customBody = (customBodyParsed as? CustomBodyFilter.ParseResult.Valid)?.entries ?: initialModel.customBody,
-    )
+        customBody = (customBodyParsed as? CustomBodyFilter.ParseResult.Valid)?.entries ?: capabilityModel.customBody,
+        attachment = imageSupportOverride ?: capabilityModel.attachment,
+        toolCall = toolSupportOverride ?: capabilityModel.toolCall,
+        inputModalities = updatedModalities,
+        structuredOutput = structuredOutputOverride ?: capabilityModel.structuredOutput,
+        )
+    }
 
     val onSave: () -> Unit = {
         if (canSave) {
@@ -412,7 +479,7 @@ private fun ProviderModelEditContent(
         stringResource(R.string.page_covered_model_automatic_capabilities_3fa7d4)
     } else {
         stringResource(
-            if (initialModel.reasoning == true) R.string.provider_auto_reasoning_detected
+            if (capabilityModel.reasoning == true) R.string.provider_auto_reasoning_detected
             else R.string.provider_auto_reasoning_unknown,
         )
     }
@@ -565,8 +632,230 @@ private fun ProviderModelEditContent(
                     MiuixTheme.colorScheme.onSurfaceVariantSummary
                 },
             )
+            if (isNvidiaProvider) {
+                val sourceDetails = buildList {
+                    capabilityModel.upstreamContextWindow?.let {
+                        add("Upstream model-card / architecture maximum: ${formatCompactTokenCount(it)} tokens.")
+                    }
+                    capabilityModel.reasoningField?.let { add("Reasoning response field: $it.") }
+                    capabilityModel.reasoningRequestFormat?.let { add("Reasoning request control: $it.") }
+                    capabilityModel.capabilitySourceUrl?.let { add("Source: $it") }
+                }.joinToString("\n")
+                if (sourceDetails.isNotBlank()) {
+                    SectionFootnote(text = sourceDetails)
+                }
+            }
         }
 
+        if (isNvidiaProvider) {
+            item(key = "nvidia-capabilities") {
+                SmallTitle(text = "NVIDIA model capabilities")
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 8.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TextButton(
+                            text = if (probingEndpoint) "Testing configured NVIDIA endpoint…" else "Verify capabilities against NVIDIA endpoint",
+                            enabled = !isSaving && !discoveringCapabilities && !probingEndpoint &&
+                                modelIdState.text.isNotBlank() && provider.apiKey.isNotBlank(),
+                            onClick = {
+                                scope.launch {
+                                    probingEndpoint = true
+                                    capabilityDiscoveryMessage = ""
+                                    try {
+                                        imageSupportOverride = null
+                                        toolSupportOverride = null
+                                        reasoningSupportOverride = null
+                                        val probeModel = capabilityModel.copy(
+                                            modelId = modelIdState.text.toString().trim(),
+                                            baseUrlOverride = rawBaseUrlOverride.takeIf(String::isNotBlank)
+                                                ?: capabilityModel.baseUrlOverride,
+                                        )
+                                        val probe = NvidiaModelCapabilityProbe.run(provider, probeModel)
+                                        capabilityModel = probe.applyTo(capabilityModel)
+                                        probe.reasoningField?.let {
+                                            reasoningFieldState.setTextAndPlaceCursorAtEnd(it)
+                                        }
+                                        if (probe.reasoningField != null) {
+                                            reasoningEnabled = true
+                                            reasoningOverrideActive = false
+                                        }
+                                        capabilityDiscoveryMessage = probe.summary()
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Throwable) {
+                                        capabilityDiscoveryMessage = failure.message
+                                            ?: "NVIDIA endpoint capability test failed."
+                                    } finally {
+                                        probingEndpoint = false
+                                    }
+                                }
+                            },
+                        )
+                        TextButton(
+                            text = if (discoveringCapabilities) "Reading NVIDIA Model Card…" else "Discover from NVIDIA Model Card",
+                            enabled = !isSaving && !discoveringCapabilities && !probingEndpoint && modelIdState.text.isNotBlank(),
+                            onClick = {
+                                scope.launch {
+                                    discoveringCapabilities = true
+                                    capabilityDiscoveryMessage = ""
+                                    try {
+                                        val metadata = NvidiaModelCapabilityDiscovery.discover(
+                                            modelIdState.text.toString().trim(),
+                                        )
+                                        capabilityModel = metadata.applyTo(capabilityModel)
+                                        metadata.reasoningField?.let {
+                                            reasoningFieldState.setTextAndPlaceCursorAtEnd(it)
+                                        }
+                                        metadata.reasoningRequestFormat?.let {
+                                            reasoningRequestFormatState.setTextAndPlaceCursorAtEnd(it)
+                                        }
+                                        if (capabilityModel.contextWindowOverride == null && metadata.contextWindow != null) {
+                                            contextWindowState.setTextAndPlaceCursorAtEnd(metadata.contextWindow.toString())
+                                        }
+                                        if (!reasoningOverrideActive && metadata.reasoning != null) {
+                                            reasoningEnabled = metadata.reasoning
+                                            selectedEffortWires = (capabilityModel.reasoningCapabilities
+                                                ?.selectableEfforts
+                                                ?.toSet()
+                                                .orEmpty() + ReasoningEffort.DEFAULT)
+                                                .map { it.wireValue }
+                                        }
+                                        capabilityDiscoveryMessage = metadata.summary()
+                                    } catch (failure: CancellationException) {
+                                        throw failure
+                                    } catch (failure: Throwable) {
+                                        capabilityDiscoveryMessage = failure.message ?: "NVIDIA metadata discovery failed."
+                                    } finally {
+                                        discoveringCapabilities = false
+                                    }
+                                }
+                            },
+                        )
+                        SwitchPreference(
+                            title = "Image input / Camera",
+                            summary = "Only enable when the hosted model accepts image input.",
+                            checked = imageSupported,
+                            enabled = !isSaving && !discoveringCapabilities && !probingEndpoint,
+                            onCheckedChange = { imageSupportOverride = it },
+                        )
+                        SwitchPreference(
+                            title = "Function calling / Agent tools",
+                            summary = "Controls whether CNAI sends tool schemas, including web and terminal tools.",
+                            checked = toolCallingSupported,
+                            enabled = !isSaving && !discoveringCapabilities && !probingEndpoint,
+                            onCheckedChange = { toolSupportOverride = it },
+                        )
+                        SwitchPreference(
+                            title = "Video input",
+                            summary = "Records video modality support from the model card; it does not by itself enable video upload in chat.",
+                            checked = videoSupported,
+                            enabled = !isSaving && !discoveringCapabilities && !probingEndpoint,
+                            onCheckedChange = { videoSupportOverride = it },
+                        )
+                        SwitchPreference(
+                            title = "Audio input",
+                            summary = "Records audio modality support from the model card; chat audio upload still depends on the supported app input path.",
+                            checked = audioSupported,
+                            enabled = !isSaving && !discoveringCapabilities && !probingEndpoint,
+                            onCheckedChange = { audioSupportOverride = it },
+                        )
+                        SwitchPreference(
+                            title = "Structured output",
+                            summary = "Advertises JSON / schema-constrained output support.",
+                            checked = structuredOutputSupported,
+                            enabled = !isSaving && !discoveringCapabilities && !probingEndpoint,
+                            onCheckedChange = { structuredOutputOverride = it },
+                        )
+                        SwitchPreference(
+                            title = "Reasoning support",
+                            summary = "Whether this model exposes a reasoning response channel. The request-control field below is model-specific.",
+                            checked = reasoningSupported,
+                            enabled = !isSaving && !discoveringCapabilities && !probingEndpoint,
+                            onCheckedChange = { supported ->
+                                reasoningSupportOverride = supported
+                                if (supported) {
+                                    reasoningEnabled = true
+                                    reasoningOverrideActive = false
+                                } else {
+                                    reasoningEnabled = false
+                                    reasoningOverrideActive = false
+                                }
+                            },
+                        )
+                        TextField(
+                            state = reasoningRequestFormatState,
+                            enabled = !isSaving && !discoveringCapabilities && !probingEndpoint,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            label = "Reasoning request format (optional)",
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Ascii,
+                                imeAction = ImeAction.Done,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextField(
+                            state = reasoningFieldState,
+                            enabled = !isSaving && !discoveringCapabilities && !probingEndpoint,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            label = "Reasoning response field (optional)",
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Ascii,
+                                imeAction = ImeAction.Done,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        SectionFootnote(
+                            text = "Use the exact field demonstrated by this model's card, e.g. chat_template_kwargs.enable_thinking or reasoning_effort. Leave blank if the endpoint does not document a request control.",
+                        )
+                        if (imageSupportOverride != null || toolSupportOverride != null ||
+                            videoSupportOverride != null || audioSupportOverride != null ||
+                            structuredOutputOverride != null ||
+                            reasoningSupportOverride != null
+                        ) {
+                            BasicComponent(
+                                title = "Restore automatic capabilities",
+                                titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary),
+                                enabled = !isSaving,
+                                onClick = {
+                                    imageSupportOverride = null
+                                    toolSupportOverride = null
+                                    videoSupportOverride = null
+                                    audioSupportOverride = null
+                                    structuredOutputOverride = null
+                                    reasoningSupportOverride = null
+                                    resetAutomaticReasoning()
+                                },
+                            )
+                        }
+                        if (capabilityDiscoveryMessage.isNotBlank()) {
+                            Text(
+                                text = capabilityDiscoveryMessage,
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                }
+                SectionFootnote(
+                    text = "Hosted NVIDIA Build limits take priority over Hugging Face upstream limits. A deployment can still be configured lower; edit Context Length above to use its effective limit.",
+                )
+            }
+        }
+
+        if (
+            !isNvidiaProvider ||
+            (reasoningSupported &&
+                reasoningRequestFormatState.text.toString().trim() in Model.KNOWN_NVIDIA_REASONING_REQUEST_FORMATS)
+        ) {
         item(key = "thinking") {
             SmallTitle(text = stringResource(R.string.provider_i18n_model_section_thinking))
             Card(
@@ -622,6 +911,7 @@ private fun ProviderModelEditContent(
                 }
             }
             SectionFootnote(text = effortHelp)
+        }
         }
 
         if (allowProtocolOverride) {

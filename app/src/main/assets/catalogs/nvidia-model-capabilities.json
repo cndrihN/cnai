@@ -1,0 +1,37 @@
+{
+  "qwen/qwen4-35b-a3b": {
+    "context_window": 1000000,
+    "upstream_context_window": 1048576,
+    "input_modalities": [
+      "text",
+      "image"
+    ],
+    "output_modalities": [
+      "text"
+    ],
+    "tool_call": true,
+    "reasoning": true,
+    "structured_output": true,
+    "reasoning_field": "reasoning_content",
+    "reasoning_request_format": "chat_template_kwargs.enable_thinking",
+    "source_url": "https://build.nvidia.com/qwen/qwen4-35b-a3b/modelcard"
+  },
+  "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+    "context_window": 262000,
+    "upstream_context_window": 1000000,
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "output_modalities": [
+      "text"
+    ],
+    "tool_call": true,
+    "reasoning": true,
+    "structured_output": true,
+    "reasoning_field": "reasoning_content",
+    "reasoning_request_format": "chat_template_kwargs.enable_thinking",
+    "source_url": "https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b/modelcard"
+  }
+}
