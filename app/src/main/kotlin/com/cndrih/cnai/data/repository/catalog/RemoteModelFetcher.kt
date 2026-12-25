@@ -143,7 +143,7 @@ internal object RemoteModelFetcher {
             models = initial.models,
             previouslyStored = provider.models,
         )
-        Result.success(initial.copy(models = enrichedModels))
+        Result.success(RemoteModelCatalog(enrichedModels, initial.connection, initial.accountBinding))
     }
 
     internal interface Credentials {
