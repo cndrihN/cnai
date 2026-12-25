@@ -408,15 +408,17 @@ internal object RemoteModelFetcher {
             ?: metadataObjects.firstNotNullOfOrNull { it["reasoning"]?.jsonObjectOrNull() }
         val inputModalities = inputModalities(architecture, metadataObjects)
         val outputModalities = outputModalities(architecture, metadataObjects)
-        // Keep generic provider catalog values for compatibility, but explicitly mark
-        // their hosted semantics as unverified. NVIDIA's fetch path clears this field and
-        // only restores context when NVIDIA Build publishes an effective hosted limit.
+        // Keep generic provider catalog values for compatibility but mark hosted semantics
+        // unverified. NVIDIA's standard namespaced API catalog field is treated as an upstream
+        // architecture value; only NVIDIA Build discovery can confirm hosted context.
+        val nvidiaNamespacedCatalogContext = ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA &&
+            modelId.contains("/") && this.containsKey("context_window")
         val catalogContextWindow = metadataPositiveInt(
             "context_window", "contextWindow", "context_length", "contextLength",
             "context_limit", "contextLimit", "max_context_tokens", "max_input_tokens",
             "maxInputTokens", "max_position_embeddings", "max_sequence_length",
             "max_seq_len", "max_model_len", "model_max_length", "n_ctx", "num_ctx",
-        )
+        ).takeUnless { nvidiaNamespacedCatalogContext }
         return Model(
             id = UUID.randomUUID().toString(),
             modelId = modelId,
