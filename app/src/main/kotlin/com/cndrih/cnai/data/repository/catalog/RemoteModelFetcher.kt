@@ -408,10 +408,14 @@ internal object RemoteModelFetcher {
             ?: metadataObjects.firstNotNullOfOrNull { it["reasoning"]?.jsonObjectOrNull() }
         val inputModalities = inputModalities(architecture, metadataObjects)
         val outputModalities = outputModalities(architecture, metadataObjects)
-        val catalogContextWindow = if (modelId.contains("/")) null else metadataPositiveInt(
+        // Keep generic provider catalog values for compatibility, but explicitly mark
+        // their hosted semantics as unverified. NVIDIA's fetch path clears this field and
+        // only restores context when NVIDIA Build publishes an effective hosted limit.
+        val catalogContextWindow = metadataPositiveInt(
             "context_window", "contextWindow", "context_length", "contextLength",
             "context_limit", "contextLimit", "max_context_tokens", "max_input_tokens",
-            "maxInputTokens", "n_ctx", "num_ctx",
+            "maxInputTokens", "max_position_embeddings", "max_sequence_length",
+            "max_seq_len", "max_model_len", "model_max_length", "n_ctx", "num_ctx",
         )
         return Model(
             id = UUID.randomUUID().toString(),
