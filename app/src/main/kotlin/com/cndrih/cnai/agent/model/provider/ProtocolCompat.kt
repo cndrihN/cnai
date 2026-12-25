@@ -528,6 +528,9 @@ internal object ProtocolCompat {
     ): OpenAiTemperatureSupport {
         if (config.supportsTemperature == false) return OpenAiTemperatureSupport.NEVER
         if (config.supportsTemperature == true) return OpenAiTemperatureSupport.ALWAYS
+        // NVIDIA's public model list does not declare temperature support. Omit this optional
+        // parameter until model-specific metadata confirms it, rather than triggering HTTP 400.
+        if (resolvedSource == ProviderSourceTypes.NVIDIA) return OpenAiTemperatureSupport.NEVER
         if (resolvedSource != ProviderSourceTypes.OPENAI) return OpenAiTemperatureSupport.ALWAYS
         return when {
             model.startsWith("gpt-6") || (model.startsWith("gpt-5.") && !model.startsWith("gpt-5.0")) ->
