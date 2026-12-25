@@ -488,12 +488,16 @@ class RemoteModelFetcherTest {
     }
 
     @Test
-    fun nvidiaNamespacedCatalogContextIsNotTreatedAsHostedContext() {
-        val models = RemoteModelFetcher.parseOpenAiModels(
-            """{\"data\":[{\"id\":\"vendor/model\",\"context_window\":1048576,\"max_position_embeddings\":2097152,\"model_max_length\":999999}]}"""
+    fun namespacedCatalogContextIsMarkedUnverifiedUntilProviderValidation() {
+        val model = RemoteModelFetcher.parseOpenAiModels(
+            """{"data":[{"id":"vendor/model","context_window":1048576,"max_position_embeddings":2097152,"model_max_length":999999}]}"""
+        ).single()
+        assertEquals(1_048_576, model.contextWindow)
+        assertEquals("unverified", model.capabilityProvenance["contextWindow"]?.status)
+        assertEquals(
+            "Remote provider catalog; hosted semantics unverified",
+            model.capabilityProvenance["contextWindow"]?.source,
         )
-        assertNull(models.single().contextWindow)
-        assertTrue(models.single().capabilityProvenance.isEmpty())
     }
 
     @Test
