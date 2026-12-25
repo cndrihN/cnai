@@ -255,9 +255,9 @@ class TerminalExecutionContextTest {
             userWorkspacePath = "/eta/workspace",
         )
         val rooted = context.description(rootAvailable = true)
-        assertTrue(rooted.contains("android (default): identity=root, cwd=\"/data/local/tmp/eta\""))
+        assertTrue(rooted.contains("android (host-only): identity=root, cwd=\"/data/local/tmp/eta\""))
         assertTrue(rooted.contains("workspace_bind: Linux \"/workspace\" <-> Android \"/data/local/tmp/eta\""))
-        assertTrue(context.description(rootAvailable = false).contains("android (default): identity=user, cwd=\"/eta/workspace\""))
+        assertTrue(context.description(rootAvailable = false).contains("android (host-only): identity=user, cwd=\"/eta/workspace\""))
     }
 
     @Test fun linuxEnvironmentHintsFireOnlyWhenAndroidFailsOnLinuxCommandOrPath() {

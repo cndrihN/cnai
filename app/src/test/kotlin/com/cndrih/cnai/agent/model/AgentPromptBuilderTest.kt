@@ -59,6 +59,7 @@ class AgentPromptBuilderTest {
         assertTrue(terminal.contains("terminal_daemon"))
         assertTrue(terminal.contains("environment=\"linux\""))
         assertTrue(terminal.contains("绝不能把 linux/ubuntu/debian/alpine 填入 session_id"))
+        assertTrue(terminal.contains("android (host-only)"))
         assertTrue(terminal.contains("Linux rootfs"))
         assertTrue(terminal.contains("不要为单次检查调用 open"))
         assertTrue(terminal.contains("SSH/SCP/SFTP"))

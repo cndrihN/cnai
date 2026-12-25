@@ -268,7 +268,7 @@ internal data class TerminalExecutionContext(
             .appendLine(")")
         linuxCliToolingDescription()?.let { appendLine(it) }
         androidBuildToolchainDescription()?.let { appendLine(it) }
-        append("android (default): identity=")
+        append("android (host-only): identity=")
             .append(androidIdentity)
             .append(", cwd=").append(JSONObject.quote(androidCwd))
             .also { if (!projectAndroidCwd.isNullOrBlank()) it.append(" [project]") }
