@@ -284,10 +284,10 @@ internal class ShellProcessSupervisor(
             ash
         }
         return "$discovery; " +
-            "eta_rootfs=$rootfs; " +
-            prootFallbackGuard + "; " +
-            "[ -n \"${'$'}eta_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
+            "if [ -n \"${'$' }eta_busybox\" ]; then " +
+            "export ETA_BUSYBOX=\"${'$' }eta_busybox\"; " +
             "$busyBoxShell; " +
+            "else sh $shellArgument; fi"
             "else sh $shellArgument; fi"
     }
 
@@ -390,9 +390,9 @@ internal class ShellProcessSupervisor(
         // Alpine 的 /bin/sh 是指向 /bin/busybox 的绝对符号链接，Android 侧 -x 会按宿主根目录
         // 解析链接目标而误判缺失；符号链接视为存在，真实可执行性由 chroot 后的内核解析兜底。
         return "$discovery; " +
-            "[ -n \"${'$'}eta_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
             "eta_rootfs=$rootfs; " +
-            "( [ -f \"${'$' }eta_rootfs/${LinuxEnvironmentPaths.READY_MARKER}\" ] || [ -f \"${'$' }eta_rootfs/${LinuxEnvironmentPaths.LEGACY_READY_MARKER}\" ] ) && " +
+            prootFallbackGuard + "; " +
+            "[ -n \"${'$' }eta_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
             "{ [ -x \"${'$'}eta_rootfs/bin/sh\" ] || [ -h \"${'$'}eta_rootfs/bin/sh\" ]; } && " +
             "( [ -x \"${'$'}eta_rootfs/usr/bin/env\" ] || [ -x \"${'$'}eta_rootfs/bin/busybox\" ] ) || " +
             "{ echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; }; " +
