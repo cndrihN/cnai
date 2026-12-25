@@ -39,6 +39,22 @@ class ProviderUrlsTest {
     }
 
     @Test
+    fun fullInferenceEndpointUrlsAreNotAppendedTwice() {
+        assertEquals(
+            "https://api.example.com/v1/chat/completions",
+            ProviderUrls.openAiChatCompletionsUrl("https://api.example.com/v1/chat/completions"),
+        )
+        assertEquals(
+            "https://api.example.com/v1/responses",
+            ProviderUrls.openAiResponsesUrl("https://api.example.com/v1/responses/"),
+        )
+        assertEquals(
+            "https://api.anthropic.com/v1/messages",
+            ProviderUrls.anthropicMessagesUrl("https://api.anthropic.com/v1/messages"),
+        )
+    }
+
+    @Test
     fun anthropicUrlsAvoidDuplicatingTrailingV1Segment() {
         assertEquals(
             "https://api.anthropic.com/v1/messages",

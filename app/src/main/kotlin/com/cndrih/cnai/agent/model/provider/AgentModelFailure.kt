@@ -141,7 +141,7 @@ internal class AgentModelFailure(
                     400 -> AppStrings.get(R.string.model_err_http_400, "模型请求参数无效（HTTP 400），请检查模型配置。")
                     401 -> AppStrings.get(R.string.model_err_http_401, "模型接口认证失败（HTTP 401），请检查 API Key。")
                     403 -> AppStrings.get(R.string.model_err_http_403, "模型接口拒绝访问（HTTP 403），请检查账户与模型权限。")
-                    404 -> AppStrings.get(R.string.model_err_http_404, "模型接口或模型不存在（HTTP 404），请检查接口地址与模型名称。")
+                    404 -> http404Message(error)
                     429 -> AppStrings.get(R.string.model_err_http_429, "模型接口暂时限流（HTTP 429）。")
                     else -> AppStrings.get(R.string.model_err_http_other, "模型接口返回 HTTP %1\$d", status)
                 },
@@ -196,6 +196,34 @@ internal class AgentModelFailure(
                 failure,
             )
             else -> null
+        }
+
+        private fun http404Message(error: JSONObject?): String {
+            val base = AppStrings.get(
+                R.string.model_err_http_404,
+                "模型接口或模型不存在（HTTP 404），请检查接口地址与模型名称。",
+            )
+            if (error == null) return "$base The request uses the configured model ID, not its display label; verify the provider endpoint path and exact model ID."
+
+            val code = error.optString("code").trim().takeIf { it.isNotBlank() && it != "null" }
+            val type = error.optString("type").trim().takeIf { it.isNotBlank() && it != "null" }
+            val upstreamMessage = error.optString("message")
+                .replace(Regex("(?i)Bearer\\s+[^\\s,;]+"), "Bearer [redacted]")
+                .replace(Regex("(?i)(api[_-]?key|access[_-]?token|token)\\s*[:=]\\s*[^\\s,;]+")) {
+                    "${it.groupValues[1]}=[redacted]"
+                }
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .take(180)
+                .takeIf { it.isNotBlank() && it != "null" }
+
+            val details = buildList {
+                code?.let { add("code=$it") }
+                type?.let { add("type=$it") }
+                upstreamMessage?.let { add("provider message=$it") }
+            }.joinToString("; ")
+            val suffix = "The request uses the configured model ID (not its display label); check the provider's supported model ID and endpoint path."
+            return if (details.isBlank()) "$base $suffix" else "$base $details. $suffix"
         }
 
         private fun isContextOverflow(error: JSONObject?, status: Int? = null): Boolean {

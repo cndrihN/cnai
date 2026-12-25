@@ -230,6 +230,17 @@ internal object ProviderUrls {
         return if (encodedPath.isEmpty()) appendPath(normalizedBase, "v1beta") else normalizedBase
     }
 
-    private fun appendPath(baseUrl: String, path: String): String =
-        "${normalizeBaseUrl(baseUrl)}/${path.trimStart('/')}"
+    private fun appendPath(baseUrl: String, path: String): String {
+        val normalized = normalizeBaseUrl(baseUrl)
+        val endpointPath = path.trim('/').trimEnd('/')
+        val existingPath = normalized.toHttpUrlOrNull()?.encodedPath?.trimEnd('/').orEmpty()
+        return if (
+            existingPath.equals("/$endpointPath", ignoreCase = true) ||
+            existingPath.endsWith("/$endpointPath", ignoreCase = true)
+        ) {
+            normalized
+        } else {
+            "$normalized/$endpointPath"
+        }
+    }
 }

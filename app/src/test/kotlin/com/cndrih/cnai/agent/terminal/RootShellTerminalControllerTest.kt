@@ -10,6 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import com.cndrih.cnai.agent.terminal.linux.AlpineEnvironmentPaths
+import com.cndrih.cnai.agent.terminal.linux.LinuxLaunchDiagnostics
 
 class RootShellTerminalControllerTest {
 
@@ -330,6 +331,70 @@ class RootShellTerminalControllerTest {
         } finally {
             debianController.closeAll()
         }
+    }
+
+    @Test
+    fun retriesChrootWithProotOnlyForTheMissingHostBusyboxMarker() {
+        assertTrue(
+            RootShellTerminalController.shouldRetryLinuxWithProot(
+                TerminalEnvironment.DEBIAN,
+                LinuxExecutionBackend.CHROOT,
+                "root",
+                127,
+                LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER,
+                true,
+            ),
+        )
+        assertFalse(
+            RootShellTerminalController.shouldRetryLinuxWithProot(
+                TerminalEnvironment.DEBIAN,
+                LinuxExecutionBackend.CHROOT,
+                "root",
+                127,
+                "python3: not found",
+                true,
+            ),
+        )
+        assertFalse(
+            RootShellTerminalController.shouldRetryLinuxWithProot(
+                TerminalEnvironment.DEBIAN,
+                LinuxExecutionBackend.CHROOT,
+                "root",
+                127,
+                LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER,
+                false,
+            ),
+        )
+        assertFalse(
+            RootShellTerminalController.shouldRetryLinuxWithProot(
+                TerminalEnvironment.DEBIAN,
+                LinuxExecutionBackend.CHROOT,
+                "user",
+                127,
+                LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER,
+                true,
+            ),
+        )
+        assertFalse(
+            RootShellTerminalController.shouldRetryLinuxWithProot(
+                TerminalEnvironment.DEBIAN,
+                LinuxExecutionBackend.CHROOT,
+                "root",
+                126,
+                LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER,
+                true,
+            ),
+        )
+        assertFalse(
+            RootShellTerminalController.shouldRetryLinuxWithProot(
+                TerminalEnvironment.ANDROID,
+                LinuxExecutionBackend.CHROOT,
+                "root",
+                127,
+                LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER,
+                true,
+            ),
+        )
     }
 
     private object NoopLogger : AgentLogger {

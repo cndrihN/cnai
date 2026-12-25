@@ -53,6 +53,7 @@ internal class ShellProcessSupervisor(
         mergeStderr: Boolean,
         environment: TerminalEnvironment = TerminalEnvironment.ANDROID,
         linuxRootfsPath: String? = null,
+        linuxBackend: LinuxExecutionBackend? = null,
         linuxSharedMounts: List<SharedFolderMount> = emptyList(),
         pty: Boolean = false,
         ptyCols: Int = DEFAULT_PTY_COLS,
@@ -60,10 +61,11 @@ internal class ShellProcessSupervisor(
     ): Process? {
         if (isClosing) return null
         require(identity == "root" || identity == "user") { "identity 仅支持 root/user" }
-        require(!environment.isLinux || identity == "root" || LinuxEnvironmentPaths.backendOf(linuxRootfsPath) == LinuxExecutionBackend.PROOT) {
+        val effectiveLinuxBackend = linuxBackend ?: LinuxEnvironmentPaths.backendOf(linuxRootfsPath)
+        require(!environment.isLinux || identity == "root" || effectiveLinuxBackend == LinuxExecutionBackend.PROOT) {
             "Linux 工具环境仅支持 root identity"
         }
-        if (environment.isLinux && identity == "root" && LinuxEnvironmentPaths.backendOf(linuxRootfsPath) == LinuxExecutionBackend.PROOT) return null
+        if (environment.isLinux && identity == "root" && effectiveLinuxBackend == LinuxExecutionBackend.PROOT) return null
         if (identity == "root" && !rootAvailable()) return null
         val ownershipFile = runCatching {
             File.createTempFile("eta-terminal-", ".owner")
@@ -77,6 +79,7 @@ internal class ShellProcessSupervisor(
                 identity = identity,
                 environment = environment,
                 linuxRootfsPath = linuxRootfsPath,
+                linuxBackend = effectiveLinuxBackend,
                 linuxSharedMounts = linuxSharedMounts,
                 pty = pty,
                 ptyCols = ptyCols,
@@ -189,6 +192,7 @@ internal class ShellProcessSupervisor(
         identity: String,
         environment: TerminalEnvironment,
         linuxRootfsPath: String?,
+        linuxBackend: LinuxExecutionBackend? = null,
         linuxSharedMounts: List<SharedFolderMount> = emptyList(),
         pty: Boolean = false,
         ptyCols: Int = DEFAULT_PTY_COLS,
@@ -208,6 +212,7 @@ internal class ShellProcessSupervisor(
                     "Linux 工具环境 rootfs 未配置"
                 },
                 command = managedCommand,
+                linuxBackend = linuxBackend,
                 sharedMounts = linuxSharedMounts,
                 termType = if (pty) PTY_TERM_TYPE else "dumb",
                 interactivePty = pty && command == null,
@@ -297,15 +302,19 @@ internal class ShellProcessSupervisor(
         sharedMounts: List<SharedFolderMount> = emptyList(),
         termType: String = "dumb",
         interactivePty: Boolean = false,
+        linuxBackend: LinuxExecutionBackend? = null,
+        nativeDirectory: File? = TerminalRuntime.nativeLibraryDir,
     ): String {
         val effectiveTermType = if (interactivePty && termType == "dumb") PTY_TERM_TYPE else termType
-        if (LinuxEnvironmentPaths.backendOf(rootfsPath) == LinuxExecutionBackend.PROOT) {
+        val effectiveBackend = linuxBackend ?: LinuxEnvironmentPaths.backendOf(rootfsPath)
+        if (effectiveBackend == LinuxExecutionBackend.PROOT) {
             return ProotCommandBuilder.payload(
                 rootfsPath = rootfsPath,
                 command = command,
                 sharedMounts = sharedMounts,
                 termType = effectiveTermType,
                 interactivePty = interactivePty,
+                nativeDirectory = nativeDirectory,
             )
         }
         val rootfs = shellQuote(rootfsPath)
@@ -611,6 +620,7 @@ internal fun runOneShotShell(
     stdin: ByteArray? = null,
     environment: TerminalEnvironment = TerminalEnvironment.ANDROID,
     linuxRootfsPath: String? = null,
+    linuxBackend: LinuxExecutionBackend? = null,
     linuxSharedMounts: List<SharedFolderMount> = emptyList(),
     maxOutputBytes: Int = Int.MAX_VALUE,
 ): OneShotShellResult {
@@ -620,6 +630,7 @@ internal fun runOneShotShell(
         mergeStderr = false,
         environment = environment,
         linuxRootfsPath = linuxRootfsPath,
+        linuxBackend = linuxBackend,
         linuxSharedMounts = linuxSharedMounts,
     ) ?: return OneShotShellResult(
         if (processSupervisor.isClosing) -3 else -1,

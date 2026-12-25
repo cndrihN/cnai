@@ -75,6 +75,21 @@ class AgentModelRetryTest {
     }
 
     @Test
+    fun http404IncludesSafeProviderDetailsAndExplainsModelId() {
+        val failure = AgentModelFailure.http(
+            404,
+            """{"error":{"code":"model_not_found","type":"invalid_request_error","message":"Model is missing; Authorization: Bearer super-secret-token"}}""",
+        )
+
+        assertEquals("HTTP_404", failure.code)
+        assertTrue(failure.message.orEmpty().contains("model_not_found"))
+        assertTrue(failure.message.orEmpty().contains("invalid_request_error"))
+        assertTrue(failure.message.orEmpty().contains("display label"))
+        assertFalse(failure.message.orEmpty().contains("super-secret-token"))
+        assertTrue(failure.message.orEmpty().contains("Bearer [redacted]"))
+    }
+
+    @Test
     fun classifiesTransientFailuresWithoutRetryingPermanentFailures() {
         for (status in listOf(408, 429, 500, 502, 503, 504, 529)) {
             assertTrue(AgentModelFailure.http(status, "").retryable)

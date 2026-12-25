@@ -76,6 +76,26 @@ class ShellProcessSupervisorTest {
     }
 
     @Test
+    fun legacyChrootRootfsCanBeExecutedWithTheBundledProotBackend() {
+        val native = temporary.newFolder("native")
+        val proot = File(native, "libproot_exec.so").apply { writeText("native"); setExecutable(true) }
+        File(native, "libproot_loader.so").apply { writeText("loader"); setExecutable(true) }
+        val rootfs = File(temporary.root, "terminal/debian/rootfs").apply { mkdirs() }
+
+        val payload = ShellProcessSupervisor().buildLinuxPayload(
+            rootfsPath = rootfs.absolutePath,
+            command = "command -v python3",
+            linuxBackend = LinuxExecutionBackend.PROOT,
+            nativeDirectory = native,
+        )
+
+        assertTrue(payload.contains(proot.absolutePath))
+        assertTrue(payload.contains(rootfs.absolutePath))
+        assertFalse(payload.contains(LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER))
+        assertFalse(payload.contains("unshare -m --propagation private"))
+    }
+
+    @Test
     fun ptyLauncherUsesNativePtyForEveryIdentity() {
         val executable = File("/data/app/eta/lib/arm64/libeta_pty.so")
         val supervisor = ShellProcessSupervisor(ptyExecutable = { executable })

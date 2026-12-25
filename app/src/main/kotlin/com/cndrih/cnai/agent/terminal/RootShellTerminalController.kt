@@ -17,6 +17,8 @@ import com.cndrih.cnai.agent.terminal.files.FileToolException
 import com.cndrih.cnai.agent.terminal.files.LocalFileToolBackend
 import com.cndrih.cnai.agent.terminal.files.ShellFileToolBackend
 import com.cndrih.cnai.agent.terminal.linux.LinuxEnvironmentPaths
+import com.cndrih.cnai.agent.terminal.linux.LinuxLaunchDiagnostics
+import com.cndrih.cnai.agent.terminal.linux.ProotCommandBuilder
 import com.cndrih.cnai.agent.terminal.linux.SharedFolderMount
 
 internal class RootShellTerminalController(
@@ -49,6 +51,20 @@ internal class RootShellTerminalController(
         } else {
             null
         }
+
+        internal fun shouldRetryLinuxWithProot(
+            environment: TerminalEnvironment,
+            backend: LinuxExecutionBackend,
+            identity: String,
+            exitCode: Int,
+            stderr: String,
+            prootAvailable: Boolean,
+        ): Boolean = environment.isLinux &&
+            backend == LinuxExecutionBackend.CHROOT &&
+            identity == "root" &&
+            exitCode == LinuxLaunchDiagnostics.LAUNCH_PREREQUISITE_MISSING_EXIT_CODE &&
+            stderr.lineSequence().any { it.trim() == LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER } &&
+            prootAvailable
 
         internal fun attachLinuxPathHintIfNeeded(
             rawResult: String,
@@ -666,34 +682,61 @@ internal class RootShellTerminalController(
     ): String {
         val trimmed = command.trim()
         if (trimmed.isBlank()) return errorJson("INVALID_ARGUMENT", "command 不能为空")
-        val normalizedIdentity = normalizeIdentity(identity)
-        environmentPreflight(normalizedIdentity, environment)?.let { return it }
-        val safeCwd = normalizeCwd(cwd, environment, normalizedIdentity)
+        val initialIdentity = normalizeIdentity(identity)
+        environmentPreflight(initialIdentity, environment)?.let { return it }
+        val safeCwd = normalizeCwd(cwd, environment, initialIdentity)
         val timeout = timeoutSeconds.coerceIn(1, MAX_TIMEOUT_SECONDS)
-        val setup = if (shouldAutoCreateDir(safeCwd, environment, normalizedIdentity)) "mkdir -p ${shellQuote(safeCwd)} && " else ""
+        val setup = if (shouldAutoCreateDir(safeCwd, environment, initialIdentity)) "mkdir -p ${shellQuote(safeCwd)} && " else ""
         val probeMarker = TerminalExecutionProbe.marker()
         val fullCommand = "${setup}cd ${shellQuote(safeCwd)} && export TERM=dumb NO_COLOR=1 && {\n${TerminalExecutionProbe.script(probeMarker)}\n$trimmed\n}"
-        val result = runText(
-            identity = normalizedIdentity,
+        val rootfsPath = rootfsPathFor(environment)
+        val initialBackend = LinuxEnvironmentPaths.backendOf(rootfsPath)
+        var effectiveIdentity = initialIdentity
+        var effectiveBackend = initialBackend
+        var result = runText(
+            identity = effectiveIdentity,
             command = fullCommand,
             timeoutSeconds = timeout.toLong(),
             environment = environment,
+            linuxBackend = effectiveBackend,
         )
+        val usedProotFallback = shouldRetryLinuxWithProot(
+            environment = environment,
+            backend = initialBackend,
+            identity = initialIdentity,
+            exitCode = result.exitCode,
+            stderr = result.stderr,
+            prootAvailable = ProotCommandBuilder.available(),
+        )
+        if (usedProotFallback) {
+            // Preserve the existing rootfs directory. Re-run as the app UID through the
+            // APK-bundled PRoot runtime; PRoot presents guest UID 0 without host Root.
+            effectiveIdentity = "user"
+            effectiveBackend = LinuxExecutionBackend.PROOT
+            result = runText(
+                identity = effectiveIdentity,
+                command = fullCommand,
+                timeoutSeconds = timeout.toLong(),
+                environment = environment,
+                linuxBackend = effectiveBackend,
+            )
+        }
         val outcome = when (result.exitCode) {
             0 -> "succeeded"
             -2 -> "timed_out"
             else -> "failed"
         }
         val logMessage =
-            "Agent terminal action=exec outcome=$outcome identity=$normalizedIdentity " +
-                "environment=${environment.wireName} " +
-                "timeoutSeconds=$timeout commandChars=${trimmed.length} exitCode=${result.exitCode}"
+            "Agent terminal action=exec outcome=$outcome identity=$effectiveIdentity " +
+                "environment=${environment.wireName} backend=${effectiveBackend.wireName} " +
+                "autoProotFallback=$usedProotFallback timeoutSeconds=$timeout " +
+                "commandChars=${trimmed.length} exitCode=${result.exitCode}"
         if (result.exitCode == 0) {
             logger.info(logMessage)
         } else {
             logger.warn(logMessage)
         }
-        val observation = TerminalExecutionProbe.extract(result.output, probeMarker, normalizedIdentity, environment)
+        val observation = TerminalExecutionProbe.extract(result.output, probeMarker, effectiveIdentity, environment)
         val rawStdout = if (mergeStderr && result.stderr.isNotBlank()) {
             observation.text + "\n[stderr]\n" + result.stderr
         } else {
@@ -705,8 +748,10 @@ internal class RootShellTerminalController(
             .put("ok", result.exitCode == 0)
             .put("tool", "terminal")
             .put("action", "exec")
-            .put("identity", normalizedIdentity)
+            .put("identity", effectiveIdentity)
             .put("environment", environment.wireName)
+            .put("linux_backend", if (environment.isLinux) effectiveBackend.wireName else JSONObject.NULL)
+            .put("backend_auto_fallback", usedProotFallback)
             .put("cwd", safeCwd)
             .put("runtime", observation.runtime ?: JSONObject.NULL)
             .put("status", when { processSupervisor.isClosing -> "cancelled"; result.exitCode == -2 -> "timed_out"; result.exitCode == 0 -> "exited"; else -> "failed" })
@@ -718,8 +763,15 @@ internal class RootShellTerminalController(
             .put("stderr_truncated", !mergeStderr && (result.stderrTruncated || result.stderr.length > MAX_OUTPUT_CHARS))
             .put("output_truncated", result.outputTruncated || result.stderrTruncated || rawStdout.length > MAX_OUTPUT_CHARS || result.stderr.length > MAX_OUTPUT_CHARS)
             .also { json ->
-                androidCommandNotFoundHint(environment, result.exitCode, executionContext.linuxReady)
-                    ?.let { json.put("hint", it) }
+                if (usedProotFallback) {
+                    json.put(
+                        "hint",
+                        "The host BusyBox prerequisite was missing. CNAI retried the existing Debian rootfs with its bundled PRoot runtime using the app UID; no reinstall or download was needed.",
+                    )
+                } else {
+                    androidCommandNotFoundHint(environment, result.exitCode, executionContext.linuxReady)
+                        ?.let { json.put("hint", it) }
+                }
             }
             .toString()
     }
@@ -899,6 +951,7 @@ internal class RootShellTerminalController(
         command: String,
         timeoutSeconds: Long,
         environment: TerminalEnvironment,
+        linuxBackend: LinuxExecutionBackend? = null,
     ): ShellTextResult {
         val result = runProcess(
             identity = identity,
@@ -906,6 +959,7 @@ internal class RootShellTerminalController(
             timeoutSeconds = timeoutSeconds,
             stdin = null,
             environment = environment,
+            linuxBackend = linuxBackend,
             maxOutputBytes = MAX_COMMAND_OUTPUT_BYTES,
         )
         return ShellTextResult(
@@ -924,6 +978,7 @@ internal class RootShellTerminalController(
         stdin: ByteArray?,
         environment: TerminalEnvironment,
         maxOutputBytes: Int = Int.MAX_VALUE,
+        linuxBackend: LinuxExecutionBackend? = null,
     ): OneShotShellResult =
         runOneShotShell(
             processSupervisor = processSupervisor,
@@ -933,6 +988,7 @@ internal class RootShellTerminalController(
             stdin = stdin,
             environment = environment,
             linuxRootfsPath = rootfsPathFor(environment),
+            linuxBackend = linuxBackend,
             linuxSharedMounts = sharedMountsFor(environment),
             maxOutputBytes = maxOutputBytes,
         )
