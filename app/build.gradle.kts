@@ -96,6 +96,9 @@ android {
 
     androidResources {
         localeFilters += listOf("en", "b+zh+Hans", "b+zh+Hant")
+        // The bundled Ubuntu rootfs is already gzip-compressed. Keep it ZIP_STORED
+        // so AssetManager streams the original gzip bytes directly on Android.
+        noCompress += "rootfs"
     }
 
     packaging {
