@@ -22,6 +22,7 @@ import com.cndrih.cnai.data.model.ProviderSourceTypes
 import com.cndrih.cnai.data.model.ReasoningEffort
 import com.cndrih.cnai.data.provider.BuiltinProviders
 import com.cndrih.cnai.data.provider.NvidiaModelCapabilityDiscovery
+import com.cndrih.cnai.data.provider.NvidiaModelMetadata
 import com.cndrih.cnai.data.provider.OfficialModelCatalog
 import com.cndrih.cnai.data.provider.ProviderConnectionProfile
 import com.cndrih.cnai.data.provider.ProviderSourceRegistry
@@ -90,6 +91,8 @@ internal object RemoteModelFetcher {
         provider: ProviderSetting,
         client: OkHttpClient,
         credentials: Credentials,
+        nvidiaMetadataDiscoverer: suspend (String) -> NvidiaModelMetadata =
+            { modelId -> NvidiaModelCapabilityDiscovery.discover(modelId) },
     ): Result<RemoteModelCatalog> = withContext(Dispatchers.IO) {
         val initialResult: Result<RemoteModelCatalog> = suspendCancellableCoroutine { continuation ->
             val controller = AgentRunController()
@@ -142,6 +145,7 @@ internal object RemoteModelFetcher {
         val enrichedModels = NvidiaModelCapabilityDiscovery.enrichRemoteModels(
             models = initial.models,
             previouslyStored = provider.models,
+            discoverer = nvidiaMetadataDiscoverer,
         )
         Result.success(RemoteModelCatalog(enrichedModels, initial.connection, initial.accountBinding))
     }

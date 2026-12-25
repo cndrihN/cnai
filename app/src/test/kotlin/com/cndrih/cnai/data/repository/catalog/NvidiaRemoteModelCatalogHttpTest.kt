@@ -7,6 +7,7 @@ import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.OpenAiCompatibleProviderSetting
 import com.cndrih.cnai.data.model.ProviderSourceTypes
 import com.cndrih.cnai.data.provider.BuiltinProviders
+import com.cndrih.cnai.data.provider.NvidiaModelMetadata
 import java.net.InetSocketAddress
 import java.util.Collections
 import kotlinx.coroutines.runBlocking
@@ -51,7 +52,12 @@ class NvidiaRemoteModelCatalogHttpTest {
                 apiKey = apiKey,
                 isBuiltIn = true,
             )
-            val result = RemoteModelFetcher.fetchCatalog(provider, OkHttpClient(), noOAuthCredentials()).getOrThrow()
+            val result = RemoteModelFetcher.fetchCatalog(
+                provider,
+                OkHttpClient(),
+                noOAuthCredentials(),
+                nvidiaMetadataDiscoverer = { NvidiaModelMetadata() },
+            ).getOrThrow()
 
             assertEquals(
                 listOf(
@@ -120,7 +126,12 @@ class NvidiaRemoteModelCatalogHttpTest {
                 apiKey = "nvidia-fixture-api-key",
                 isBuiltIn = true,
             )
-            val result = RemoteModelFetcher.fetchCatalog(provider, OkHttpClient(), noOAuthCredentials()).getOrThrow()
+            val result = RemoteModelFetcher.fetchCatalog(
+                provider,
+                OkHttpClient(),
+                noOAuthCredentials(),
+                nvidiaMetadataDiscoverer = { NvidiaModelMetadata() },
+            ).getOrThrow()
 
             assertEquals(
                 listOf(
