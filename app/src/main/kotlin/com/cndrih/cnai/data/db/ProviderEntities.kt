@@ -12,6 +12,7 @@ import com.cndrih.cnai.data.model.GeminiProviderSetting
 import com.cndrih.cnai.data.model.AnthropicProviderSetting
 import com.cndrih.cnai.data.model.CustomBody
 import com.cndrih.cnai.data.model.CustomHeader
+import com.cndrih.cnai.data.model.CapabilityEvidence
 import com.cndrih.cnai.data.model.CustomProviderSetting
 import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ModelReasoningCapabilities
@@ -81,6 +82,9 @@ internal data class ProviderModelEntity(
     @ColumnInfo(name = "sort_order") val sortOrder: Int,
     @ColumnInfo(name = "owned_by") val ownedBy: String?,
     @ColumnInfo(name = "context_window") val contextWindow: Int?,
+    @ColumnInfo(name = "upstream_context_window") val upstreamContextWindow: Int? = null,
+    @ColumnInfo(name = "capability_source_url") val capabilitySourceUrl: String? = null,
+    @ColumnInfo(name = "capability_provenance_json", defaultValue = "'{}'") val capabilityProvenanceJson: String = "{}",
     @ColumnInfo(name = "context_window_override") val contextWindowOverride: Int?,
     @ColumnInfo(name = "max_output_tokens") val maxOutputTokens: Int? = null,
     @ColumnInfo(name = "max_output_tokens_override") val maxOutputTokensOverride: Int? = null,
@@ -259,6 +263,9 @@ private fun Model.toEntity(providerId: String): ProviderModelEntity =
         sortOrder = sortOrder,
         ownedBy = ownedBy,
         contextWindow = contextWindow,
+        upstreamContextWindow = upstreamContextWindow,
+        capabilitySourceUrl = capabilitySourceUrl,
+        capabilityProvenanceJson = ProviderJson.encodeCapabilityProvenance(capabilityProvenance),
         contextWindowOverride = contextWindowOverride,
         maxOutputTokens = maxOutputTokens,
         maxOutputTokensOverride = maxOutputTokensOverride,
@@ -293,6 +300,9 @@ private fun ProviderModelEntity.toDomain(): Model =
         isBuiltIn = isBuiltIn,
         sortOrder = sortOrder,
         contextWindow = contextWindow,
+        upstreamContextWindow = upstreamContextWindow,
+        capabilitySourceUrl = capabilitySourceUrl,
+        capabilityProvenance = ProviderJson.decodeCapabilityProvenance(capabilityProvenanceJson),
         contextWindowOverride = contextWindowOverride,
         maxOutputTokens = maxOutputTokens,
         maxOutputTokensOverride = maxOutputTokensOverride,
@@ -331,6 +341,15 @@ private object ProviderJson {
     private val headersSerializer = ListSerializer(CustomHeader.serializer())
     private val bodySerializer = ListSerializer(CustomBody.serializer())
     private val stringsSerializer = ListSerializer(String.serializer())
+    private val provenanceSerializer = kotlinx.serialization.builtins.MapSerializer(
+        String.serializer(), CapabilityEvidence.serializer(),
+    )
+
+    fun encodeCapabilityProvenance(value: Map<String, CapabilityEvidence>): String =
+        json.encodeToString(provenanceSerializer, value)
+
+    fun decodeCapabilityProvenance(raw: String): Map<String, CapabilityEvidence> =
+        runCatching { json.decodeFromString(provenanceSerializer, raw) }.getOrDefault(emptyMap())
 
     fun encodeHeaders(headers: List<CustomHeader>): String =
         json.encodeToString(headersSerializer, headers)

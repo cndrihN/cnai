@@ -488,6 +488,15 @@ class RemoteModelFetcherTest {
     }
 
     @Test
+    fun nvidiaNamespacedCatalogContextIsNotTreatedAsHostedContext() {
+        val models = RemoteModelFetcher.parseOpenAiModels(
+            """{\"data\":[{\"id\":\"vendor/model\",\"context_window\":1048576,\"max_position_embeddings\":2097152,\"model_max_length\":999999}]}"""
+        )
+        assertNull(models.single().contextWindow)
+        assertTrue(models.single().capabilityProvenance.isEmpty())
+    }
+
+    @Test
     fun modelIdAloneNeverInventsModalitiesOrContextLength() {
         val model = RemoteModelFetcher.parseOpenAiModels(
             """{"data":[{"id":"vision-audio-reasoning-1m-context-model"}]}"""

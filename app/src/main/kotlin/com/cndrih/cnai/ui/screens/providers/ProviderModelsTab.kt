@@ -70,6 +70,7 @@ import com.cndrih.cnai.data.provider.ProviderSourceRegistry
 import com.cndrih.cnai.data.provider.effectiveProtocol
 import com.cndrih.cnai.data.provider.supportsModelProtocolOverride
 import com.cndrih.cnai.data.repository.ModelRepository
+import com.cndrih.cnai.data.repository.ProviderRepository
 import com.cndrih.cnai.data.repository.catalog.RemoteModelFetcher
 import com.cndrih.cnai.data.repository.RuntimeConfigRepository
 import com.cndrih.cnai.ui.components.DialogActions
@@ -170,6 +171,41 @@ internal fun ProviderModelsTab(
         },
     )
 
+    val refreshNvidiaCatalog: suspend () -> Pair<RemoteModelCatalog, Int> = {
+        val currentProvider = ProviderRepository.providerById(provider.id) ?: provider
+        require(ProviderSourceRegistry.resolve(currentProvider) == ProviderSourceTypes.NVIDIA) {
+            "NVIDIA metadata refresh is only available for NVIDIA providers."
+        }
+        val fetched = RemoteModelFetcher.fetchCatalog(currentProvider).getOrThrow()
+        val latestProvider = ProviderRepository.providerById(provider.id) ?: currentProvider
+        val refreshed = NvidiaModelCapabilityDiscovery.refreshRemoteModels(
+            models = fetched.models,
+            previouslyStored = latestProvider.models,
+        )
+        val updated = ModelRepository.refreshNvidiaCapabilities(currentProvider.id, refreshed)
+        val refreshedCatalog = fetched.copy(models = refreshed)
+        ModelRepository.syncRemoteCatalog(refreshedCatalog, emptySet())
+        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+        refreshedCatalog to updated
+    }
+
+    val onRefreshNvidiaMetadata: () -> Unit = {
+        fetchScope.launch {
+            isFetching = true
+            message = null
+            try {
+                val (_, updated) = refreshNvidiaCatalog()
+                message = "Refreshed NVIDIA metadata for $updated saved model(s)."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (throwable: Throwable) {
+                message = context.getString(R.string.provider_error, throwable.message ?: "NVIDIA refresh failed")
+            } finally {
+                isFetching = false
+            }
+        }
+    }
+
     val onPullRemoteModels: () -> Unit = {
         fetchScope.launch {
             isFetching = true
@@ -196,40 +232,25 @@ internal fun ProviderModelsTab(
                 val isNvidia = ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA
                 if (candidates.isNotEmpty()) {
                     if (isNvidia) {
-                        val enriched = NvidiaModelCapabilityDiscovery.enrichRemoteModels(
-                            models = candidates,
-                            previouslyStored = provider.models,
-                        )
+                        val (refreshedCatalog, _) = refreshNvidiaCatalog()
+                        val enrichedCandidates = refreshedCatalog.models.filter { candidate ->
+                            candidates.any { it.modelId.equals(candidate.modelId, ignoreCase = true) }
+                        }
                         pendingImport = RemoteModelImport(
-                            catalog.copy(models = catalog.models.map { model ->
-                                enriched.firstOrNull { it.modelId.equals(model.modelId, ignoreCase = true) } ?: model
-                            }),
-                            enriched,
+                            refreshedCatalog,
+                            enrichedCandidates,
                         )
                     } else {
                         pendingImport = RemoteModelImport(catalog, candidates)
                     }
                     return@launch
                 }
-                val sync = if (isNvidia) {
-                    val refreshed = NvidiaModelCapabilityDiscovery.refreshRemoteModels(
-                        models = catalog.models,
-                        previouslyStored = provider.models,
-                    )
-                    ModelRepository.refreshNvidiaCapabilities(provider.id, refreshed)
-                    ModelRepository.syncRemoteCatalog(catalog.copy(models = refreshed), emptySet())
+                if (isNvidia) {
+                    val (_, refreshedCount) = refreshNvidiaCatalog()
+                    message = "Refreshed NVIDIA capabilities for $refreshedCount saved models; hosted context is shown only when NVIDIA discloses it."
                 } else {
                     ModelRepository.syncRemoteCatalog(catalog, emptySet())
-                }
-                if (sync.applied || refreshedNvidiaCount > 0) {
-                    RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                }
-                message = if (isNvidia) {
-                    "Refreshed NVIDIA capabilities for $refreshedNvidiaCount models; hosted context is shown only when NVIDIA provides it."
-                } else if (sync.applied) {
-                    context.getString(R.string.provider_models_up_to_date)
-                } else {
-                    context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)
+                    message = context.getString(R.string.provider_models_up_to_date)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -295,6 +316,7 @@ internal fun ProviderModelsTab(
                             if (isFetching) R.string.page_retrieving_a880c9 else R.string.page_automatically_pull_from_remote_f883d0,
                         )
                         val pullSummary = stringResource(R.string.provider_models_endpoint_summary, provider.baseUrl)
+                        val isNvidiaProvider = ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA
                         val customTitle = stringResource(R.string.ui_add_custom_model_a5ddc0)
                         val customSummary = stringResource(R.string.ui_manually_fill_in_the_display_name_and_model_id_077a7b)
                         ArrowPreference(
@@ -303,6 +325,14 @@ internal fun ProviderModelsTab(
                             enabled = !isFetching,
                             onClick = onPullRemoteModels,
                         )
+                        if (isNvidiaProvider && provider.models.isNotEmpty()) {
+                            ArrowPreference(
+                                title = if (isFetching) "Refreshing NVIDIA metadata…" else "Refresh NVIDIA metadata",
+                                summary = "Refresh saved model capabilities and per-field source evidence.",
+                                enabled = !isFetching,
+                                onClick = onRefreshNvidiaMetadata,
+                            )
+                        }
                         ArrowPreference(
                             title = customTitle,
                             summary = customSummary,

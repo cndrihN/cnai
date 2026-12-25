@@ -8,6 +8,8 @@ import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ModelSource
 import com.cndrih.cnai.data.model.ProviderAuthModes
 import com.cndrih.cnai.data.model.ProviderSetting
+import com.cndrih.cnai.data.model.ProviderSourceTypes
+import com.cndrih.cnai.data.provider.ProviderSourceRegistry
 import com.cndrih.cnai.agent.auth.ProviderAuthException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -118,6 +120,9 @@ internal object ModelRepository {
             val provider = requireNotNull(ProviderRepository.providerById(providerId)) {
                 AppStrings.get(R.string.repo_err_provider_not_found, "Provider 不存在")
             }
+            require(ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA) {
+                "Capability refresh is restricted to NVIDIA providers."
+            }
             val byModelId = refreshed.associateBy { it.modelId.normalizedModelId() }
             var updatedCount = 0
             val updated = provider.models.map { stored ->
@@ -132,7 +137,7 @@ internal object ModelRepository {
                     isBuiltIn = stored.isBuiltIn,
                     sortOrder = stored.sortOrder,
                     contextWindowOverride = userContextOverride,
-
+                    capabilityProvenance = stored.capabilityProvenance + discovered.capabilityProvenance,
                     maxOutputTokens = stored.maxOutputTokens,
                     maxOutputTokensOverride = stored.maxOutputTokensOverride,
                     reasoningOverride = stored.reasoningOverride,

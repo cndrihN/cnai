@@ -52,6 +52,7 @@ internal fun reconcileRemoteModels(
                         contextWindow = remote.contextWindow ?: stored.contextWindow,
                         upstreamContextWindow = remote.upstreamContextWindow ?: stored.upstreamContextWindow,
                         capabilitySourceUrl = remote.capabilitySourceUrl ?: stored.capabilitySourceUrl,
+                        capabilityProvenance = stored.capabilityProvenance + remote.capabilityProvenance,
                         contextWindowOverride = configuredWindow ?: remote.contextWindow ?: stored.contextWindow,
                         maxOutputTokens = remote.maxOutputTokens ?: stored.maxOutputTokens,
                         maxOutputTokensOverride = stored.maxOutputTokensOverride,

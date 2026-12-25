@@ -3,6 +3,14 @@ package com.cndrih.cnai.data.model
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class CapabilityEvidence(
+    val source: String,
+    val sourceUrl: String? = null,
+    val discoveredAtEpochMillis: Long,
+    val status: String = "verified",
+)
+
+@Serializable
 data class Model(
     val id: String,
     val modelId: String,
@@ -16,6 +24,8 @@ data class Model(
     val upstreamContextWindow: Int? = null,
     /** Page used as the source for the last capability metadata refresh. */
     val capabilitySourceUrl: String? = null,
+    /** Source provenance for each independently discovered capability field. */
+    val capabilityProvenance: Map<String, CapabilityEvidence> = emptyMap(),
     val contextWindowOverride: Int? = null,
     val maxOutputTokens: Int? = null,
     val maxOutputTokensOverride: Int? = null,

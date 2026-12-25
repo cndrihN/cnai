@@ -1,5 +1,6 @@
 package com.cndrih.cnai.data.provider
 
+import com.cndrih.cnai.data.model.CapabilityEvidence
 import com.cndrih.cnai.data.model.Model
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -192,6 +193,10 @@ class NvidiaModelCapabilityDiscoveryTest {
                     upstreamContextWindow = 512_000,
                     toolCall = true,
                     sourceUrl = NvidiaModelCapabilityDiscovery.buildPageUrl(id),
+                    provenance = mapOf(
+                        "upstreamContextWindow" to CapabilityEvidence("Hugging Face", "https://huggingface.co/vendor/model", 12L),
+                        "toolCall" to CapabilityEvidence("NVIDIA Build", "https://build.nvidia.com/vendor/model/build", 13L),
+                    ),
                 )
             },
         )
@@ -201,6 +206,8 @@ class NvidiaModelCapabilityDiscoveryTest {
         assertEquals(512_000, refreshed.single().upstreamContextWindow)
         assertEquals(64_000, refreshed.single().contextWindowOverride)
         assertEquals(true, refreshed.single().toolCall)
+        assertEquals("Hugging Face", refreshed.single().capabilityProvenance["upstreamContextWindow"]?.source)
+        assertEquals("NVIDIA Build", refreshed.single().capabilityProvenance["toolCall"]?.source)
     }
 
     @Test

@@ -99,9 +99,9 @@ class NvidiaRemoteModelCatalogHttpTest {
     fun hostedNvidiaMetadataFieldsAreDetectedAndNonChatEndpointsAreExcluded() = runBlocking {
         val body = """{"object":"list","data":[
           {"id":"moonshotai/kimi-k3.1-pro","owned_by":"moonshotai","context_window":1048576,
-           "model_type":"vlm","supports_structured_output":true,"supports_thinking":true,"supports_tools":true},
+           "max_position_embeddings":2097152,"model_type":"vlm","supports_structured_output":true,"supports_thinking":true,"supports_tools":true},
           {"id":"qwen/qwen4-35b-a3b","owned_by":"qwen","context_window":1048576,
-           "model_type":"vlm","supports_structured_output":true,"supports_thinking":true,"supports_tools":true},
+           "max_sequence_length":2097152,"model_type":"vlm","supports_structured_output":true,"supports_thinking":true,"supports_tools":true},
           {"id":"nvidia/nemotron-3.5-decision-8b","owned_by":"nvidia",
            "supported_endpoints":["/v1/decisions","/v1/systemone"]},
           {"id":"fastino/gliner2-pii","owned_by":"fastino"},
@@ -143,7 +143,8 @@ class NvidiaRemoteModelCatalogHttpTest {
             )
 
             val kimi = result.models[0]
-            assertEquals(1_048_576, kimi.effectiveContextWindow)
+            assertNull(kimi.contextWindow)
+            assertEquals("NVIDIA hosted context: unknown", NvidiaModelMetadata().summary().substringBefore(" ·"))
             assertTrue(kimi.supportsVision)
             assertFalse(kimi.isKnownTextOnly)
             assertTrue(kimi.inputModalities.contains(Model.IMAGE_MODALITY))

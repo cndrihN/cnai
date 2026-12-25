@@ -5,14 +5,17 @@ import com.cndrih.cnai.data.datastore.SettingsDataStore
 import com.cndrih.cnai.data.db.EtaDatabase
 import com.cndrih.cnai.data.model.CustomProviderSetting
 import com.cndrih.cnai.data.model.Model
+import com.cndrih.cnai.data.model.CapabilityEvidence
 import com.cndrih.cnai.data.model.ModelReasoningCapabilities
 import com.cndrih.cnai.data.model.ModelSource
 import com.cndrih.cnai.data.model.ReasoningEffort
 import com.cndrih.cnai.data.model.ProviderAuthModes
 import com.cndrih.cnai.agent.auth.ProviderAuthException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -187,6 +190,37 @@ class ModelRepositoryTest {
         val emptyResult = ModelRepository.syncRemoteModels(PROVIDER_ID, emptyList(), emptySet())
         assertFalse(emptyResult.applied)
         assertEquals(restored.keys, ModelRepository.modelsByProvider(PROVIDER_ID).mapTo(mutableSetOf()) { it.modelId })
+    }
+
+    @Test
+    fun capabilityMetadataAndPerFieldProvenanceSurviveDatabaseRestart() = runBlocking {
+        val evidence = CapabilityEvidence("NVIDIA Build", "https://build.nvidia.com/vendor/model/build", 123456L)
+        val model = Model(
+            id = "nvidia-model",
+            modelId = "vendor/model",
+            displayName = "Model",
+            upstreamContextWindow = 512_000,
+            capabilitySourceUrl = "https://build.nvidia.com/vendor/model/build",
+            capabilityProvenance = mapOf("upstreamContextWindow" to evidence),
+            contextWindow = null,
+        )
+        val provider = com.cndrih.cnai.data.model.OpenAiCompatibleProviderSetting(
+            id = PROVIDER_ID,
+            name = "NVIDIA fixture",
+            baseUrl = "https://integrate.api.nvidia.com/v1",
+            sourceType = com.cndrih.cnai.data.model.ProviderSourceTypes.NVIDIA,
+            models = listOf(model),
+        )
+        ProviderRepository.addProvider(provider)
+        EtaDatabase.closeForTests()
+        ProviderRepository.init(context)
+        ProviderRepository.allProviders()
+        val restored = ProviderRepository.providerById(PROVIDER_ID)!!.models.single()
+        assertEquals(512_000, restored.upstreamContextWindow)
+        assertNull(restored.contextWindow)
+        assertEquals(evidence, restored.capabilityProvenance["upstreamContextWindow"])
+        assertEquals(model.capabilitySourceUrl, restored.capabilitySourceUrl)
+        assertEquals("Hugging Face", restored.capabilityProvenance["upstreamContextWindow"]?.source)
     }
 
     @Test

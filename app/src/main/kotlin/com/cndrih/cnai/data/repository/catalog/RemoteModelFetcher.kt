@@ -14,6 +14,7 @@ import com.cndrih.cnai.core.AndroidAgentLogger
 import com.cndrih.cnai.core.AppStrings
 import com.cndrih.cnai.data.model.GeminiProviderSetting
 import com.cndrih.cnai.data.model.AnthropicProviderSetting
+import com.cndrih.cnai.data.model.CapabilityEvidence
 import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ModelReasoningCapabilities
 import com.cndrih.cnai.data.model.ModelSource
@@ -142,8 +143,14 @@ internal object RemoteModelFetcher {
         if (ProviderSourceRegistry.resolve(provider) != ProviderSourceTypes.NVIDIA) {
             return@withContext initialResult
         }
+        val safeNvidiaModels = initial.models.map { model ->
+            model.copy(
+                contextWindow = null,
+                capabilityProvenance = model.capabilityProvenance - "contextWindow",
+            )
+        }
         val enrichedModels = NvidiaModelCapabilityDiscovery.enrichRemoteModels(
-            models = initial.models,
+            models = safeNvidiaModels,
             previouslyStored = provider.models,
             discoverer = nvidiaMetadataDiscoverer,
         )
@@ -401,19 +408,24 @@ internal object RemoteModelFetcher {
             ?: metadataObjects.firstNotNullOfOrNull { it["reasoning"]?.jsonObjectOrNull() }
         val inputModalities = inputModalities(architecture, metadataObjects)
         val outputModalities = outputModalities(architecture, metadataObjects)
+        val catalogContextWindow = if (modelId.contains("/")) null else metadataPositiveInt(
+            "context_window", "contextWindow", "context_length", "contextLength",
+            "context_limit", "contextLimit", "max_context_tokens", "max_input_tokens",
+            "maxInputTokens", "n_ctx", "num_ctx",
+        )
         return Model(
             id = UUID.randomUUID().toString(),
             modelId = modelId,
+            contextWindow = catalogContextWindow,
+            capabilityProvenance = buildMap {
+                catalogContextWindow?.let {
+                    put("contextWindow", CapabilityEvidence("Remote provider catalog; hosted semantics unverified", null, System.currentTimeMillis(), "unverified"))
+                }
+            },
             displayName = string("display_name", "displayName", "name")?.trim().takeUnless { it.isNullOrBlank() }
                 ?: modelId,
             source = ModelSource.REMOTE,
             ownedBy = string("owned_by", "ownedBy")?.trim().takeUnless { it.isNullOrBlank() } ?: defaultOwnedBy,
-            contextWindow = metadataPositiveInt(
-                "context_window", "contextWindow", "context_length", "contextLength",
-                "context_limit", "contextLimit", "max_context_tokens", "max_input_tokens",
-                "maxInputTokens", "max_position_embeddings", "max_sequence_length",
-                "max_seq_len", "max_model_len", "model_max_length", "n_ctx", "num_ctx",
-            ),
             maxOutputTokens = metadataPositiveInt(
                 "max_output_tokens", "maxOutputTokens", "max_completion_tokens",
                 "maxCompletionTokens", "output_token_limit", "outputTokenLimit",

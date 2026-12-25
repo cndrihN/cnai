@@ -2,6 +2,7 @@ package com.cndrih.cnai.data.provider
 
 import com.cndrih.cnai.agent.model.provider.AgentHttpClient
 import com.cndrih.cnai.data.model.Model
+import com.cndrih.cnai.data.model.CapabilityEvidence
 import com.cndrih.cnai.data.model.ModelReasoningCapabilities
 import com.cndrih.cnai.data.model.ReasoningEffort
 import java.io.IOException
@@ -39,6 +40,7 @@ internal data class NvidiaModelMetadata(
     val reasoningRequestFormat: String? = null,
     val contextSource: String? = null,
     val sourceUrl: String? = null,
+    val provenance: Map<String, CapabilityEvidence> = emptyMap(),
 ) {
     fun applyTo(model: Model): Model {
         val modalities = inputModalities?.distinct().orEmpty()
@@ -59,9 +61,15 @@ internal data class NvidiaModelMetadata(
             contextWindow = if (sourceUrl != null) contextWindow else contextWindow ?: model.contextWindow,
             upstreamContextWindow = if (sourceUrl != null) upstreamContextWindow else upstreamContextWindow ?: model.upstreamContextWindow,
             capabilitySourceUrl = sourceUrl ?: model.capabilitySourceUrl,
-            inputModalities = modalities.takeIf { it.isNotEmpty() } ?: model.inputModalities,
+            capabilityProvenance = provenance + model.capabilityProvenance.filterKeys { key ->
+                key !in provenance && when (key) {
+                    "contextWindow" -> sourceUrl == null
+                    else -> true
+                }
+            },
+            inputModalities = inputModalities?.distinct()?.takeIf { it.isNotEmpty() } ?: model.inputModalities,
             outputModalities = outputModalities?.distinct()?.takeIf { it.isNotEmpty() } ?: model.outputModalities,
-            attachment = modalities.takeIf { it.isNotEmpty() }
+            attachment = inputModalities?.takeIf { it.isNotEmpty() }
                 ?.contains(Model.IMAGE_MODALITY) ?: model.attachment,
             toolCall = toolCall ?: model.toolCall,
             reasoning = reasoning ?: model.reasoning,
@@ -127,6 +135,17 @@ internal object NvidiaModelCapabilityDiscovery {
             reasoningRequestFormat = parseReasoningRequestFormat(text),
             contextSource = "NVIDIA Build",
             sourceUrl = sourceUrl,
+            provenance = buildMap {
+                val evidence = CapabilityEvidence("NVIDIA Build", sourceUrl, System.currentTimeMillis())
+                if (contextWindow != null) put("contextWindow", evidence)
+                if (inputModalities != null) put("inputModalities", evidence)
+                if (outputModalities != null) put("outputModalities", evidence)
+                if (toolCall != null) put("toolCall", evidence)
+                if (reasoning != null) put("reasoning", evidence)
+                if (structuredOutput != null) put("structuredOutput", evidence)
+                if (reasoningField != null) put("reasoningField", evidence)
+                if (reasoningRequestFormat != null) put("reasoningRequestFormat", evidence)
+            },
         )
     }
 
@@ -140,6 +159,15 @@ internal object NvidiaModelCapabilityDiscovery {
             reasoningField = parseReasoningResponseField(text),
             reasoningRequestFormat = parseReasoningRequestFormat(text),
             sourceUrl = sourceUrl,
+            provenance = buildMap {
+                val evidence = CapabilityEvidence("NVIDIA Build model card", sourceUrl, System.currentTimeMillis())
+                if (upstreamContextWindow != null) put("upstreamContextWindow", evidence)
+                if (inputModalities != null) put("inputModalities", evidence)
+                if (outputModalities != null) put("outputModalities", evidence)
+                if (reasoning != null) put("reasoning", evidence)
+                if (reasoningField != null) put("reasoningField", evidence)
+                if (reasoningRequestFormat != null) put("reasoningRequestFormat", evidence)
+            },
         )
     }
 
@@ -177,6 +205,12 @@ internal object NvidiaModelCapabilityDiscovery {
             outputModalities = outputModalities.takeIf { it.isNotEmpty() },
             contextSource = "Hugging Face config.json (upstream maximum)",
             sourceUrl = sourceUrl,
+            provenance = buildMap {
+                val evidence = CapabilityEvidence("Hugging Face config.json (upstream reference)", sourceUrl, System.currentTimeMillis())
+                if (context != null) put("upstreamContextWindow", evidence)
+                if (modalities.isNotEmpty()) put("inputModalities", evidence)
+                if (outputModalities.isNotEmpty()) put("outputModalities", evidence)
+            },
         )
     }
 
@@ -363,6 +397,28 @@ internal object NvidiaModelCapabilityDiscovery {
                 card.inputModalities != null || card.outputModalities != null ||
                 card.reasoning != null || card.reasoningField != null ||
                 card.reasoningRequestFormat != null
+            val evidenceTime = System.currentTimeMillis()
+            val buildEvidence = CapabilityEvidence("NVIDIA Build", buildUrl, evidenceTime)
+            val cardEvidence = CapabilityEvidence("NVIDIA Build model card", card.sourceUrl, evidenceTime)
+            val hfEvidence = CapabilityEvidence("Hugging Face config.json (upstream reference)", hfConfig.sourceUrl, evidenceTime)
+            val provenance = buildMap {
+                if (build.contextWindow != null) put("contextWindow", buildEvidence)
+                if (build.inputModalities != null) put("inputModalities", buildEvidence)
+                if (build.outputModalities != null) put("outputModalities", buildEvidence)
+                if (build.toolCall != null) put("toolCall", buildEvidence)
+                if (build.reasoning != null) put("reasoning", buildEvidence)
+                if (build.structuredOutput != null) put("structuredOutput", buildEvidence)
+                if (build.reasoningField != null) put("reasoningField", buildEvidence)
+                if (build.reasoningRequestFormat != null) put("reasoningRequestFormat", buildEvidence)
+                if (build.inputModalities == null && card.inputModalities != null) put("inputModalities", cardEvidence)
+                if (build.outputModalities == null && card.outputModalities != null) put("outputModalities", cardEvidence)
+                if (build.toolCall == null && card.toolCall != null) put("toolCall", cardEvidence)
+                if (build.reasoning == null && card.reasoning != null) put("reasoning", cardEvidence)
+                if (build.structuredOutput == null && card.structuredOutput != null) put("structuredOutput", cardEvidence)
+                if (build.reasoningField == null && card.reasoningField != null) put("reasoningField", cardEvidence)
+                if (build.reasoningRequestFormat == null && card.reasoningRequestFormat != null) put("reasoningRequestFormat", cardEvidence)
+                hfConfig.upstreamContextWindow?.let { put("upstreamContextWindow", hfEvidence) }
+            }
             val result = NvidiaModelMetadata(
                 // Hosted Build values alone define the service's default usable context.
                 contextWindow = build.contextWindow,
@@ -375,12 +431,8 @@ internal object NvidiaModelCapabilityDiscovery {
                 reasoningField = build.reasoningField ?: card.reasoningField,
                 reasoningRequestFormat = build.reasoningRequestFormat ?: card.reasoningRequestFormat,
                 contextSource = "NVIDIA Build hosted limit".takeIf { build.contextWindow != null },
-                sourceUrl = when {
-                    buildHasEvidence -> buildUrl
-                    cardHasEvidence -> card.sourceUrl
-                    hfConfig.sourceUrl != null -> hfConfig.sourceUrl
-                    else -> buildUrl
-                },
+                sourceUrl = buildUrl,
+                provenance = provenance,
             )
             require(
                 result.contextWindow != null || result.upstreamContextWindow != null ||
