@@ -194,7 +194,7 @@ class ModelRepositoryTest {
 
     @Test
     fun capabilityMetadataAndPerFieldProvenanceSurviveDatabaseRestart() = runBlocking {
-        val evidence = CapabilityEvidence("NVIDIA Build", "https://build.nvidia.com/vendor/model/build", 123456L)
+        val evidence = CapabilityEvidence("Hugging Face", "https://huggingface.co/vendor/model", 123456L)
         val model = Model(
             id = "nvidia-model",
             modelId = "vendor/model",
