@@ -459,7 +459,7 @@ internal object NvidiaModelCapabilityDiscovery {
             "reasoning_text" to Regex("""(?:["']reasoning_text["']|\.reasoning_text)\s*:?""", RegexOption.IGNORE_CASE),
             // A boolean "reasoning": true is a capability flag, not a response field.
             "reasoning" to Regex(
-                """(?:["']reasoning["']\s*:\s*(?!true\b|false\b|null\b)|\.reasoning\b)""",
+                """(?:["']reasoning["']\s*:(?!\s*(?:true|false|null)\b)|\.reasoning\b)""",
                 RegexOption.IGNORE_CASE,
             ),
         )
