@@ -271,7 +271,7 @@ internal class ShellProcessSupervisor(
         if (identity != "root") {
             return "sh $shellArgument".trimEnd()
         }
-        val discovery = AndroidBusyBox.discoveryScript()
+        val discovery = AndroidBusyBox.discoveryScript(variable = "eta_busybox")
         val ash = "export ASH_STANDALONE=1; \"${'$'}eta_busybox\" ash $shellArgument"
         val busyBoxShell = if (interactivePty) {
             val applets = shellQuote(BUSYBOX_APPLET_DIR)
@@ -284,8 +284,9 @@ internal class ShellProcessSupervisor(
             ash
         }
         return "$discovery; " +
-            "if [ -n \"${'$'}eta_busybox\" ]; then " +
-            "export ETA_BUSYBOX=\"${'$'}eta_busybox\"; " +
+            "eta_rootfs=$rootfs; " +
+            prootFallbackGuard + "; " +
+            "[ -n \"${'$'}eta_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
             "$busyBoxShell; " +
             "else sh $shellArgument; fi"
     }
@@ -344,10 +345,36 @@ internal class ShellProcessSupervisor(
         } else {
             "$innerScriptHead\n$mountsBlock\n$innerScriptTail"
         }
-        val discovery = AndroidBusyBox.discoveryScript()
+        val discovery = AndroidBusyBox.discoveryScript(variable = "eta_busybox")
         val mountFailedPrefix = LinuxLaunchDiagnostics.MOUNT_FAILED_PREFIX
         val mountExit = LinuxLaunchDiagnostics.LAUNCH_SETUP_FAILED_EXIT_CODE
         val missingExit = LinuxLaunchDiagnostics.LAUNCH_PREREQUISITE_MISSING_EXIT_CODE
+        // Persistent sessions use the same checked fallback as one-shot Linux commands.
+        val prootFallbackPayload = ProotCommandBuilder.payload(
+            rootfsPath = rootfsPath,
+            command = command,
+            sharedMounts = sharedMounts,
+            termType = effectiveTermType,
+            interactivePty = interactivePty,
+            nativeDirectory = nativeDirectory,
+        )
+        val prootFallbackGuard = """
+            eta_has_busybox_applet() {
+              eta_wanted=¤1
+              for eta_applet in $("¤eta_busybox" --list 2>/dev/null); do
+                [ "¤eta_applet" = "¤eta_wanted" ] && return 0
+              done
+              return 1
+            }
+            if [ -z "¤eta_busybox" ] ||
+                ! eta_has_busybox_applet ash ||
+                ! eta_has_busybox_applet unshare ||
+                ! eta_has_busybox_applet mount ||
+                ! eta_has_busybox_applet chroot ||
+                ! eta_has_busybox_applet mkdir; then
+              $prootFallbackPayload
+            fi
+        """.trimIndent().replace('¤', 36.toChar())
         // 在 unshare 建挂载命名空间之前先就地准备宿主工作区，避免 /data/local/tmp 缺失或命名空间内首次创建触发无上下文 125。
         val hostWorkspacePrep =
             "if [ ! -d /data/local/tmp ]; then " +

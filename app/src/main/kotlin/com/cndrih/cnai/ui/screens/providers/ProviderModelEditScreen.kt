@@ -232,7 +232,9 @@ private fun ProviderModelEditContent(
     var probingEndpoint by remember { mutableStateOf(false) }
 
     val imageSupported = imageSupportOverride ?: capabilityModel.supportsVision
-    val toolCallingSupported = toolSupportOverride ?: (capabilityModel.toolCall == true)
+    // NVIDIA /v1/models does not publish tool support. Unknown stays enabled;
+    // only explicit metadata or a user override of false disables tool schemas.
+    val toolCallingSupported = toolSupportOverride ?: (capabilityModel.toolCall != false)
     val videoSupported = videoSupportOverride
         ?: capabilityModel.inputModalities.any { it.equals(Model.VIDEO_MODALITY, ignoreCase = true) }
     val audioSupported = audioSupportOverride
@@ -418,7 +420,61 @@ private fun ProviderModelEditContent(
             scope.launch {
                 isSaving = true
                 try {
-                    val saved = ModelRepository.saveModel(provider.id, buildUpdatedModel())
+                    var modelToSave = buildUpdatedModel()
+                    if (
+                        isNvidiaProvider &&
+                        (modelToSave.capabilitySourceUrl.isNullOrBlank() || modelToSave.modelId != initialModel.modelId)
+                    ) {
+                        discoveringCapabilities = true
+                        try {
+                            val metadata = NvidiaModelCapabilityDiscovery.discover(modelToSave.modelId)
+                            val draftBeforeDiscovery = modelToSave
+                            val enriched = metadata.applyTo(draftBeforeDiscovery)
+                            val detectedModalities = metadata.inputModalities ?: draftBeforeDiscovery.inputModalities
+                            val finalModalities = buildList {
+                                addAll(detectedModalities.filterNot { modality ->
+                                    modality.equals(Model.IMAGE_MODALITY, ignoreCase = true) ||
+                                        modality.equals(Model.VIDEO_MODALITY, ignoreCase = true) ||
+                                        modality.equals(Model.AUDIO_MODALITY, ignoreCase = true)
+                                })
+                                if (imageSupportOverride ?: detectedModalities.any { it.equals(Model.IMAGE_MODALITY, true) }) add(Model.IMAGE_MODALITY)
+                                if (videoSupportOverride ?: detectedModalities.any { it.equals(Model.VIDEO_MODALITY, true) }) add(Model.VIDEO_MODALITY)
+                                if (audioSupportOverride ?: detectedModalities.any { it.equals(Model.AUDIO_MODALITY, true) }) add(Model.AUDIO_MODALITY)
+                            }.distinct().ifEmpty { listOf(Model.TEXT_MODALITY) }
+                            modelToSave = enriched.copy(
+                                toolCall = toolSupportOverride ?: draftBeforeDiscovery.toolCall ?: metadata.toolCall,
+                                attachment = imageSupportOverride
+                                    ?: metadata.inputModalities?.any { it.equals(Model.IMAGE_MODALITY, true) }
+                                    ?: draftBeforeDiscovery.attachment,
+                                inputModalities = finalModalities,
+                                structuredOutput = structuredOutputOverride
+                                    ?: draftBeforeDiscovery.structuredOutput
+                                    ?: metadata.structuredOutput,
+                                reasoning = reasoningSupportOverride
+                                    ?: draftBeforeDiscovery.reasoning
+                                    ?: metadata.reasoning,
+                                reasoningCapabilities = when {
+                                    reasoningSupportOverride == false -> null
+                                    reasoningSupportOverride == true ->
+                                        draftBeforeDiscovery.reasoningCapabilities ?: enriched.reasoningCapabilities
+                                    else -> enriched.reasoningCapabilities
+                                },
+                                reasoningRequestFormat = draftBeforeDiscovery.reasoningRequestFormat ?: enriched.reasoningRequestFormat,
+                                reasoningField = draftBeforeDiscovery.reasoningField ?: enriched.reasoningField,
+                                supportsTemperature = draftBeforeDiscovery.supportsTemperature ?: metadata.supportsTemperature,
+                            )
+                            capabilityModel = metadata.applyTo(capabilityModel)
+                            capabilityDiscoveryMessage = metadata.summary()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            capabilityDiscoveryMessage =
+                                "Automatic NVIDIA model-card discovery was unavailable; saved with current capabilities."
+                        } finally {
+                            discoveringCapabilities = false
+                        }
+                    }
+                    val saved = ModelRepository.saveModel(provider.id, modelToSave)
                     RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
                     Toast.makeText(
                         context,

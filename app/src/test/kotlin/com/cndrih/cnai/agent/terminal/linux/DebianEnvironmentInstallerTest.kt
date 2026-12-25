@@ -38,12 +38,23 @@ class DebianEnvironmentInstallerTest {
     }
 
     @Test
-    fun readinessUsesInstallerMarkerOnly() {
+    fun readinessRequiresMarkerAndExecutableGuestShellAndEnv() {
         val rootfs = temporaryFolder.newFolder("rootfs")
+        File(rootfs, "etc").mkdirs()
+        File(rootfs, "bin").mkdirs()
+        File(rootfs, "usr/bin").mkdirs()
+        File(rootfs, "bin/sh").apply {
+            writeText("#!/bin/sh\nexit 0\n")
+            setExecutable(true)
+        }
+        File(rootfs, "usr/bin/env").apply {
+            writeText("#!/bin/sh\nexec \"$@\"\n")
+            setExecutable(true)
+        }
         val marker = File(rootfs, LinuxEnvironmentPaths.READY_MARKER)
 
         assertFalse(LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath))
-        marker.writeText("version=13\n")
+        marker.writeText("version=13\ndistribution=debian\n")
         assertTrue(LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath))
     }
 

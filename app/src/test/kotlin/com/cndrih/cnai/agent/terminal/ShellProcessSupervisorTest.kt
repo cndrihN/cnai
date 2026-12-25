@@ -63,6 +63,11 @@ class ShellProcessSupervisorTest {
         assertTrue(payload.contains("eta_mount_required /data/local/tmp/eta"))
         assertTrue(payload.contains("eta_rootfs/workspace"))
         assertTrue(payload.contains("chroot"))
+        assertTrue(payload.contains("eta_has_busybox_applet"))
+        assertTrue(payload.contains("CN_PROOT_UNAVAILABLE"))
+        val syntax = ProcessBuilder("sh", "-n", "-c", payload).redirectErrorStream(true).start()
+        val syntaxOutput = syntax.inputStream.bufferedReader().readText()
+        assertEquals(syntaxOutput, 0, syntax.waitFor())
         assertTrue(payload.contains(AlpineEnvironmentPaths.READY_MARKER))
         assertTrue(payload.contains("/bin/busybox env -i"))
         // Alpine 的 /bin/sh 是绝对符号链接，Android 侧就绪检查必须放行符号链接。

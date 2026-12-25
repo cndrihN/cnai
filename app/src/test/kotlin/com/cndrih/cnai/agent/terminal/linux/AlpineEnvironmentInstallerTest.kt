@@ -42,8 +42,18 @@ class AlpineEnvironmentInstallerTest {
     }
 
     @Test
-    fun readinessUsesInstallerMarkerAndTracksCommonToolsSeparately() {
+    fun readinessRequiresGuestShellAndBusyBoxAndTracksCommonToolsSeparately() {
         val rootfs = temporaryFolder.newFolder("rootfs")
+        File(rootfs, "etc").mkdirs()
+        File(rootfs, "bin").mkdirs()
+        File(rootfs, "bin/busybox").apply {
+            writeText("#!/bin/sh\nexit 0\n")
+            setExecutable(true)
+        }
+        File(rootfs, "bin/sh").apply {
+            writeText("#!/bin/sh\nexit 0\n")
+            setExecutable(true)
+        }
         val ready = File(rootfs, AlpineEnvironmentPaths.READY_MARKER)
 
         assertFalse(AlpineEnvironmentPaths.rootfsReady(rootfs.absolutePath))

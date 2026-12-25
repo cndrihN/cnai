@@ -32,6 +32,7 @@ internal data class NvidiaModelMetadata(
     val inputModalities: List<String>? = null,
     val outputModalities: List<String>? = null,
     val toolCall: Boolean? = null,
+    val supportsTemperature: Boolean? = null,
     val reasoning: Boolean? = null,
     val structuredOutput: Boolean? = null,
     /** Response field observed in NVIDIA's published request/response example. */
@@ -72,6 +73,7 @@ internal data class NvidiaModelMetadata(
             attachment = inputModalities?.takeIf { it.isNotEmpty() }
                 ?.contains(Model.IMAGE_MODALITY) ?: model.attachment,
             toolCall = toolCall ?: model.toolCall,
+            supportsTemperature = supportsTemperature ?: model.supportsTemperature,
             reasoning = reasoning ?: model.reasoning,
             reasoningCapabilities = reasoningCapabilities,
             structuredOutput = structuredOutput ?: model.structuredOutput,
@@ -89,6 +91,7 @@ internal data class NvidiaModelMetadata(
         inputModalities?.takeIf { it.isNotEmpty() }?.let { add("input: " + it.joinToString(", ")) }
         outputModalities?.takeIf { it.isNotEmpty() }?.let { add("output: " + it.joinToString(", ")) }
         toolCall?.let { add("tools: " + (if (it) "supported" else "not supported")) }
+        supportsTemperature?.let { add("temperature: " + (if (it) "supported" else "not supported")) }
         reasoning?.let { add("reasoning: " + (if (it) "supported" else "not supported")) }
         structuredOutput?.let { add("structured output: " + (if (it) "supported" else "not supported")) }
     }.joinToString(" · ").ifBlank { "No capability fields were found." }
@@ -128,6 +131,7 @@ internal object NvidiaModelCapabilityDiscovery {
         val inputModalities = parseInputModalities(text)
         val outputModalities = parseOutputModalities(text)
         val toolCall = parseCapability(text, "Function Calling")
+        val supportsTemperature = parseCapability(text, "Temperature")
         val reasoning = parseCapability(text, "Reasoning")
         val structuredOutput = parseCapability(text, "Structured Output")
         val reasoningField = parseReasoningResponseField(text)
@@ -138,6 +142,7 @@ internal object NvidiaModelCapabilityDiscovery {
             inputModalities = inputModalities,
             outputModalities = outputModalities,
             toolCall = toolCall,
+            supportsTemperature = supportsTemperature,
             reasoning = reasoning,
             structuredOutput = structuredOutput,
             reasoningField = reasoningField,
@@ -149,6 +154,7 @@ internal object NvidiaModelCapabilityDiscovery {
                 if (inputModalities != null) put("inputModalities", evidence)
                 if (outputModalities != null) put("outputModalities", evidence)
                 if (toolCall != null) put("toolCall", evidence)
+                if (supportsTemperature != null) put("supportsTemperature", evidence)
                 if (reasoning != null) put("reasoning", evidence)
                 if (structuredOutput != null) put("structuredOutput", evidence)
                 if (reasoningField != null) put("reasoningField", evidence)
@@ -162,6 +168,7 @@ internal object NvidiaModelCapabilityDiscovery {
         val upstreamContextWindow = parseContextLength(text)
         val inputModalities = parseInputModalities(text)
         val outputModalities = parseOutputModalities(text)
+        val supportsTemperature = parseCapability(text, "Temperature")
         val reasoning = parseCapability(text, "Reasoning Mode") ?: parseCapability(text, "Reasoning")
         val reasoningField = parseReasoningResponseField(text)
         val reasoningRequestFormat = parseReasoningRequestFormat(text)
@@ -170,6 +177,7 @@ internal object NvidiaModelCapabilityDiscovery {
             upstreamContextWindow = upstreamContextWindow,
             inputModalities = inputModalities,
             outputModalities = outputModalities,
+            supportsTemperature = supportsTemperature,
             reasoning = reasoning,
             reasoningField = reasoningField,
             reasoningRequestFormat = reasoningRequestFormat,
@@ -178,6 +186,7 @@ internal object NvidiaModelCapabilityDiscovery {
                 if (upstreamContextWindow != null) put("upstreamContextWindow", evidence)
                 if (inputModalities != null) put("inputModalities", evidence)
                 if (outputModalities != null) put("outputModalities", evidence)
+                if (supportsTemperature != null) put("supportsTemperature", evidence)
                 if (reasoning != null) put("reasoning", evidence)
                 if (reasoningField != null) put("reasoningField", evidence)
                 if (reasoningRequestFormat != null) put("reasoningRequestFormat", evidence)
@@ -404,12 +413,12 @@ internal object NvidiaModelCapabilityDiscovery {
 
             val buildHasEvidence = build.contextWindow != null ||
                 build.inputModalities != null || build.outputModalities != null ||
-                build.toolCall != null || build.reasoning != null ||
+                build.toolCall != null || build.supportsTemperature != null || build.reasoning != null ||
                 build.structuredOutput != null || build.reasoningField != null ||
                 build.reasoningRequestFormat != null
             val cardHasEvidence = card.upstreamContextWindow != null ||
                 card.inputModalities != null || card.outputModalities != null ||
-                card.reasoning != null || card.reasoningField != null ||
+                card.supportsTemperature != null || card.reasoning != null || card.reasoningField != null ||
                 card.reasoningRequestFormat != null
             val evidenceTime = System.currentTimeMillis()
             val buildEvidence = CapabilityEvidence("NVIDIA Build", buildUrl, evidenceTime)
@@ -420,6 +429,7 @@ internal object NvidiaModelCapabilityDiscovery {
                 if (build.inputModalities != null) put("inputModalities", buildEvidence)
                 if (build.outputModalities != null) put("outputModalities", buildEvidence)
                 if (build.toolCall != null) put("toolCall", buildEvidence)
+                if (build.supportsTemperature != null) put("supportsTemperature", buildEvidence)
                 if (build.reasoning != null) put("reasoning", buildEvidence)
                 if (build.structuredOutput != null) put("structuredOutput", buildEvidence)
                 if (build.reasoningField != null) put("reasoningField", buildEvidence)
@@ -427,6 +437,7 @@ internal object NvidiaModelCapabilityDiscovery {
                 if (build.inputModalities == null && card.inputModalities != null) put("inputModalities", cardEvidence)
                 if (build.outputModalities == null && card.outputModalities != null) put("outputModalities", cardEvidence)
                 if (build.toolCall == null && card.toolCall != null) put("toolCall", cardEvidence)
+                if (build.supportsTemperature == null && card.supportsTemperature != null) put("supportsTemperature", cardEvidence)
                 if (build.reasoning == null && card.reasoning != null) put("reasoning", cardEvidence)
                 if (build.structuredOutput == null && card.structuredOutput != null) put("structuredOutput", cardEvidence)
                 if (build.reasoningField == null && card.reasoningField != null) put("reasoningField", cardEvidence)
@@ -440,6 +451,7 @@ internal object NvidiaModelCapabilityDiscovery {
                 inputModalities = build.inputModalities ?: card.inputModalities ?: hfConfig.inputModalities,
                 outputModalities = build.outputModalities ?: card.outputModalities ?: hfConfig.outputModalities,
                 toolCall = build.toolCall ?: card.toolCall,
+                supportsTemperature = build.supportsTemperature ?: card.supportsTemperature,
                 reasoning = build.reasoning ?: card.reasoning,
                 structuredOutput = build.structuredOutput ?: card.structuredOutput,
                 reasoningField = build.reasoningField ?: card.reasoningField,

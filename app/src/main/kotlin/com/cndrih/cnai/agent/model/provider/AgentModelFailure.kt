@@ -104,7 +104,8 @@ internal class AgentModelFailure(
 
         fun http(status: Int, body: String, includeParameterDetails: Boolean = false): AgentModelFailure {
             val error = try {
-                JSONObject(body).optJSONObject("error")
+                val payload = JSONObject(body)
+                payload.optJSONObject("error") ?: payload.takeIf { includeParameterDetails }
             } catch (_: org.json.JSONException) {
                 null
             }

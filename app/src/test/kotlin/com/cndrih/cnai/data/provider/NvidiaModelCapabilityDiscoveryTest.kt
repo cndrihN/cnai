@@ -1,5 +1,9 @@
 package com.cndrih.cnai.data.provider
 
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
+import org.json.JSONObject
+import com.cndrih.cnai.agent.model.provider.ProviderParameterDiagnostics
 import com.cndrih.cnai.data.model.CapabilityEvidence
 import com.cndrih.cnai.data.model.Model
 import kotlinx.coroutines.runBlocking
@@ -22,6 +26,7 @@ class NvidiaModelCapabilityDiscoveryTest {
               <pre>extra_body={"chat_template_kwargs":{"enable_thinking":true}}</pre>
               <h3>Capabilities</h3>
               <div>Function Calling</div><div>Supported</div>
+              <div>Temperature</div><div>Supported</div>
               <div>Structured Output</div><div>Supported</div>
               <div>Reasoning</div><div>Supported</div>
             </body></html>
@@ -34,6 +39,7 @@ class NvidiaModelCapabilityDiscoveryTest {
         assertEquals("reasoning_content", metadata.reasoningField)
         assertEquals(NvidiaModelCapabilityDiscovery.NVIDIA_CHAT_TEMPLATE_THINKING, metadata.reasoningRequestFormat)
         assertEquals(true, metadata.toolCall)
+        assertEquals(true, metadata.supportsTemperature)
         assertEquals(true, metadata.reasoning)
         assertEquals(true, metadata.structuredOutput)
     }
@@ -49,6 +55,7 @@ class NvidiaModelCapabilityDiscoveryTest {
                   "input_modalities": ["text", "audio"],
                   "output_modalities": ["text", "audio"],
                   "function_calling": true,
+                  "temperature": false,
                   "reasoning": false,
                   "structured_output": false,
                   "reasoning_effort": "high"
@@ -62,6 +69,7 @@ class NvidiaModelCapabilityDiscoveryTest {
         assertEquals(listOf("text", "audio"), metadata.inputModalities)
         assertEquals(listOf("text", "audio"), metadata.outputModalities)
         assertEquals(true, metadata.toolCall)
+        assertEquals(false, metadata.supportsTemperature)
         assertEquals(false, metadata.reasoning)
         assertEquals(false, metadata.structuredOutput)
         assertNull(metadata.reasoningField)
@@ -75,6 +83,7 @@ class NvidiaModelCapabilityDiscoveryTest {
             <html><body>
               <div>Context Length</div><div>Up to 1M tokens</div>
               <div>Input Types: Text, Image, Video</div>
+              <div>Temperature</div><div>Not Supported</div>
               <div>Reasoning Mode</div><div>Supported</div>
             </body></html>
             """.trimIndent(),
@@ -84,6 +93,7 @@ class NvidiaModelCapabilityDiscoveryTest {
         )
         assertNull(card.contextWindow)
         assertEquals(1_000_000, card.upstreamContextWindow)
+        assertEquals(false, card.supportsTemperature)
         assertTrue(card.provenance.containsKey("upstreamContextWindow"))
         assertEquals(262_000, build.contextWindow)
         val combined = build.copy(
@@ -233,7 +243,36 @@ class NvidiaModelCapabilityDiscoveryTest {
             "https://build.nvidia.com/qwen/qwen4-35b-a3b/build",
             NvidiaModelCapabilityDiscovery.buildPageUrl("qwen/Qwen4-35B-A3B"),
         )
-        assertNull(NvidiaModelCapabilityDiscovery.buildPageUrl("../qwen/model"))
+   
+ 
+class NvidiaProviderParameterDiagnosticsTest {
+    @Test
+    fun reportsTemperatureAndToolCallingRejectionsWithoutEchoingProviderText() {
+        val temperature = ProviderParameterDiagnostics.describe(
+            JSONObject("""{"code":"invalid_request_error","param":"temperature","message":"Unsupported parameter 'temperature'; key=sk-super-secret-token-value"}"""),
+        )
+        assertNotNull(temperature)
+        assertTrue(temperature!!.contains("temperature"))
+        assertTrue(temperature.contains("provider rejected the temperature parameter"))
+        assertFalse(temperature.contains("sk-super-secret-token-value"))
+
+        val tools = ProviderParameterDiagnostics.describe(
+            JSONObject("""{"message":"Function calling is not supported for this model"}"""),
+        )
+        assertNotNull(tools)
+        assertTrue(tools!!.contains("provider rejected tool calling or tool_choice"))
+    }
+
+    @Test
+    fun ignoresUnclassifiedProviderMessages() {
+        assertNull(
+            ProviderParameterDiagnostics.describe(
+                JSONObject("""{"message":"Temporary backend maintenance"}"""),
+            ),
+        )
+    }
+}
+     assertNull(NvidiaModelCapabilityDiscovery.buildPageUrl("../qwen/model"))
         assertNull(NvidiaModelCapabilityDiscovery.buildPageUrl("model-without-namespace"))
     }
 }

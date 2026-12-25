@@ -23,12 +23,35 @@ internal object ProviderParameterDiagnostics {
             }
             if (fields.size >= 3) break
         }
+        val messageHint = safeMessageHint(error.optString("message"))
         val separator = AppStrings.get(R.string.provider_param_separator, "；")
         return (codes.take(1) + fields.take(3).map {
-            AppStrings.get(R.string.provider_param_field, "字段 %1\$s", it)
-        }).joinToString(separator).ifEmpty { null }
+            AppStrings.get(R.string.provider_param_field, "字段 %1\\$s", it)
+        } + listOfNotNull(messageHint)).joinToString(separator).ifEmpty { null }
     }
 
+    /** Never echo provider prose; expose only a small allowlist of standardized hints. */
+    private fun safeMessageHint(message: String): String? {
+        val value = message.lowercase()
+        val rejected = listOf(
+            "unsupported", "not supported", "unknown parameter", "unrecognized parameter",
+            "invalid parameter", "not allowed", "not permitted", "unexpected parameter",
+            "does not support", "is not available",
+        ).any(value::contains)
+        if (!rejected) return null
+        return when {
+            "temperature" in value -> "provider rejected the temperature parameter"
+            "tool_choice" in value || "function calling" in value || "tool calling" in value || "tools" in value ->
+                "provider rejected tool calling or tool_choice"
+            "max_completion_tokens" in value -> "provider rejected max_completion_tokens"
+            "max_tokens" in value -> "provider rejected max_tokens"
+            "reasoning_effort" in value || "chat_template_kwargs" in value || "thinking" in value ->
+                "provider rejected the reasoning parameter"
+            "image" in value || "vision" in value -> "provider rejected image input"
+            "model" in value -> "provider rejected the configured model ID"
+            else -> null
+        }
+    }
     private fun safeParameterPath(raw: String): String? {
         if (raw.length > 192 || !parameterPath.matches(raw)) return null
         val segments = raw.split('.')
