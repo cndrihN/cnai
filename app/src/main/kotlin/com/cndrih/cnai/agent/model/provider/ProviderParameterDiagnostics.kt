@@ -25,9 +25,9 @@ internal object ProviderParameterDiagnostics {
         }
         val messageHint = safeMessageHint(error.optString("message"))
         val separator = AppStrings.get(R.string.provider_param_separator, "；")
-        return (codes.take(1) + fields.take(3).map {
-            AppStrings.get(R.string.provider_param_field, "字段 %1\$s", it)
-        } + listOfNotNull(messageHint)).joinToString(separator).ifEmpty { null }
+        val fieldLabels = fields.take(3).map { "field $it" }
+        return (codes.take(1) + fieldLabels + listOfNotNull(messageHint))
+            .joinToString(separator).ifEmpty { null }
     }
 
     /** Never echo provider prose; expose only a small allowlist of standardized hints. */
@@ -37,7 +37,7 @@ internal object ProviderParameterDiagnostics {
             "unsupported", "not supported", "unknown parameter", "unrecognized parameter",
             "invalid parameter", "not allowed", "not permitted", "unexpected parameter",
             "does not support", "is not available",
-        ).any(value::contains)
+        ).any { value.contains(it) }
         if (!rejected) return null
         return when {
             "temperature" in value -> "provider rejected the temperature parameter"

@@ -372,6 +372,7 @@ internal class ShellProcessSupervisor(
                 ! eta_has_busybox_applet chroot ||
                 ! eta_has_busybox_applet mkdir; then
               $prootFallbackPayload
+              exit $?
             fi
         """.trimIndent().replace('¤', 36.toChar())
         // 在 unshare 建挂载命名空间之前先就地准备宿主工作区，避免 /data/local/tmp 缺失或命名空间内首次创建触发无上下文 125。
