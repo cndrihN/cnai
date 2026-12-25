@@ -238,15 +238,6 @@ class NvidiaModelCapabilityDiscoveryTest {
     }
 
     @Test
-    fun modelIdMustNotEscapeTheNvidiaBuildPath() {
-        assertEquals(
-            "https://build.nvidia.com/qwen/qwen4-35b-a3b/build",
-            NvidiaModelCapabilityDiscovery.buildPageUrl("qwen/Qwen4-35B-A3B"),
-        )
-   
- 
-class NvidiaProviderParameterDiagnosticsTest {
-    @Test
     fun reportsTemperatureAndToolCallingRejectionsWithoutEchoingProviderText() {
         val temperature = ProviderParameterDiagnostics.describe(
             JSONObject("""{"code":"invalid_request_error","param":"temperature","message":"Unsupported parameter 'temperature'; key=sk-super-secret-token-value"}"""),
@@ -271,7 +262,15 @@ class NvidiaProviderParameterDiagnosticsTest {
             ),
         )
     }
-}
+
+    @Test
+    fun modelIdMustNotEscapeTheNvidiaBuildPath() {
+        assertEquals(
+            "https://build.nvidia.com/qwen/qwen4-35b-a3b/build",
+            NvidiaModelCapabilityDiscovery.buildPageUrl("qwen/Qwen4-35B-A3B"),
+        )
+   
+ 
      assertNull(NvidiaModelCapabilityDiscovery.buildPageUrl("../qwen/model"))
         assertNull(NvidiaModelCapabilityDiscovery.buildPageUrl("model-without-namespace"))
     }
