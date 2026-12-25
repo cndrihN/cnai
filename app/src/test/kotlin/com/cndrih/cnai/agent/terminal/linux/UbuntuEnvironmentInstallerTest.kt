@@ -27,7 +27,7 @@ class UbuntuEnvironmentInstallerTest {
         assertTrue(notice.contains("DOC/DOCX/ODT/RTF"))
         assertTrue(notice.contains("XLS/XLSX/XLSM/ODS/CSV"))
         assertTrue(notice.contains("PPT/PPTX/ODP"))
-        assertTrue(notice.contains("mdbtools"))
+        assertTrue(notice.contains("MDBTools"))
         assertTrue(notice.contains("FFmpeg/ffprobe"))
         assertTrue(notice.contains("apt-file package ownership search"))
         assertTrue(notice.contains("MediaInfo"))
