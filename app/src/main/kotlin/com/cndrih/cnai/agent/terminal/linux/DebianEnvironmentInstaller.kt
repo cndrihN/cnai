@@ -229,7 +229,7 @@ internal class DebianEnvironmentInstaller(
         }
         val parent = rootfs.parentFile ?: return false
         val temporaryRootfs = File(parent, "rootfs.installing")
-        val markerBody = "version=${artifact.version}\\ndistribution=debian\\nsha256=${artifact.sha256}\\n"
+        val markerBody = "version=${artifact.version}\ndistribution=debian\nsha256=${artifact.sha256}\n"
         val command = """
             ${AndroidBusyBox.discoveryScript()}
             [ -n "${'$'}cn_busybox" ] || exit 127
@@ -325,12 +325,18 @@ internal class DebianEnvironmentInstaller(
         }.getOrDefault(false)
     }
 
-    private fun readInstalledVersion(rootfs: File): String? = runCatching {
-        File(rootfs, LinuxEnvironmentPaths.READY_MARKER).readLines()
-            .firstOrNull { it.startsWith("version=") }
-            ?.substringAfter('=')?.trim()
-            ?.takeIf { it.matches(Regex("[0-9]+")) }
-    }.getOrNull()
+    private fun readInstalledVersion(rootfs: File): String? {
+        val marker = listOf(LinuxEnvironmentPaths.READY_MARKER, LinuxEnvironmentPaths.LEGACY_READY_MARKER)
+            .asSequence()
+            .map { File(rootfs, it) }
+            .firstOrNull { it.isFile } ?: return null
+        return runCatching {
+            marker.readLines()
+                .firstOrNull { it.startsWith("version=") }
+                ?.substringAfter('=')?.trim()
+                ?.takeIf { it.matches(Regex("[0-9]+")) }
+        }.getOrNull()
+    }
 
     internal sealed interface ToolsInstallFailure {
         data object BusyBoxUnavailable : ToolsInstallFailure
