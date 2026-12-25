@@ -365,7 +365,7 @@ internal class ShellProcessSupervisor(
         return "$discovery; " +
             "[ -n \"${'$'}eta_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
             "eta_rootfs=$rootfs; " +
-            "[ -f \"${'$'}eta_rootfs/${LinuxEnvironmentPaths.READY_MARKER}\" ] && " +
+            "( [ -f \"${'$' }eta_rootfs/${LinuxEnvironmentPaths.READY_MARKER}\" ] || [ -f \"${'$' }eta_rootfs/${LinuxEnvironmentPaths.LEGACY_READY_MARKER}\" ] ) && " +
             "{ [ -x \"${'$'}eta_rootfs/bin/sh\" ] || [ -h \"${'$'}eta_rootfs/bin/sh\" ]; } && " +
             "( [ -x \"${'$'}eta_rootfs/usr/bin/env\" ] || [ -x \"${'$'}eta_rootfs/bin/busybox\" ] ) || " +
             "{ echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; }; " +
