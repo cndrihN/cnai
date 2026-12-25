@@ -81,7 +81,7 @@ internal data class NvidiaModelMetadata(
     }
 
     fun summary(): String = buildList {
-        add(contextWindow?.let { formatTokens(it) + " NVIDIA hosted context (" + (contextSource ?: "NVIDIA metadata") + ")" }
+        add(contextWindow?.let { formatTokens(it) + " hosted context (" + (contextSource ?: "NVIDIA metadata") + ")" }
             ?: "NVIDIA hosted context: unknown")
         upstreamContextWindow?.takeIf { it != contextWindow }?.let {
             add(formatTokens(it) + " upstream model-card / architecture maximum")
