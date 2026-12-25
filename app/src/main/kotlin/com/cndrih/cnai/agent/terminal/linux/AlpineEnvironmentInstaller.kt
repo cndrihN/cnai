@@ -106,7 +106,7 @@ internal class AlpineEnvironmentInstaller(
     private suspend fun installBaseLocked(
         onProgress: suspend (AlpineInstallProgress) -> Unit,
     ): AlpineInstallResult = withContext(Dispatchers.IO) {
-        val rootfs = AlpineEnvironmentPaths.rootfsDir(context)
+        var rootfs = AlpineEnvironmentPaths.rootfsDir(context)
         if (AlpineEnvironmentPaths.rootfsReady(rootfs.absolutePath)) {
             return@withContext AlpineInstallResult.AlreadyReady
         }
@@ -119,7 +119,8 @@ internal class AlpineEnvironmentInstaller(
             )
 
         onProgress(AlpineInstallProgress(AlpineInstallStage.CHECKING))
-        preflightFailure()?.let { return@withContext it }
+        preflightFailure(rootfs)?.let { return@withContext it }
+        rootfs = AlpineEnvironmentPaths.rootfsDir(context)
 
         val archive = File(context.cacheDir, artifact.fileName + ".download")
         try {
@@ -156,7 +157,7 @@ internal class AlpineEnvironmentInstaller(
     private suspend fun installToolsLocked(
         onProgress: suspend (AlpineInstallProgress) -> Unit,
     ): AlpineInstallResult = withContext(Dispatchers.IO) {
-        val rootfs = AlpineEnvironmentPaths.rootfsDir(context)
+        var rootfs = AlpineEnvironmentPaths.rootfsDir(context)
         if (!AlpineEnvironmentPaths.rootfsReady(rootfs.absolutePath)) {
             return@withContext AlpineInstallResult.BaseNotInstalled
         }
@@ -164,7 +165,8 @@ internal class AlpineEnvironmentInstaller(
             return@withContext AlpineInstallResult.AlreadyReady
         }
         onProgress(AlpineInstallProgress(AlpineInstallStage.CHECKING))
-        preflightFailure()?.let { return@withContext it }
+        preflightFailure(rootfs)?.let { return@withContext it }
+        rootfs = AlpineEnvironmentPaths.rootfsDir(context)
         onProgress(AlpineInstallProgress(AlpineInstallStage.INSTALLING_TOOLS))
         val result = installCommonTools(rootfs)
         if (result.exitCode != 0) {
@@ -184,17 +186,37 @@ internal class AlpineEnvironmentInstaller(
         AlpineInstallResult.ToolsInstalled(readInstalledVersion(rootfs) ?: ALPINE_VERSION)
     }
 
-    private suspend fun preflightFailure(): AlpineInstallResult? = when (runPreflight().exitCode) {
-        0 -> null
-        PREFLIGHT_ROOT_UNAVAILABLE -> AlpineInstallResult.RootUnavailable
-        PREFLIGHT_BUSYBOX_UNAVAILABLE, PREFLIGHT_BUSYBOX_INCOMPLETE ->
-            AlpineInstallResult.BusyBoxUnavailable
-        PREFLIGHT_ENVIRONMENT_UNAVAILABLE -> AlpineInstallResult.EnvironmentUnavailable
-        else -> AlpineInstallResult.Failed(AlpineInstallStage.CHECKING)
+    private suspend fun preflightFailure(rootfs: File): AlpineInstallResult? {
+        val result = runPreflight(rootfs)
+        if (LinuxEnvironmentBackendFallback.isBusyBoxPreflightFailure(
+                result.exitCode,
+                PREFLIGHT_BUSYBOX_UNAVAILABLE,
+                PREFLIGHT_BUSYBOX_INCOMPLETE,
+            )
+        ) {
+            val switched = LinuxEnvironmentBackendFallback.switchChrootToProot(
+                context = context,
+                distribution = LinuxDistribution.ALPINE,
+                chrootRootfs = rootfs,
+            )
+            if (!switched) return AlpineInstallResult.BusyBoxUnavailable
+            return when (runPreflight(AlpineEnvironmentPaths.rootfsDir(context)).exitCode) {
+                0 -> null
+                PREFLIGHT_ENVIRONMENT_UNAVAILABLE -> AlpineInstallResult.EnvironmentUnavailable
+                PREFLIGHT_ROOT_UNAVAILABLE -> AlpineInstallResult.RootUnavailable
+                else -> AlpineInstallResult.Failed(AlpineInstallStage.CHECKING)
+            }
+        }
+        return when (result.exitCode) {
+            0 -> null
+            PREFLIGHT_ROOT_UNAVAILABLE -> AlpineInstallResult.RootUnavailable
+            PREFLIGHT_ENVIRONMENT_UNAVAILABLE -> AlpineInstallResult.EnvironmentUnavailable
+            else -> AlpineInstallResult.Failed(AlpineInstallStage.CHECKING)
+        }
     }
 
-    private suspend fun runPreflight(): InstallerCommandResult {
-        if (LinuxEnvironmentPaths.backendOf(AlpineEnvironmentPaths.rootfsDir(context).absolutePath) == LinuxExecutionBackend.PROOT) {
+    private suspend fun runPreflight(rootfs: File): InstallerCommandResult {
+        if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
             return InstallerCommandResult(if (ProotCommandBuilder.available()) 0 else PREFLIGHT_ENVIRONMENT_UNAVAILABLE, "")
         }
         if (!TerminalRuntime.rootAvailable) return InstallerCommandResult(PREFLIGHT_ROOT_UNAVAILABLE, "")

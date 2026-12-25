@@ -103,7 +103,7 @@ internal class DebianEnvironmentInstaller(
     private suspend fun installBaseLocked(
         onProgress: suspend (DebianInstallProgress) -> Unit,
     ): DebianInstallResult = withContext(Dispatchers.IO) {
-        val rootfs = rootfsDir()
+        var rootfs = rootfsDir()
         if (baseRootfsReady(rootfs)) {
             return@withContext DebianInstallResult.AlreadyReady
         }
@@ -116,7 +116,8 @@ internal class DebianEnvironmentInstaller(
             )
 
         onProgress(DebianInstallProgress(DebianInstallStage.CHECKING))
-        preflightFailure()?.let { return@withContext it }
+        preflightFailure(rootfs)?.let { return@withContext it }
+        rootfs = rootfsDir()
 
         val archive = File(context.cacheDir, artifact.fileName + ".download")
         try {
@@ -147,11 +148,12 @@ internal class DebianEnvironmentInstaller(
     private suspend fun installToolsLocked(
         onProgress: suspend (DebianInstallProgress) -> Unit,
     ): DebianInstallResult = withContext(Dispatchers.IO) {
-        val rootfs = rootfsDir()
+        var rootfs = rootfsDir()
         if (!baseRootfsReady(rootfs)) return@withContext DebianInstallResult.BaseNotInstalled
         if (commonToolsReady(rootfs)) return@withContext DebianInstallResult.AlreadyReady
         onProgress(DebianInstallProgress(DebianInstallStage.CHECKING))
-        preflightFailure()?.let { return@withContext it }
+        preflightFailure(rootfs)?.let { return@withContext it }
+        rootfs = rootfsDir()
         onProgress(DebianInstallProgress(DebianInstallStage.INSTALLING_TOOLS))
         val result = installCommonTools(rootfs)
         if (result.exitCode != 0) {
@@ -171,17 +173,37 @@ internal class DebianEnvironmentInstaller(
         DebianInstallResult.ToolsInstalled(readInstalledVersion(rootfs) ?: DEBIAN_VERSION)
     }
 
-    private suspend fun preflightFailure(): DebianInstallResult? = when (runPreflight().exitCode) {
-        0 -> null
-        PREFLIGHT_ROOT_UNAVAILABLE -> DebianInstallResult.RootUnavailable
-        PREFLIGHT_BUSYBOX_UNAVAILABLE, PREFLIGHT_BUSYBOX_INCOMPLETE ->
-            DebianInstallResult.BusyBoxUnavailable
-        PREFLIGHT_ENVIRONMENT_UNAVAILABLE -> DebianInstallResult.EnvironmentUnavailable
-        else -> DebianInstallResult.Failed(DebianInstallStage.CHECKING)
+    private suspend fun preflightFailure(rootfs: File): DebianInstallResult? {
+        val result = runPreflight(rootfs)
+        if (LinuxEnvironmentBackendFallback.isBusyBoxPreflightFailure(
+                result.exitCode,
+                PREFLIGHT_BUSYBOX_UNAVAILABLE,
+                PREFLIGHT_BUSYBOX_INCOMPLETE,
+            )
+        ) {
+            val switched = LinuxEnvironmentBackendFallback.switchChrootToProot(
+                context = context,
+                distribution = LinuxDistribution.DEBIAN,
+                chrootRootfs = rootfs,
+            )
+            if (!switched) return DebianInstallResult.BusyBoxUnavailable
+            return when (runPreflight(rootfsDir()).exitCode) {
+                0 -> null
+                PREFLIGHT_ENVIRONMENT_UNAVAILABLE -> DebianInstallResult.EnvironmentUnavailable
+                PREFLIGHT_ROOT_UNAVAILABLE -> DebianInstallResult.RootUnavailable
+                else -> DebianInstallResult.Failed(DebianInstallStage.CHECKING)
+            }
+        }
+        return when (result.exitCode) {
+            0 -> null
+            PREFLIGHT_ROOT_UNAVAILABLE -> DebianInstallResult.RootUnavailable
+            PREFLIGHT_ENVIRONMENT_UNAVAILABLE -> DebianInstallResult.EnvironmentUnavailable
+            else -> DebianInstallResult.Failed(DebianInstallStage.CHECKING)
+        }
     }
 
-    private suspend fun runPreflight(): InstallerCommandResult {
-        if (LinuxEnvironmentPaths.backendOf(rootfsDir().absolutePath) == LinuxExecutionBackend.PROOT) {
+    private suspend fun runPreflight(rootfs: File): InstallerCommandResult {
+        if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
             return InstallerCommandResult(if (ProotCommandBuilder.available()) 0 else PREFLIGHT_ENVIRONMENT_UNAVAILABLE, "")
         }
         if (!TerminalRuntime.rootAvailable) return InstallerCommandResult(PREFLIGHT_ROOT_UNAVAILABLE, "")

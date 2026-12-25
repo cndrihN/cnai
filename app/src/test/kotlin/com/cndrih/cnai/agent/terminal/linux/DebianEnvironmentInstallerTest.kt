@@ -74,6 +74,14 @@ class DebianEnvironmentInstallerTest {
     }
 
     @Test
+    fun busyboxPreflightFailuresAreTheOnlyAutomaticPRootSwitchTriggers() {
+        assertTrue(LinuxEnvironmentBackendFallback.isBusyBoxPreflightFailure(41, 41, 42))
+        assertTrue(LinuxEnvironmentBackendFallback.isBusyBoxPreflightFailure(42, 41, 42))
+        assertFalse(LinuxEnvironmentBackendFallback.isBusyBoxPreflightFailure(43, 41, 42))
+        assertFalse(LinuxEnvironmentBackendFallback.isBusyBoxPreflightFailure(0, 41, 42))
+    }
+
+    @Test
     fun aptMirrorScriptIsValidPosixShell() {
         val process = ProcessBuilder("sh", "-n").start()
         process.outputStream.use { output ->

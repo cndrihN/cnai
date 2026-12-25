@@ -812,17 +812,43 @@ internal class RootShellTerminalController(
                     ensureActive = ::checkActive,
                 ) { command, input, outputLimit ->
                     checkActive()
-                    runOneShotShell(
+                    val timeout = ((deadline - System.nanoTime()) / 1_000_000_000L + 1).coerceIn(1, 20)
+                    val initialBackend = LinuxEnvironmentPaths.backendOf(rootfsPath)
+                    val first = runOneShotShell(
                         processSupervisor = processSupervisor,
                         identity = identity,
                         command = command,
-                        timeoutSeconds = ((deadline - System.nanoTime()) / 1_000_000_000L + 1).coerceIn(1, 20),
+                        timeoutSeconds = timeout,
                         stdin = input,
                         environment = environment,
                         linuxRootfsPath = rootfsPath,
                         linuxSharedMounts = mounts,
                         maxOutputBytes = outputLimit,
                     )
+                    if (shouldRetryLinuxWithProot(
+                            environment = environment,
+                            backend = initialBackend,
+                            identity = identity,
+                            exitCode = first.exitCode,
+                            stderr = first.stderr.decodeToString(),
+                            prootAvailable = ProotCommandBuilder.available(),
+                        )
+                    ) {
+                        runOneShotShell(
+                            processSupervisor = processSupervisor,
+                            identity = "user",
+                            command = command,
+                            timeoutSeconds = timeout,
+                            stdin = input,
+                            environment = environment,
+                            linuxRootfsPath = rootfsPath,
+                            linuxBackend = LinuxExecutionBackend.PROOT,
+                            linuxSharedMounts = mounts,
+                            maxOutputBytes = outputLimit,
+                        )
+                    } else {
+                        first
+                    }
                 }
             }
             val detailed = FileToolDispatcher.executeDetailed(backend, name, args)
