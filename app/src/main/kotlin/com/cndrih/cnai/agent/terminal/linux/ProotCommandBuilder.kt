@@ -45,7 +45,7 @@ internal object ProotCommandBuilder {
         }.forEach {
             bind(it.sourcePath, "${SharedFolderMounts.LINUX_MOUNTS_ROOT}/${it.name}")
         }
-        args += listOf("/usr/bin/env", "-i", "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=$shell", "TERM=$effectiveTermType",
+        val envLauncher = if (LinuxEnvironmentPaths.guestExecutableExists(File(rootfsPath), "/usr/bin/env")) {\n            listOf("/usr/bin/env")\n        } else {\n            listOf("/bin/busybox", "env")\n        }\n        args += envLauncher + listOf("-i", "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=$shell", "TERM=$effectiveTermType",
             "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "TMPDIR=/tmp", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
         androidSdkEnvironment(rootfsPath).forEach(args::add)
         if (command != null) args += "NO_COLOR=1"
