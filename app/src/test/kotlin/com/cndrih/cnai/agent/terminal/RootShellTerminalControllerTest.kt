@@ -279,7 +279,15 @@ class RootShellTerminalControllerTest {
 
         val rootfs = temporaryFolder.newFolder("ready-rootfs")
         File(rootfs, "bin").mkdirs()
-        File(rootfs, "bin/busybox").writeText("busybox")
+        File(rootfs, "etc").mkdirs()
+        File(rootfs, "bin/busybox").apply {
+            writeText("busybox")
+            setExecutable(true)
+        }
+        File(rootfs, "bin/sh").apply {
+            writeText("#!/bin/sh\nexit 0\n")
+            setExecutable(true)
+        }
         File(rootfs, AlpineEnvironmentPaths.READY_MARKER).writeText("version=3.24.1\n")
         val readyController = RootShellTerminalController(
             logger = NoopLogger,
