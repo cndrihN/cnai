@@ -8,7 +8,13 @@ import com.cndrih.cnai.data.model.ReasoningEffort
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -98,7 +104,7 @@ internal object NvidiaModelCapabilityDiscovery {
     const val OPENAI_REASONING_EFFORT = "reasoning_effort"
 
     private val dimensionPattern = Regex(
-        """context(?:\s+|_|-)length["']?\s*:?\s*(?:up\s+to\s+)?([0-9][0-9,.]*)\s*([kmb])?""",
+        """context(?:\s+|_|-)length["']?\s*:?\s*["']?\s*(?:up\s+to\s+)?([0-9][0-9,.]*)\s*([kmb])?""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -212,6 +218,65 @@ internal object NvidiaModelCapabilityDiscovery {
             catalog[model.modelId.trim().lowercase(Locale.ROOT)]?.applyTo(model) ?: model
         }
 
+    /**
+     * Automatically enrich newly fetched NVIDIA models. Previously configured models are left
+     * alone so a manual capability choice is never overwritten by a later metadata scrape.
+     * Failed page lookups are non-fatal: the model remains usable with unknown capabilities.
+     */
+    internal suspend fun enrichRemoteModels(
+        models: List<Model>,
+        previouslyStored: List<Model>,
+        discoverer: suspend (String) -> NvidiaModelMetadata = { modelId -> discover(modelId) },
+    ): List<Model> {
+        if (models.isEmpty()) return models
+        val storedById = previouslyStored.associateBy { it.modelId.normalizedNvidiaModelId() }
+        val candidates = models.filter { model ->
+            buildPageUrl(model.modelId) != null &&
+                storedById[model.modelId.normalizedNvidiaModelId()]
+                    ?.hasNvidiaCapabilityConfiguration() != true
+        }
+        if (candidates.isEmpty()) return models
+
+        val discovered = coroutineScope {
+            val semaphore = Semaphore(permits = 4)
+            candidates.map { model ->
+                async {
+                    semaphore.withPermit {
+                        try {
+                            discoverer(model.modelId).applyTo(model)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            model
+                        }
+                    }
+                }
+            }.awaitAll()
+        }.associateBy { it.modelId.normalizedNvidiaModelId() }
+
+        return models.map { model ->
+            discovered[model.modelId.normalizedNvidiaModelId()] ?: model
+        }
+    }
+
+    private fun Model.hasNvidiaCapabilityConfiguration(): Boolean =
+        !capabilitySourceUrl.isNullOrBlank() ||
+            upstreamContextWindow != null ||
+            attachment != null ||
+            toolCall != null ||
+            reasoning != null ||
+            reasoningCapabilities != null ||
+            reasoningOverride != null ||
+            reasoningCapabilitiesOverride != null ||
+            structuredOutput != null ||
+            supportsTemperature != null ||
+            reasoningField != null ||
+            reasoningRequestFormat != null ||
+            inputModalities.any { !it.equals(Model.TEXT_MODALITY, ignoreCase = true) } ||
+            outputModalities.any { !it.equals(Model.TEXT_MODALITY, ignoreCase = true) }
+
+    private fun String.normalizedNvidiaModelId(): String = trim().lowercase(Locale.ROOT)
+
     suspend fun discover(modelId: String, client: OkHttpClient = AgentHttpClient.client): NvidiaModelMetadata =
         withContext(Dispatchers.IO) {
             val buildUrl = requireNotNull(buildPageUrl(modelId)) {
@@ -298,7 +363,11 @@ internal object NvidiaModelCapabilityDiscovery {
         val document = Jsoup.parse(html)
         // NVIDIA Build is a client-rendered React/Next app. Read visible DOM text and serialized
         // script data because capability cards / examples may only appear in hydration state.
-        val scriptData = document.select("script").joinToString(" ") { script -> script.data() }
+        val scriptData = document.select("script").joinToString(" ") { script ->
+            listOf(script.data(), script.html(), script.wholeText())
+                .filter(String::isNotBlank)
+                .joinToString(" ")
+        }
         return (document.text() + " " + scriptData).replace(Regex("\\s+"), " ")
     }
 

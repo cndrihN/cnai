@@ -18,10 +18,13 @@ import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ModelReasoningCapabilities
 import com.cndrih.cnai.data.model.ModelSource
 import com.cndrih.cnai.data.model.ProviderSetting
+import com.cndrih.cnai.data.model.ProviderSourceTypes
 import com.cndrih.cnai.data.model.ReasoningEffort
 import com.cndrih.cnai.data.provider.BuiltinProviders
+import com.cndrih.cnai.data.provider.NvidiaModelCapabilityDiscovery
 import com.cndrih.cnai.data.provider.OfficialModelCatalog
 import com.cndrih.cnai.data.provider.ProviderConnectionProfile
+import com.cndrih.cnai.data.provider.ProviderSourceRegistry
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
@@ -88,7 +91,7 @@ internal object RemoteModelFetcher {
         client: OkHttpClient,
         credentials: Credentials,
     ): Result<RemoteModelCatalog> = withContext(Dispatchers.IO) {
-        suspendCancellableCoroutine { continuation ->
+        val initialResult: Result<RemoteModelCatalog> = suspendCancellableCoroutine { continuation ->
             val controller = AgentRunController()
             continuation.invokeOnCancellation { controller.cancel() }
             try {
@@ -132,6 +135,15 @@ internal object RemoteModelFetcher {
                 continuation.resume(Result.failure(failure))
             }
         }
+        val initial = initialResult.getOrNull() ?: return@withContext initialResult
+        if (ProviderSourceRegistry.resolve(provider) != ProviderSourceTypes.NVIDIA) {
+            return@withContext initialResult
+        }
+        val enrichedModels = NvidiaModelCapabilityDiscovery.enrichRemoteModels(
+            models = initial.models,
+            previouslyStored = provider.models,
+        )
+        Result.success(initial.copy(models = enrichedModels))
     }
 
     internal interface Credentials {

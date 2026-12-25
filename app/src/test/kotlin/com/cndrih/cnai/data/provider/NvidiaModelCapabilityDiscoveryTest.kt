@@ -1,6 +1,7 @@
 package com.cndrih.cnai.data.provider
 
 import com.cndrih.cnai.data.model.Model
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -139,6 +140,36 @@ class NvidiaModelCapabilityDiscoveryTest {
         assertEquals(listOf("audio", "text"), metadata.inputModalities)
         assertEquals(listOf("audio", "text"), metadata.outputModalities)
         assertEquals(65_536, metadata.upstreamContextWindow)
+    }
+
+    @Test
+    fun refreshDiscoveryAutomaticallyEnrichesGenericNvidiaNamespacesAndSkipsStoredChoices() = runBlocking {
+        val newModel = Model(id = "new", modelId = "acme/new-chat-model", displayName = "New model")
+        val alreadyConfigured = Model(
+            id = "configured",
+            modelId = "acme/configured-chat-model",
+            displayName = "Configured model",
+        )
+        val stored = alreadyConfigured.copy(toolCall = false)
+        val discoveredIds = mutableListOf<String>()
+
+        val enriched = NvidiaModelCapabilityDiscovery.enrichRemoteModels(
+            models = listOf(newModel, alreadyConfigured),
+            previouslyStored = listOf(stored),
+            discoverer = { modelId ->
+                discoveredIds += modelId
+                NvidiaModelMetadata(
+                    contextWindow = 128_000,
+                    toolCall = true,
+                    sourceUrl = NvidiaModelCapabilityDiscovery.buildPageUrl(modelId),
+                )
+            },
+        )
+
+        assertEquals(listOf("acme/new-chat-model"), discoveredIds)
+        assertEquals(128_000, enriched.first().contextWindow)
+        assertEquals(true, enriched.first().toolCall)
+        assertTrue(enriched.first().capabilitySourceUrl?.contains("build.nvidia.com") == true)
     }
 
     @Test

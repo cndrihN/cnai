@@ -323,6 +323,7 @@ class OpenAiChatCompletionsProviderTest {
             baseUrl = "https://integrate.api.nvidia.com/v1",
             apiKey = "test-key",
             model = "qwen/qwen4-35b-a3b",
+            reasoningRequestFormat = "chat_template_kwargs.enable_thinking",
             systemPrompt = "",
         )
         val messages = listOf(AgentMessage.userText("Can you SSH?"))
@@ -356,7 +357,7 @@ class OpenAiChatCompletionsProviderTest {
             messages = messages,
             tools = tools,
         )
-        assertEquals(true, customOverride.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
+        assertEquals(false, customOverride.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
     }
 
     @Test

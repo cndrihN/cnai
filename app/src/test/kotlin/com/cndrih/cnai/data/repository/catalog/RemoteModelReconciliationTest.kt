@@ -112,6 +112,9 @@ class RemoteModelReconciliationTest {
     @Test
     fun idOnlyRefreshPreservesPreviouslyDiscoveredCapabilities() {
         val previouslyEnriched = model("kept", "vendor/model", ModelSource.MANUAL).copy(
+            contextWindow = 262_000,
+            upstreamContextWindow = 1_048_576,
+            capabilitySourceUrl = "https://build.nvidia.com/vendor/model/build",
             inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
             outputModalities = listOf(Model.TEXT_MODALITY),
             attachment = true,
@@ -131,6 +134,9 @@ class RemoteModelReconciliationTest {
             listOf(previouslyEnriched), listOf(idOnly), emptySet(), ProviderAuthModes.API_KEY,
         ).models.single()
 
+        assertEquals(262_000, reconciled.effectiveContextWindow)
+        assertEquals(1_048_576, reconciled.upstreamContextWindow)
+        assertEquals(previouslyEnriched.capabilitySourceUrl, reconciled.capabilitySourceUrl)
         assertEquals(previouslyEnriched.inputModalities, reconciled.inputModalities)
         assertEquals(previouslyEnriched.outputModalities, reconciled.outputModalities)
         assertEquals(true, reconciled.attachment)

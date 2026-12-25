@@ -374,7 +374,7 @@ internal object RuntimeConfigRepository {
                 ?: GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
             hostedWebSearchEnabled = provider.hostedWebSearchEnabled &&
                 effectiveProtocol.supportsHostedWebSearch &&
-                (sourceType != ProviderSourceTypes.NVIDIA || model.toolCall == true),
+                (sourceType != ProviderSourceTypes.NVIDIA || model.toolCall != false),
             thinkingEnabled = reasoningCapabilities != null,
             reasoningEffort = reasoningCapabilities?.let { ReasoningEffort.DEFAULT }
                 ?: ReasoningEffort.OFF,
