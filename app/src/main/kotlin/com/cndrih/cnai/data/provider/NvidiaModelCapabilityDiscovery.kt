@@ -1,6 +1,5 @@
 package com.cndrih.cnai.data.provider
 
-import android.content.Context
 import com.cndrih.cnai.agent.model.provider.AgentHttpClient
 import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ModelReasoningCapabilities
@@ -74,7 +73,8 @@ internal data class NvidiaModelMetadata(
     }
 
     fun summary(): String = buildList {
-        contextWindow?.let { add(formatTokens(it) + " hosted context (" + (contextSource ?: "NVIDIA metadata") + ")") }
+        add(contextWindow?.let { formatTokens(it) + " NVIDIA hosted context (" + (contextSource ?: "NVIDIA metadata") + ")" }
+            ?: "NVIDIA hosted context: unknown")
         upstreamContextWindow?.takeIf { it != contextWindow }?.let {
             add(formatTokens(it) + " upstream model-card / architecture maximum")
         }
@@ -99,7 +99,6 @@ internal data class NvidiaModelMetadata(
 internal object NvidiaModelCapabilityDiscovery {
     private const val BUILD_ROOT = "https://build.nvidia.com"
     private const val HF_ROOT = "https://huggingface.co"
-    private const val BUNDLED_CATALOG = "catalogs/nvidia-model-capabilities.json"
     const val NVIDIA_CHAT_TEMPLATE_THINKING = "chat_template_kwargs.enable_thinking"
     const val OPENAI_REASONING_EFFORT = "reasoning_effort"
 
@@ -181,61 +180,70 @@ internal object NvidiaModelCapabilityDiscovery {
         )
     }
 
-    fun parseBundledCatalog(json: String): Map<String, NvidiaModelMetadata> {
-        val root = JSONObject(json)
-        return buildMap {
-            val keys = root.keys()
-            while (keys.hasNext()) {
-                val rawModelId = keys.next()
-                val modelId = rawModelId.trim().lowercase(Locale.ROOT)
-                val item = root.optJSONObject(rawModelId) ?: continue
-                put(modelId, NvidiaModelMetadata(
-                    contextWindow = item.optInt("context_window").takeIf { it > 0 },
-                    upstreamContextWindow = item.optInt("upstream_context_window").takeIf { it > 0 },
-                    inputModalities = item.optJSONArray("input_modalities")?.toStringList(),
-                    outputModalities = item.optJSONArray("output_modalities")?.toStringList(),
-                    toolCall = item.optNullableBoolean("tool_call"),
-                    reasoning = item.optNullableBoolean("reasoning"),
-                    structuredOutput = item.optNullableBoolean("structured_output"),
-                    reasoningField = item.optString("reasoning_field").takeIf(String::isNotBlank),
-                    reasoningRequestFormat = item.optString("reasoning_request_format").takeIf(String::isNotBlank),
-                    contextSource = "Bundled NVIDIA Build snapshot",
-                    sourceUrl = item.optString("source_url").takeIf(String::isNotBlank),
-                ))
-            }
-        }
-    }
-
-    fun enrichBundled(context: Context, models: List<Model>): List<Model> {
-        val catalog = runCatching {
-            context.assets.open(BUNDLED_CATALOG).bufferedReader().use { parseBundledCatalog(it.readText()) }
-        }.getOrDefault(emptyMap())
-        return enrichBundled(models, catalog)
-    }
-
-    internal fun enrichBundled(models: List<Model>, catalog: Map<String, NvidiaModelMetadata>): List<Model> =
-        models.map { model ->
-            catalog[model.modelId.trim().lowercase(Locale.ROOT)]?.applyTo(model) ?: model
-        }
-
     /**
-     * Automatically enrich newly fetched NVIDIA models. Previously configured models are left
-     * alone so a manual capability choice is never overwritten by a later metadata scrape.
-     * Failed page lookups are non-fatal: the model remains usable with unknown capabilities.
+     * Enrich NVIDIA models that have no stored capability evidence. The explicit refresh path
+     * re-reads all catalog IDs and preserves user-owned overrides. Failed page lookups are
+     * non-fatal: the model remains usable with unknown capabilities.
      */
     internal suspend fun enrichRemoteModels(
         models: List<Model>,
         previouslyStored: List<Model>,
         discoverer: suspend (String) -> NvidiaModelMetadata = { modelId -> discover(modelId) },
     ): List<Model> {
+        return enrichRemoteModels(
+            models = models,
+            previouslyStored = previouslyStored,
+            forceRefresh = false,
+            discoverer = discoverer,
+        )
+    }
+
+    internal suspend fun refreshRemoteModels(
+        models: List<Model>,
+        previouslyStored: List<Model>,
+        discoverer: suspend (String) -> NvidiaModelMetadata = { modelId -> discover(modelId) },
+    ): List<Model> = enrichRemoteModels(
+        models = models,
+        previouslyStored = previouslyStored,
+        forceRefresh = true,
+        discoverer = discoverer,
+    )
+
+    private suspend fun enrichRemoteModels(
+        models: List<Model>,
+        previouslyStored: List<Model>,
+        forceRefresh: Boolean,
+        discoverer: suspend (String) -> NvidiaModelMetadata,
+    ): List<Model> {
         if (models.isEmpty()) return models
         val storedById = previouslyStored.associateBy { it.modelId.normalizedNvidiaModelId() }
-        val candidates = models.filter { model ->
+        val candidates = models.map { model ->
+            val stored = storedById[model.modelId.normalizedNvidiaModelId()]
+            if (stored == null) model else preserveUserOverrides(model, stored)
+        }.filter { model ->
+            val stored = storedById[model.modelId.normalizedNvidiaModelId()]
             buildPageUrl(model.modelId) != null &&
-                storedById[model.modelId.normalizedNvidiaModelId()]
-                    ?.hasNvidiaCapabilityConfiguration() != true
+                (forceRefresh || stored?.hasNvidiaCapabilityConfiguration() != true)
         }
-        if (candidates.isEmpty()) return models
+        if (candidates.isEmpty()) return models.map { model ->
+            storedById[model.modelId.normalizedNvidiaModelId()]?.let { stored ->
+                preserveUserOverrides(model, stored).copy(
+                    contextWindow = stored.contextWindow,
+                    upstreamContextWindow = stored.upstreamContextWindow,
+                    capabilitySourceUrl = stored.capabilitySourceUrl,
+                    inputModalities = stored.inputModalities,
+                    outputModalities = stored.outputModalities,
+                    attachment = stored.attachment,
+                    toolCall = stored.toolCall,
+                    reasoning = stored.reasoning,
+                    reasoningCapabilities = stored.reasoningCapabilities,
+                    structuredOutput = stored.structuredOutput,
+                    supportsTemperature = stored.supportsTemperature,
+                    reasoningField = stored.reasoningField,
+                    reasoningRequestFormat = stored.reasoningRequestFormat,
+                )
+            } ?: model
+        }
 
         val discovered = coroutineScope {
             val semaphore = Semaphore(permits = 4)
@@ -255,12 +263,50 @@ internal object NvidiaModelCapabilityDiscovery {
         }.associateBy { it.modelId.normalizedNvidiaModelId() }
 
         return models.map { model ->
-            discovered[model.modelId.normalizedNvidiaModelId()] ?: model
+            discovered[model.modelId.normalizedNvidiaModelId()]
+                ?: storedById[model.modelId.normalizedNvidiaModelId()]?.let { stored ->
+                    preserveUserOverrides(model, stored).copy(
+                        contextWindow = stored.contextWindow,
+                        upstreamContextWindow = stored.upstreamContextWindow,
+                        capabilitySourceUrl = stored.capabilitySourceUrl,
+                        inputModalities = stored.inputModalities,
+                        outputModalities = stored.outputModalities,
+                        attachment = stored.attachment,
+                        toolCall = stored.toolCall,
+                        reasoning = stored.reasoning,
+                        reasoningCapabilities = stored.reasoningCapabilities,
+                        structuredOutput = stored.structuredOutput,
+                        supportsTemperature = stored.supportsTemperature,
+                        reasoningField = stored.reasoningField,
+                        reasoningRequestFormat = stored.reasoningRequestFormat,
+                    )
+                }
+                ?: model
         }
     }
 
+    private fun preserveUserOverrides(remote: Model, stored: Model): Model = remote.copy(
+        id = stored.id,
+        displayName = stored.displayName,
+        isEnabled = stored.isEnabled,
+        isBuiltIn = stored.isBuiltIn,
+        sortOrder = stored.sortOrder,
+        contextWindowOverride = stored.contextWindowOverride
+            .takeIf { it != null && it != stored.contextWindow },
+        maxOutputTokensOverride = stored.maxOutputTokensOverride,
+        reasoningOverride = stored.reasoningOverride,
+        reasoningCapabilitiesOverride = stored.reasoningCapabilitiesOverride,
+        apiProtocolOverride = stored.apiProtocolOverride,
+        baseUrlOverride = stored.baseUrlOverride,
+        customHeaders = stored.customHeaders,
+        customBody = stored.customBody,
+        source = stored.source,
+        createdAt = stored.createdAt,
+    )
+
     private fun Model.hasNvidiaCapabilityConfiguration(): Boolean =
         !capabilitySourceUrl.isNullOrBlank() ||
+            contextWindow != null ||
             upstreamContextWindow != null ||
             attachment != null ||
             toolCall != null ||
@@ -528,9 +574,4 @@ internal object NvidiaModelCapabilityDiscovery {
         return false
     }
 
-    private fun JSONArray.toStringList(): List<String> =
-        (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
-
-    private fun JSONObject.optNullableBoolean(name: String): Boolean? =
-        if (!has(name) || isNull(name)) null else optBoolean(name)
 }

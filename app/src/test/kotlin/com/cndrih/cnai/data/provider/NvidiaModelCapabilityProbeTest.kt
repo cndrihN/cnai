@@ -1,6 +1,8 @@
 package com.cndrih.cnai.data.provider
 
 import com.cndrih.cnai.data.model.Model
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -44,6 +46,22 @@ class NvidiaModelCapabilityProbeTest {
 
         assertTrue(updated.supportsVision)
         assertEquals(true, updated.toolCall)
+    }
+
+    @Test
+    fun toolProbeRequiresTheExpectedToolNameAndValidNonceArguments() {
+        fun result(arguments: Any) = NvidiaModelCapabilityProbe.toolProbeResult(
+            JSONArray().put(
+                JSONObject().put(
+                    "function",
+                    JSONObject().put("name", "cnai_capability_probe").put("arguments", arguments),
+                ),
+            ),
+        )
+
+        assertEquals(true, result(JSONObject().put("nonce", "CNAI-7319")).supportsTools)
+        assertNull(result("{broken").supportsTools)
+        assertNull(result(JSONObject().put("nonce", "wrong")).supportsTools)
     }
 
     @Test

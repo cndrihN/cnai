@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
@@ -32,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ProviderSourceTypes
-import com.cndrih.cnai.data.provider.NvidiaModelCapabilityDiscovery
 import com.cndrih.cnai.data.provider.ProviderSourceRegistry
 import com.cndrih.cnai.data.repository.catalog.RemoteModelCatalog
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
@@ -111,15 +109,11 @@ private fun RemoteModelImportContent(
     confirmText: String,
     onConfirm: (RemoteModelImport, Set<String>) -> Unit,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isNvidia = remember(pending) {
         ProviderSourceRegistry.resolve(pending.catalog.connection) == ProviderSourceTypes.NVIDIA
     }
-    val candidates = remember(pending, context) {
-        if (isNvidia) NvidiaModelCapabilityDiscovery.enrichBundled(context, pending.candidates)
-        else pending.candidates
-    }
+    val candidates = pending.candidates
     var discovering by remember(pending) { mutableStateOf(false) }
     var discoveryProgress by remember(pending) { mutableStateOf("") }
     val effectiveConfirmText = if (discovering) discoveryProgress else confirmText
@@ -132,7 +126,7 @@ private fun RemoteModelImportContent(
         }
         scope.launch {
             discovering = true
-            discoveryProgress = "Reading capability cards for selected NVIDIA models…"
+            discoveryProgress = "Reading NVIDIA metadata for selected models…"
             try {
                 val selectedModels = candidates.filter { it.modelId in ids }
                 val semaphore = Semaphore(permits = 3)
@@ -314,6 +308,7 @@ private fun RemoteModelRow(
             }
             val capabilitySummary = buildList {
                 model.effectiveContextWindow?.let { add(formatCompactTokenCount(it) + " hosted context") }
+                    ?: if (model.capabilitySourceUrl != null) add("Hosted context unknown") else Unit
                 model.upstreamContextWindow
                     ?.takeIf { it != model.effectiveContextWindow }
                     ?.let { add("Upstream " + formatCompactTokenCount(it)) }

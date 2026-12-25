@@ -173,32 +173,34 @@ class NvidiaModelCapabilityDiscoveryTest {
     }
 
     @Test
-    fun bundledCatalogIsKeyedByModelIdAndAppliesMetadata() {
-        val catalog = NvidiaModelCapabilityDiscovery.parseBundledCatalog(
-            """
-            {
-              "Qwen/Qwen4-35B-A3B": {
-                "context_window": 1048576,
-                "input_modalities": ["text", "image"],
-                "tool_call": true,
-                "reasoning": true,
-                "reasoning_field": "reasoning_content",
-                "reasoning_request_format": "chat_template_kwargs.enable_thinking",
-                "output_modalities": ["text"]
-              }
-            }
-            """.trimIndent(),
+    fun discoverySupportsAnySafeNamespaceModelIdWithoutBundledAllowlist() = runBlocking {
+        val stored = Model(
+            id = "existing",
+            modelId = "brand-new-vendor/future-model",
+            displayName = "Future model",
+            toolCall = false,
+            contextWindowOverride = 64_000,
         )
-        val base = Model(id = "m1", modelId = "qwen/qwen4-35b-a3b", displayName = "Qwen")
-        val updated = catalog.getValue("qwen/qwen4-35b-a3b").applyTo(base)
+        val discoveredIds = mutableListOf<String>()
+        val refreshed = NvidiaModelCapabilityDiscovery.refreshRemoteModels(
+            models = listOf(stored),
+            previouslyStored = listOf(stored),
+            discoverer = { id ->
+                discoveredIds += id
+                NvidiaModelMetadata(
+                    contextWindow = null,
+                    upstreamContextWindow = 512_000,
+                    toolCall = true,
+                    sourceUrl = NvidiaModelCapabilityDiscovery.buildPageUrl(id),
+                )
+            },
+        )
 
-        assertEquals(1_048_576, updated.contextWindow)
-        assertTrue(updated.supportsVision)
-        assertTrue(updated.supportsTools)
-        assertTrue(updated.supportsReasoning)
-        assertEquals("reasoning_content", updated.reasoningField)
-        assertEquals("chat_template_kwargs.enable_thinking", updated.reasoningRequestFormat)
-        assertEquals(listOf("text"), updated.outputModalities)
+        assertEquals(listOf(stored.modelId), discoveredIds)
+        assertNull(refreshed.single().contextWindow)
+        assertEquals(512_000, refreshed.single().upstreamContextWindow)
+        assertEquals(64_000, refreshed.single().contextWindowOverride)
+        assertEquals(true, refreshed.single().toolCall)
     }
 
     @Test

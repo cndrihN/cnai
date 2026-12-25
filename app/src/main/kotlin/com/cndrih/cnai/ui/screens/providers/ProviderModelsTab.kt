@@ -64,6 +64,9 @@ import com.cndrih.cnai.agent.auth.ProviderAuthException
 import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ProviderAuthModes
 import com.cndrih.cnai.data.model.ProviderSetting
+import com.cndrih.cnai.data.model.ProviderSourceTypes
+import com.cndrih.cnai.data.provider.NvidiaModelCapabilityDiscovery
+import com.cndrih.cnai.data.provider.ProviderSourceRegistry
 import com.cndrih.cnai.data.provider.effectiveProtocol
 import com.cndrih.cnai.data.provider.supportsModelProtocolOverride
 import com.cndrih.cnai.data.repository.ModelRepository
@@ -190,15 +193,40 @@ internal fun ProviderModelsTab(
                     return@launch
                 }
                 val candidates = ModelRepository.newRemoteModels(provider.id, catalog.models)
+                val isNvidia = ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA
                 if (candidates.isNotEmpty()) {
-                    pendingImport = RemoteModelImport(catalog, candidates)
+                    if (isNvidia) {
+                        val enriched = NvidiaModelCapabilityDiscovery.enrichRemoteModels(
+                            models = candidates,
+                            previouslyStored = provider.models,
+                        )
+                        pendingImport = RemoteModelImport(
+                            catalog.copy(models = catalog.models.map { model ->
+                                enriched.firstOrNull { it.modelId.equals(model.modelId, ignoreCase = true) } ?: model
+                            }),
+                            enriched,
+                        )
+                    } else {
+                        pendingImport = RemoteModelImport(catalog, candidates)
+                    }
                     return@launch
                 }
-                val sync = ModelRepository.syncRemoteCatalog(catalog, emptySet())
-                if (sync.applied) {
+                val sync = if (isNvidia) {
+                    val refreshed = NvidiaModelCapabilityDiscovery.refreshRemoteModels(
+                        models = catalog.models,
+                        previouslyStored = provider.models,
+                    )
+                    ModelRepository.refreshNvidiaCapabilities(provider.id, refreshed)
+                    ModelRepository.syncRemoteCatalog(catalog.copy(models = refreshed), emptySet())
+                } else {
+                    ModelRepository.syncRemoteCatalog(catalog, emptySet())
+                }
+                if (sync.applied || refreshedNvidiaCount > 0) {
                     RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
                 }
-                message = if (sync.applied) {
+                message = if (isNvidia) {
+                    "Refreshed NVIDIA capabilities for $refreshedNvidiaCount models; hosted context is shown only when NVIDIA provides it."
+                } else if (sync.applied) {
                     context.getString(R.string.provider_models_up_to_date)
                 } else {
                     context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)
@@ -721,7 +749,8 @@ private fun capabilityTags(model: Model, protocolBadge: String?): List<String> =
                 R.string.provider_context_tag,
                 formatCompactTokenCount(contextWindow),
             )
-        } ?: stringResource(R.string.page_context_unknown_b6ae7b)
+        } ?: if (model.capabilitySourceUrl != null) "Hosted context unknown" else
+            stringResource(R.string.page_context_unknown_b6ae7b)
     )
     if (model.upstreamContextWindow != null && model.upstreamContextWindow != model.effectiveContextWindow) {
         add("Upstream " + formatCompactTokenCount(model.upstreamContextWindow))

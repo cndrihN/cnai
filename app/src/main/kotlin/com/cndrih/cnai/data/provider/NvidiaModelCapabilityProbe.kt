@@ -133,12 +133,22 @@ internal object NvidiaModelCapabilityProbe {
         val response = execute(client, endpoint, provider, model, body) ?: return null
         if (!response.successful) return false.takeIf { clearlyUnsupported(response.errorBody) }
         val calls = response.message?.optJSONArray("tool_calls") ?: return null
+        return toolProbeResult(calls).supportsTools
+    }
+
+    internal fun toolProbeResult(calls: JSONArray): NvidiaModelCapabilityProbeResult {
         val matched = (0 until calls.length()).any { index ->
-            calls.optJSONObject(index)
-                ?.optJSONObject("function")
-                ?.optString("name") == "cnai_capability_probe"
+            val functionCall = calls.optJSONObject(index)?.optJSONObject("function") ?: return@any false
+            if (functionCall.optString("name") != "cnai_capability_probe") return@any false
+            val rawArguments = functionCall.opt("arguments") ?: return@any false
+            val arguments = when (rawArguments) {
+                is JSONObject -> rawArguments
+                is String -> runCatching { JSONObject(rawArguments) }.getOrNull()
+                else -> null
+            } ?: return@any false
+            arguments.optString("nonce") == "CNAI-7319"
         }
-        return true.takeIf { matched }
+        return NvidiaModelCapabilityProbeResult(supportsTools = true.takeIf { matched })
     }
 
     private fun probeImageInput(

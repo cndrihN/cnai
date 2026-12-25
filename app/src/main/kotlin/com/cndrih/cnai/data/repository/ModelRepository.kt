@@ -113,6 +113,45 @@ internal object ModelRepository {
         saved
     }
 
+    suspend fun refreshNvidiaCapabilities(providerId: String, refreshed: List<Model>): Int =
+        ProviderRepository.mutationMutex.withLock {
+            val provider = requireNotNull(ProviderRepository.providerById(providerId)) {
+                AppStrings.get(R.string.repo_err_provider_not_found, "Provider 不存在")
+            }
+            val byModelId = refreshed.associateBy { it.modelId.normalizedModelId() }
+            var updatedCount = 0
+            val updated = provider.models.map { stored ->
+                val discovered = byModelId[stored.modelId.normalizedModelId()] ?: return@map stored
+                if (discovered.capabilitySourceUrl == null) return@map stored
+                val userContextOverride = stored.contextWindowOverride
+                    .takeIf { it != null && it != stored.contextWindow }
+                val updatedModel = discovered.copy(
+                    id = stored.id,
+                    displayName = stored.displayName,
+                    isEnabled = stored.isEnabled,
+                    isBuiltIn = stored.isBuiltIn,
+                    sortOrder = stored.sortOrder,
+                    contextWindowOverride = userContextOverride,
+
+                    maxOutputTokens = stored.maxOutputTokens,
+                    maxOutputTokensOverride = stored.maxOutputTokensOverride,
+                    reasoningOverride = stored.reasoningOverride,
+                    reasoningCapabilitiesOverride = stored.reasoningCapabilitiesOverride,
+                    apiProtocolOverride = stored.apiProtocolOverride,
+                    baseUrlOverride = stored.baseUrlOverride,
+                    customHeaders = stored.customHeaders,
+                    customBody = stored.customBody,
+                    source = stored.source,
+                    createdAt = stored.createdAt,
+                )
+                if (updatedModel == stored) return@map stored
+                updatedCount++
+                updatedModel
+            }
+            if (updated != provider.models) ProviderRepository.replaceModels(providerId, updated)
+            updatedCount
+        }
+
     suspend fun deleteModel(providerId: String, modelId: String) {
         ProviderRepository.mutationMutex.withLock {
             ProviderRepository.replaceModels(
