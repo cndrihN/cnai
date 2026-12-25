@@ -31,7 +31,6 @@ import com.cndrih.cnai.agent.terminal.TerminalExecutionContext
 import com.cndrih.cnai.agent.terminal.TerminalEnvironment
 import com.cndrih.cnai.agent.terminal.TerminalRuntime
 import com.cndrih.cnai.agent.terminal.linux.LinuxEnvironmentPaths
-import com.cndrih.cnai.agent.terminal.linux.UbuntuEnvironmentInstaller
 import com.cndrih.cnai.agent.terminal.linux.SharedFolderMounts
 import com.cndrih.cnai.agent.tool.chat.AgentImageTools
 import com.cndrih.cnai.agent.tool.device.ActiveDisplayUnavailableException
@@ -51,7 +50,6 @@ import com.cndrih.cnai.data.repository.AgentMemoryWriteResult
 import com.cndrih.cnai.data.repository.WebToolsSettingsRepository
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.json.JSONException
@@ -138,18 +136,9 @@ internal class AgentLocalTools(
         localNetworkAccess = { LocalNetworkPermission.accessState(context).name.lowercase(Locale.ROOT) },
         runtimeConfig = { runBlocking { WebToolsSettingsRepository.resolveRuntimeConfig(context) } },
     )
-    val terminalExecutionContext = (terminalExecutionContextOverride ?: TerminalExecutionContext.capture(context)).also { execution ->
-        // Ubuntu is bundled in the APK; unpack it on the first enabled agent run so a model can
-        // immediately invoke the existing linux terminal/file tools without opening a setup screen.
-        if (terminalToolsEnabled() && execution.linuxEnvironment == TerminalEnvironment.UBUNTU && !execution.linuxReady) {
-            val ready = runCatching {
-                runBlocking(Dispatchers.IO) { UbuntuEnvironmentInstaller(context).installBase() }
-            }.getOrDefault(false)
-            if (!ready) {
-                logger.warn("Embedded Ubuntu bootstrap failed; the Linux terminal will report the environment as unavailable")
-            }
-        }
-    }
+    // Resolve the selected Linux environment without unpacking or installing anything as a side
+    // effect of starting a chat run. Ubuntu bootstrap and package installation must stay explicit.
+    val terminalExecutionContext = terminalExecutionContextOverride ?: TerminalExecutionContext.capture(context)
     private val terminalController = RootShellTerminalController(
         logger = logger,
         rootAvailable = rootAvailable,

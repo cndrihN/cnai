@@ -197,10 +197,10 @@ internal data class TerminalExecutionContext(
             "file_processing" to linkedMapOf(
                 "file" to "usr/bin/file", "find" to "usr/bin/find", "rg" to "usr/bin/rg",
                 "apt-file" to "usr/bin/apt-file",
-                "jq" to "usr/bin/jq", "yq" to "usr/bin/yq", "xmlstarlet" to "usr/bin/xml",
+                "jq" to "usr/bin/jq", "yq" to "usr/bin/yq", "xmlstarlet" to "usr/bin/xmlstarlet",
                 "pdfinfo" to "usr/bin/pdfinfo", "pdftotext" to "usr/bin/pdftotext",
                 "pdftoppm" to "usr/bin/pdftoppm", "qpdf" to "usr/bin/qpdf",
-                "ghostscript" to "usr/bin/gs", "7zip" to "usr/bin/7zz",
+                "ghostscript" to "usr/bin/gs", "7zip" to "usr/bin/7z",
                 "tar" to "usr/bin/tar", "zip" to "usr/bin/zip", "unzip" to "usr/bin/unzip",
                 "gzip" to "usr/bin/gzip", "bzip2" to "usr/bin/bzip2", "xz" to "usr/bin/xz",
                 "zstd" to "usr/bin/zstd", "lz4" to "usr/bin/lz4", "brotli" to "usr/bin/brotli",
@@ -246,7 +246,7 @@ internal data class TerminalExecutionContext(
         }
         if (available.isEmpty()) return null
         return buildString {
-            appendLine("linux_cli_available: verified command paths in the selected rootfs; this does not imply service reachability, authentication or mount/packet-capture privileges.")
+            appendLine("linux_cli_paths_present: the following expected paths exist in the selected rootfs; this does not prove launchability or dependencies. Commands still require per-use exit-code checks. This does not imply service reachability, authentication or mount/packet-capture privileges.")
             available.forEach { appendLine(it) }
         }.trim()
     }

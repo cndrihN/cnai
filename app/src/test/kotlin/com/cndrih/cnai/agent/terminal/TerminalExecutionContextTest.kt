@@ -173,8 +173,8 @@ class TerminalExecutionContextTest {
             "usr/bin/ssh", "usr/bin/sftp", "usr/bin/ftp", "usr/bin/lftp",
             "usr/bin/smbclient", "usr/bin/nmap", "usr/bin/dig",
             "usr/local/bin/kotlinc", "usr/local/bin/kotlin",
-            "usr/bin/7zz", "usr/bin/pdfinfo", "usr/bin/pdftotext",
-            "usr/bin/qpdf", "usr/bin/gs", "usr/bin/yq", "usr/bin/xml",
+            "usr/bin/7z", "usr/bin/pdfinfo", "usr/bin/pdftotext",
+            "usr/bin/qpdf", "usr/bin/gs", "usr/bin/yq", "usr/bin/xmlstarlet",
             "usr/bin/lz4", "usr/bin/brotli", "usr/bin/pigz", "usr/bin/cpio",
             "usr/bin/dos2unix", "usr/bin/xxd",
             "usr/bin/soffice", "usr/bin/mdb-tables", "usr/bin/mdb-schema",
@@ -199,7 +199,8 @@ class TerminalExecutionContextTest {
             userWorkspacePath = File(temporary.root, "verified-cli-workspace").path,
         ).description(rootAvailable = false)
 
-        assertTrue(description.contains("linux_cli_available:"))
+        assertTrue(description.contains("linux_cli_paths_present:"))
+        assertTrue(description.contains("does not prove launchability or dependencies"))
         assertTrue(description.contains("gh"))
         assertTrue(description.contains("ssh"))
         assertTrue(description.contains("sftp"))

@@ -144,6 +144,24 @@ class AgentLocalToolsPermissionTest {
     }
 
     @Test
+    fun constructingAgentToolsDoesNotImplicitlyInstallOrUnpackUbuntu() {
+        val rootfs = java.io.File(RuntimeEnvironment.getApplication().filesDir, "terminal/proot/debian/ubuntu-26.04.1/rootfs")
+        rootfs.deleteRecursively()
+        AgentLocalTools(
+            context = RuntimeEnvironment.getApplication() as Context,
+            logger = NoOpLogger,
+            browserRunId = "no-implicit-ubuntu-bootstrap",
+            terminalToolsEnabled = { true },
+            terminalExecutionContextOverride = com.cndrih.cnai.agent.terminal.TerminalExecutionContext(
+                linuxEnvironment = com.cndrih.cnai.agent.terminal.TerminalEnvironment.UBUNTU,
+                linuxRootfsPath = rootfs.path,
+            ),
+        ).use { }
+
+        assertFalse("Agent run construction must not mutate/install the Ubuntu rootfs", rootfs.exists())
+    }
+
+    @Test
     fun terminalPermissionIsRecheckedImmediatelyBeforeExecution() {
         val enabled = AtomicBoolean(true)
         val tools = tools(terminalEnabled = enabled::get)
