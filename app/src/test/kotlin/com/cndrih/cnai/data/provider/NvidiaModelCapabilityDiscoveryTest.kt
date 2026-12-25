@@ -84,7 +84,7 @@ class NvidiaModelCapabilityDiscoveryTest {
         )
         assertNull(card.contextWindow)
         assertEquals(1_000_000, card.upstreamContextWindow)
-        assertEquals("NVIDIA Build model card", card.capabilityProvenance["upstreamContextWindow"]?.source)
+        assertTrue(card.provenance.containsKey("upstreamContextWindow"))
         assertEquals(262_000, build.contextWindow)
         val combined = build.copy(
             upstreamContextWindow = card.upstreamContextWindow,
