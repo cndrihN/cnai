@@ -124,27 +124,35 @@ internal object NvidiaModelCapabilityDiscovery {
 
     fun parseBuildPageHtml(html: String, sourceUrl: String? = null): NvidiaModelMetadata {
         val text = normalizedPageText(html)
+        val contextWindow = parseContextLength(text)
+        val inputModalities = parseInputModalities(text)
+        val outputModalities = parseOutputModalities(text)
+        val toolCall = parseCapability(text, "Function Calling")
+        val reasoning = parseCapability(text, "Reasoning")
+        val structuredOutput = parseCapability(text, "Structured Output")
+        val reasoningField = parseReasoningResponseField(text)
+        val reasoningRequestFormat = parseReasoningRequestFormat(text)
+        val evidence = CapabilityEvidence("NVIDIA Build", sourceUrl, System.currentTimeMillis())
         return NvidiaModelMetadata(
-            contextWindow = parseContextLength(text),
-            inputModalities = parseInputModalities(text),
-            outputModalities = parseOutputModalities(text),
-            toolCall = parseCapability(text, "Function Calling"),
-            reasoning = parseCapability(text, "Reasoning"),
-            structuredOutput = parseCapability(text, "Structured Output"),
-            reasoningField = parseReasoningResponseField(text),
-            reasoningRequestFormat = parseReasoningRequestFormat(text),
+            contextWindow = contextWindow,
+            inputModalities = inputModalities,
+            outputModalities = outputModalities,
+            toolCall = toolCall,
+            reasoning = reasoning,
+            structuredOutput = structuredOutput,
+            reasoningField = reasoningField,
+            reasoningRequestFormat = reasoningRequestFormat,
             contextSource = "NVIDIA Build",
             sourceUrl = sourceUrl,
             provenance = buildMap {
-                val evidence = CapabilityEvidence("NVIDIA Build", sourceUrl, System.currentTimeMillis())
-                if (parseContextLength(text) != null) put("contextWindow", evidence)
-                if (parseInputModalities(text) != null) put("inputModalities", evidence)
-                if (parseOutputModalities(text) != null) put("outputModalities", evidence)
-                if (parseCapability(text, "Function Calling") != null) put("toolCall", evidence)
-                if (parseCapability(text, "Reasoning") != null) put("reasoning", evidence)
-                if (parseCapability(text, "Structured Output") != null) put("structuredOutput", evidence)
-                if (parseReasoningResponseField(text) != null) put("reasoningField", evidence)
-                if (parseReasoningRequestFormat(text) != null) put("reasoningRequestFormat", evidence)
+                if (contextWindow != null) put("contextWindow", evidence)
+                if (inputModalities != null) put("inputModalities", evidence)
+                if (outputModalities != null) put("outputModalities", evidence)
+                if (toolCall != null) put("toolCall", evidence)
+                if (reasoning != null) put("reasoning", evidence)
+                if (structuredOutput != null) put("structuredOutput", evidence)
+                if (reasoningField != null) put("reasoningField", evidence)
+                if (reasoningRequestFormat != null) put("reasoningRequestFormat", evidence)
             },
         )
     }
@@ -157,6 +165,7 @@ internal object NvidiaModelCapabilityDiscovery {
         val reasoning = parseCapability(text, "Reasoning Mode") ?: parseCapability(text, "Reasoning")
         val reasoningField = parseReasoningResponseField(text)
         val reasoningRequestFormat = parseReasoningRequestFormat(text)
+        val evidence = CapabilityEvidence("NVIDIA Build model card", sourceUrl, System.currentTimeMillis())
         return NvidiaModelMetadata(
             upstreamContextWindow = upstreamContextWindow,
             inputModalities = inputModalities,
@@ -166,7 +175,6 @@ internal object NvidiaModelCapabilityDiscovery {
             reasoningRequestFormat = reasoningRequestFormat,
             sourceUrl = sourceUrl,
             provenance = buildMap {
-                val evidence = CapabilityEvidence("NVIDIA Build model card", sourceUrl, System.currentTimeMillis())
                 if (upstreamContextWindow != null) put("upstreamContextWindow", evidence)
                 if (inputModalities != null) put("inputModalities", evidence)
                 if (outputModalities != null) put("outputModalities", evidence)
