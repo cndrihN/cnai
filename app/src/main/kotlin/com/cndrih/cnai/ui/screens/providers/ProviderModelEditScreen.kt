@@ -225,7 +225,7 @@ private fun ProviderModelEditContent(
     var toolSupportOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null) }
     var videoSupportOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null) }
     var audioSupportOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null) }
-    var structuredOutputOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null)
+    var structuredOutputOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null) }
     var reasoningSupportOverride by rememberSaveable(formKey) { mutableStateOf<Boolean?>(null) }
     var discoveringCapabilities by remember { mutableStateOf(false) }
     var capabilityDiscoveryMessage by remember { mutableStateOf("") }
