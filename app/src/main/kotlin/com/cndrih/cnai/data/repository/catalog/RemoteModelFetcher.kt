@@ -411,7 +411,7 @@ internal object RemoteModelFetcher {
         // Keep generic provider catalog values for compatibility but mark hosted semantics
         // unverified. NVIDIA's standard namespaced API catalog field is treated as an upstream
         // architecture value; only NVIDIA Build discovery can confirm hosted context.
-        val nvidiaNamespacedCatalogContext = ProviderSourceRegistry.resolve(provider) == ProviderSourceTypes.NVIDIA &&
+        val nvidiaNamespacedCatalogContext = defaultOwnedBy == "nvidia" &&
             modelId.contains("/") && this.containsKey("context_window")
         val catalogContextWindow = metadataPositiveInt(
             "context_window", "contextWindow", "context_length", "contextLength",
