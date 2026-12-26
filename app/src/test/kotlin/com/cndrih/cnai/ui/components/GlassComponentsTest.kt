@@ -60,6 +60,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -250,8 +251,7 @@ class GlassComponentsTest {
                     node.config.contains(SemanticsActions.OnClick)
             }
             assertTrue(disabledNode.config.contains(SemanticsProperties.Disabled))
-            @Suppress("UNUSED_RESULT")
-            disabledNode.config[SemanticsActions.OnClick].action?.invoke()
+            assertNotNull(disabledNode.config[SemanticsActions.OnClick].action?.invoke())
             assertEquals(0, clickCount)
 
             enabled = true
@@ -262,8 +262,7 @@ class GlassComponentsTest {
                     node.config.contains(SemanticsActions.OnClick)
             }
             assertFalse(enabledNode.config.contains(SemanticsProperties.Disabled))
-            @Suppress("UNUSED_RESULT")
-            enabledNode.config[SemanticsActions.OnClick].action?.invoke()
+            assertNotNull(enabledNode.config[SemanticsActions.OnClick].action?.invoke())
             assertEquals(1, clickCount)
         } finally {
             recomposer.cancel()
@@ -443,8 +442,7 @@ class GlassComponentsTest {
             assertEquals(TextRange(2), editor.selection)
             assertEquals(TextRange(1, 2), editor.composition)
             connection.finishComposingText()
-            @Suppress("UNUSED_RESULT")
-            field().config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("a1b2345"))
+            assertNotNull(field().config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("a1b2345")))
             pumpFrames(activity, frameClock)
             assertEquals("123", draft)
             draft = "85"
