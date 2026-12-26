@@ -1,6 +1,7 @@
 package com.cndrih.cnai.core
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -10,6 +11,7 @@ import java.nio.file.StandardCopyOption
  * Previous identifiers are assembled at runtime so the shipped source contains no stale names.
  */
 internal object CnNamingCompatibility {
+    private const val TAG = "CnNamingCompatibility"
     private val previousName = intArrayOf(101, 116, 97).map { it.toChar() }.joinToString(separator = "")
     private val previousTitle = previousName.replaceFirstChar { it.uppercase() }
     private val previousUpper = previousName.uppercase()
@@ -104,7 +106,13 @@ internal object CnNamingCompatibility {
                 Files.deleteIfExists(temporary)
                 Files.createSymbolicLink(temporary, newTarget)
                 Files.move(temporary, link, StandardCopyOption.REPLACE_EXISTING)
-            }.onFailure { runCatching { Files.deleteIfExists(temporary) } }
+            }.onFailure { migrationFailure ->
+                try {
+                    Files.deleteIfExists(temporary)
+                } catch (cleanupFailure: Exception) {
+                    migrationFailure.addSuppressed(cleanupFailure)
+                }
+            }
         }
 
         val managedFiles = mutableListOf<File>()
@@ -123,6 +131,12 @@ internal object CnNamingCompatibility {
         if (bytes.any { it == 0.toByte() }) return
         val source = runCatching { bytes.toString(Charsets.UTF_8) }.getOrNull() ?: return
         val rewritten = rewriteLegacyIdentifiers(source)
-        if (rewritten != source) runCatching { file.writeText(rewritten, Charsets.UTF_8) }
+        if (rewritten != source) {
+            try {
+                file.writeText(rewritten, Charsets.UTF_8)
+            } catch (failure: Exception) {
+                Log.w(TAG, "Unable to rewrite CNAI-managed migration file: ${file.name}", failure)
+            }
+        }
     }
 }

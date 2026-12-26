@@ -95,8 +95,8 @@ internal class UbuntuEnvironmentInstaller(
     ): Boolean = installMutex.withLockIo {
         installationError = null
         if (status().baseReady) return@withLockIo true
-        if (!Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
-            installationError = "Ubuntu 26.04.1 requires a 64-bit ARM (arm64-v8a) Android device."
+        if (!supportsArm64Rootfs(Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT)) {
+            installationError = "Ubuntu 26.04.1 requires ARM64 execution support. Android 15/API 35 x86_64 emulators with ARM64 ABI translation are supported."
             return@withLockIo false
         }
         if (!ProotCommandBuilder.available()) {
@@ -335,16 +335,33 @@ internal class UbuntuEnvironmentInstaller(
         }
         installationError = null
         onProgress(UbuntuInstallProgress("Preparing bundled XFCE and TigerVNC configuration (offline)"))
-        File(rootfs, "root/.config").mkdirs()
-        File(rootfs, "root/.vnc").mkdirs()
-        File(rootfs, "root/.vnc/xstartup").apply {
-            writeText(
-                "#!/bin/sh\\n" +
-                    "unset SESSION_MANAGER\\n" +
-                    "unset DBUS_SESSION_BUS_ADDRESS\\n" +
-                    "exec dbus-launch --exit-with-session startxfce4 >>/root/.config/tigervnc/xfce.log 2>&1\\n",
-            )
-            setExecutable(true, false)
+        val configDir = File(rootfs, "root/.config/tigervnc")
+        val legacyDir = File(rootfs, "root/.vnc")
+        if (!configDir.mkdirs() && !configDir.isDirectory) {
+            installationError = "CNAI could not create TigerVNC's configuration directory."
+            return@withLockIo false
+        }
+        if (!legacyDir.mkdirs() && !legacyDir.isDirectory) {
+            installationError = "CNAI could not create the legacy TigerVNC configuration directory."
+            return@withLockIo false
+        }
+        // TigerVNC 1.13+ reads xstartup from ~/.config/tigervnc by default.
+        // Keep the legacy path too for images which still use ~/.vnc.
+        val xstartup = """
+            #!/bin/sh
+            unset SESSION_MANAGER
+            unset DBUS_SESSION_BUS_ADDRESS
+            exec dbus-launch --exit-with-session startxfce4 >>/root/.config/tigervnc/xfce.log 2>&1
+        """.trimIndent() + "\n"
+        listOf(
+            File(configDir, "xstartup"),
+            File(legacyDir, "xstartup"),
+        ).forEach { script ->
+            script.writeText(xstartup)
+            if (!script.setExecutable(true, false)) {
+                installationError = "CNAI could not mark the TigerVNC startup script executable: ${script.path}"
+                return@withLockIo false
+            }
         }
         File(rootfs, UbuntuEnvironmentPaths.DESKTOP_MARKER).writeText(
             "desktop=xfce4\ndisplay=tigervnc+novnc\nversion=$DESKTOP_REVISION\n",
@@ -388,6 +405,10 @@ internal class UbuntuEnvironmentInstaller(
         esac
     """.trimIndent().replace('§', 36.toChar()) + "\n"
     companion object {
+        internal fun supportsArm64Rootfs(supportedAbis: List<String>, apiLevel: Int): Boolean =
+            "arm64-v8a" in supportedAbis ||
+                (apiLevel >= 35 && "x86_64" in supportedAbis)
+
         internal fun statusForEmbeddedBundle(baseReady: Boolean): UbuntuEnvironmentStatus =
             UbuntuEnvironmentStatus(
                 baseReady = baseReady,

@@ -1,6 +1,11 @@
 buildscript {
     repositories {
         google()
+        // Asia-Pacific mirror of Maven Central reduces dependency throttling in CI.
+        maven {
+            name = "GoogleMavenCentralAsiaMirror"
+            url = uri("https://maven-central-asia.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
     }
     dependencies {

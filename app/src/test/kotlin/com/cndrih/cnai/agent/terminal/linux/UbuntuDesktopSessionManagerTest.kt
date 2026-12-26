@@ -18,7 +18,7 @@ class UbuntuDesktopSessionManagerTest {
         assertTrue(command.contains("runtime_hostname"))
         assertTrue(command.contains("socket.gethostname()"))
         assertTrue(command.contains("awk '!/^[[:space:]]*127[.]0[.]0[.]1"))
-        val configSetup = command.indexOf("mkdir -p /etc /root/.config /root/.vnc /tmp/.X11-unix")
+        val configSetup = command.indexOf("mkdir -p /etc /root/.config/tigervnc /root/.vnc /tmp/.X11-unix")
         assertTrue("TigerVNC XDG parent must be created before migration", configSetup >= 0 && configSetup < vncStart)
 
     }
