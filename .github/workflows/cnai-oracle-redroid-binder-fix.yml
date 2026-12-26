@@ -1,0 +1,133 @@
+name: CNAI - Fix Oracle Redroid Binder access
+
+on:
+  push:
+    branches: [ops/oracle-vm-preflight]
+    paths:
+      - ".github/workflows/cnai-oracle-redroid-binder-fix.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnai-oracle-redroid-binder-fix
+  cancel-in-progress: true
+
+jobs:
+  fix-binder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Prepare Oracle SSH key
+        shell: bash
+        env:
+          ORACLE_PRIVATE_KEY: ${{ secrets.CN_ORACLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          set +x
+          mkdir -p "$RUNNER_TEMP/cnai-oracle"
+          RAW="$RUNNER_TEMP/cnai-oracle/key.raw"
+          KEY="$RUNNER_TEMP/cnai-oracle/key"
+          ESCAPED="$RUNNER_TEMP/cnai-oracle/key.escaped"
+          DECODED="$RUNNER_TEMP/cnai-oracle/key.base64"
+          printf '%s' "$ORACLE_PRIVATE_KEY" > "$RAW"
+          chmod 600 "$RAW"
+          if ! ssh-keygen -y -f "$RAW" >/dev/null 2>&1; then
+            python3 - "$RAW" "$ESCAPED" <<'PY'
+          import pathlib, sys
+          raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          raw = raw.strip().strip('"').replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "")
+          pathlib.Path(sys.argv[2]).write_text(raw + "\n", encoding="utf-8")
+          PY
+            if ssh-keygen -y -f "$ESCAPED" >/dev/null 2>&1; then
+              cp "$ESCAPED" "$RAW"
+            elif base64 --decode "$RAW" > "$DECODED" 2>/dev/null && ssh-keygen -y -f "$DECODED" >/dev/null 2>&1; then
+              cp "$DECODED" "$RAW"
+            else
+              echo "Unsupported Oracle SSH key format."
+              exit 1
+            fi
+          fi
+          cp "$RAW" "$KEY"
+          chmod 600 "$KEY"
+          echo "SSH_KEY=$KEY" >> "$GITHUB_ENV"
+
+      - name: Grant Android system access to ReDroid Binder devices
+        shell: bash
+        env:
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          ORACLE_USERNAME="$(printf '%s' "$ORACLE_USERNAME" | tr -d '\r\n')"
+          ORACLE_PORT="$(printf '%s' "$ORACLE_PORT" | tr -d '\r\n ')"
+          ORACLE_IP="$(printf '%s' "$ORACLE_IP" | tr -d '\r\n ')"
+          mkdir -p "$GITHUB_WORKSPACE/redroid-binder-report"
+          cat > "$RUNNER_TEMP/cnai-oracle/fix.sh" <<'REMOTE'
+          set -eu
+          REPORT=/var/tmp/cnai-redroid-binder-report
+          sudo mkdir -p "$REPORT"
+          sudo chown "$(id -u):$(id -g)" "$REPORT"
+          exec > >(tee "$REPORT/binder-fix.log") 2>&1
+          echo "=== Container config ==="
+          sudo docker inspect cnai-redroid-e2e --format 'Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}} Mounts={{json .Mounts}} Devices={{json .HostConfig.Devices}} Privileged={{.HostConfig.Privileged}}'
+          echo "=== Binder device permissions before ==="
+          ls -l /dev/binderfs
+          sudo docker exec -u 0 cnai-redroid-e2e sh -c 'ls -l /dev/binderfs; chmod 666 /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder /dev/binderfs/binder-control; ls -l /dev/binderfs'
+          echo "=== Host binderfs permissions ==="
+          for node in binder hwbinder vndbinder binder-control; do
+            if [ -e "/dev/binderfs/$node" ]; then sudo chmod 666 "/dev/binderfs/$node"; fi
+          done
+          ls -l /dev/binderfs
+          echo "=== Restart only CNAI Redroid test container ==="
+          sudo docker restart cnai-redroid-e2e
+          echo "=== Poll ADB on Oracle localhost ==="
+          adb kill-server >/dev/null 2>&1 || true
+          adb start-server
+          adb connect 127.0.0.1:5555 || true
+          BOOTED=false
+          for attempt in $(seq 1 90); do
+            if adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then
+              BOOTED=true
+              break
+            fi
+            sleep 3
+          done
+          echo "=== Android Binder state after restart ==="
+          sudo docker exec cnai-redroid-e2e sh -c 'ls -l /dev/binderfs; ps -A | grep -E "servicemanager|system_server" || true' || true
+          sudo docker logs --tail 300 cnai-redroid-e2e 2>&1 || true
+          sudo dmesg -T | grep -E 'Binder driver|binder|servicemanager' | tail -80 || true
+          echo "=== ADB boot state ==="
+          adb devices -l
+          if [ "$BOOTED" = true ]; then
+            echo 1 > "$REPORT/boot-success.txt"
+            adb -s 127.0.0.1:5555 shell getprop ro.build.version.release
+            adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk
+            adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi
+            adb -s 127.0.0.1:5555 shell 'magisk -v; su -c id' | tee "$REPORT/magisk-root.txt"
+            grep -q 'uid=0' "$REPORT/magisk-root.txt"
+            adb -s 127.0.0.1:5555 exec-out screencap -p > "$REPORT/redroid-home.png"
+            adb -s 127.0.0.1:5555 logcat -d -v threadtime > "$REPORT/redroid-logcat.txt"
+          else
+            echo 0 > "$REPORT/boot-success.txt"
+            exit 1
+          fi
+          REMOTE
+          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP" 'bash -s' < "$RUNNER_TEMP/cnai-oracle/fix.sh"
+          scp -i "$SSH_KEY" -P "$ORACLE_PORT" -r \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP:/var/tmp/cnai-redroid-binder-report/." \
+            "$GITHUB_WORKSPACE/redroid-binder-report/"
+
+      - name: Upload Binder fix results and screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CNAI-Oracle-Redroid-Binder-Fix
+          path: redroid-binder-report/
+          if-no-files-found: warn
+          retention-days: 14
