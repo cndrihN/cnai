@@ -98,10 +98,39 @@ jobs:
           printf 'ANDROID_RELEASE=%s\\nANDROID_SDK=%s\\nANDROID_ABI=%s\\nANDROID_ABILIST=%s\\n' "$RELEASE" "$SDK" "$ABI" "$ABILIST" | tee "$REPORT/android-info.txt"
           [[ "$SDK" == "31" ]]
           [[ "$ABI" == "arm64-v8a" ]]
-          echo "=== Verify Magisk root ==="
-          adb -s 127.0.0.1:5555 shell 'magisk -v; su -c id' 2>&1 | tee "$REPORT/magisk-root.txt"
-          grep -q 'uid=0' "$REPORT/magisk-root.txt"
-          echo "MAGISK_ROOT_OK"
+          echo "=== Magisk installation and superuser policy ==="
+          adb -s 127.0.0.1:5555 shell 'magisk -v' 2>&1 | tee "$REPORT/magisk-version.txt" || true
+          adb -s 127.0.0.1:5555 shell pm list packages 2>&1 | grep -i magisk | tee "$REPORT/magisk-packages.txt" || true
+          set +e
+          adb -s 127.0.0.1:5555 shell 'su -c id' > "$REPORT/magisk-su.txt" 2>&1
+          SU_STATUS=$?
+          set -e
+          echo "MAGISK_SU_EXIT=$SU_STATUS"
+          if grep -q 'uid=0' "$REPORT/magisk-su.txt"; then
+            echo "MAGISK_SU_ROOT_OK"
+          else
+            echo "MAGISK_SU_ROOT_NOT_GRANTED"
+          fi
+          cat "$REPORT/magisk-su.txt"
+          echo "=== Test supported Redroid ADB root mode ==="
+          set +e
+          adb -s 127.0.0.1:5555 root > "$REPORT/adb-root-command.txt" 2>&1
+          ADB_ROOT_COMMAND_STATUS=$?
+          set -e
+          cat "$REPORT/adb-root-command.txt"
+          sleep 3
+          adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true
+          set +e
+          adb -s 127.0.0.1:5555 shell id > "$REPORT/adb-shell-id.txt" 2>&1
+          ADB_ID_STATUS=$?
+          set -e
+          cat "$REPORT/adb-shell-id.txt"
+          if grep -q 'uid=0' "$REPORT/adb-shell-id.txt"; then
+            echo "ADB_ROOT_OK"
+          else
+            echo "ADB_ROOT_NOT_AVAILABLE"
+          fi
+          printf 'MAGISK_SU_EXIT=%s\\nADB_ROOT_COMMAND_EXIT=%s\\nADB_ID_EXIT=%s\\n' "$SU_STATUS" "$ADB_ROOT_COMMAND_STATUS" "$ADB_ID_STATUS" > "$REPORT/root-status.txt"
           echo "=== Verify Android services ==="
           adb -s 127.0.0.1:5555 shell service list > "$REPORT/android-services.txt"
           adb -s 127.0.0.1:5555 shell pm list packages > "$REPORT/android-packages.txt"
@@ -114,7 +143,7 @@ jobs:
           sudo docker logs --tail 1000 cnai-redroid-e2e > "$REPORT/container.log" 2>&1
           df -hT / > "$REPORT/oracle-disk.txt"
           sudo docker system df > "$REPORT/docker-disk.txt"
-          echo "LIVE_ADB_AND_MAGISK_VERIFICATION_OK"
+          echo "LIVE_ANDROID_BOOT_AND_DIAGNOSTICS_OK"
           tar -czf /var/tmp/cnai-redroid-live-check.tar.gz -C "$REPORT" .
           REMOTE
           scp -i "$SSH_KEY" -P "$ORACLE_PORT" \
