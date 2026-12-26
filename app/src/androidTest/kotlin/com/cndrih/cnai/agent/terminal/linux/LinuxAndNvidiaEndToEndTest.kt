@@ -84,6 +84,15 @@ class LinuxAndNvidiaEndToEndTest {
         Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_INSTALL_END")
 
         val rootfs = UbuntuEnvironmentPaths.rootfsDir(context)
+        val tigerVncStartup = File(rootfs, "root/.config/tigervnc/xstartup")
+        assertTrue(
+            "TigerVNC 1.13+ startup script is missing or not executable at ${tigerVncStartup.path}",
+            tigerVncStartup.isFile && tigerVncStartup.canExecute(),
+        )
+        assertTrue(
+            "TigerVNC startup script does not launch XFCE",
+            tigerVncStartup.readText().contains("startxfce4"),
+        )
         Log.i(TAG, "UBUNTU_E2E_STAGE=SHELL_CHECK_BEGIN")
         val shellCheck = runBlocking(Dispatchers.IO) {
             InstallerShellRunner.run(
@@ -205,7 +214,21 @@ class LinuxAndNvidiaEndToEndTest {
 
         val discoveredIds = fetchNvidiaModelIds(apiKey)
         assertFalse("NVIDIA /v1/models returned an empty model list", discoveredIds.isEmpty())
-        val models = discoveredIds.take(MAX_NVIDIA_MODELS_TO_PROBE).mapIndexed { index, modelId ->
+        val chatCandidateIds = discoveredIds
+            .filter(::isLikelyNvidiaChatModel)
+            .sortedWith(
+                compareByDescending<String> { nvidiaChatModelScore(it) }
+                    .thenBy { it },
+            )
+        assertTrue(
+            "NVIDIA /v1/models returned no chat-capable model candidates. Available IDs: ${discoveredIds.joinToString()}",
+            chatCandidateIds.isNotEmpty(),
+        )
+        Log.i(
+            TAG,
+            "NVIDIA returned ${discoveredIds.size} models; prioritised chat candidates: ${chatCandidateIds.joinToString()}",
+        )
+        val models = chatCandidateIds.take(MAX_NVIDIA_MODELS_TO_PROBE).mapIndexed { index, modelId ->
             Model(
                 id = "nvidia-redroid-e2e-$index",
                 modelId = modelId,
@@ -273,14 +296,20 @@ class LinuxAndNvidiaEndToEndTest {
                     async(Dispatchers.IO) {
                         probeSemaphore.withPermit {
                             runCatching {
-                                NvidiaModelCapabilityProbe.probeToolCallingOnly(provider, model)
+                                NvidiaModelCapabilityProbe.probeToolCallingOnlyDetailed(provider, model)
                             }.fold(
-                                onSuccess = { ProbeResult(model, it) },
+                                onSuccess = {
+                                    ProbeResult(
+                                        model = model,
+                                        supportsTools = it.supportsTools,
+                                        error = it.diagnostic.take(320),
+                                    )
+                                },
                                 onFailure = { failure ->
                                     ProbeResult(
                                         model = model,
                                         supportsTools = null,
-                                        error = "${failure.javaClass.simpleName}: ${failure.message.orEmpty().take(160)}",
+                                        error = "${failure.javaClass.simpleName}: ${failure.message.orEmpty().take(240)}",
                                     )
                                 },
                             )
@@ -298,11 +327,15 @@ class LinuxAndNvidiaEndToEndTest {
                 "unknown=${unknown.size}, metadata-hosted-context=$hostedContextCount, " +
                 "metadata-upstream-context=$upstreamContextCount",
         )
-        unsupported.forEach { Log.i(TAG, "NVIDIA model=${it.model.modelId} function_calling=unsupported") }
-        unknown.forEach { Log.w(TAG, "NVIDIA model=${it.model.modelId} function_calling=unverified error=${it.error.orEmpty()}") }
+        unsupported.forEach {
+            Log.i(TAG, "NVIDIA model=${it.model.modelId} function_calling=unsupported detail=${it.error.orEmpty()}")
+        }
+        unknown.forEach {
+            Log.w(TAG, "NVIDIA model=${it.model.modelId} function_calling=unverified detail=${it.error.orEmpty()}")
+        }
         assertTrue(
-            "No sampled NVIDIA model confirmed OpenAI-compatible function calling. Probe results=" +
-                probes.joinToString { "${it.model.modelId}=${it.supportsTools ?: "unknown"}" },
+            "No sampled NVIDIA chat model confirmed OpenAI-compatible function calling. Probe results=" +
+                probes.joinToString { "${it.model.modelId}=${it.supportsTools ?: "unknown"} [${it.error.orEmpty()}]" },
             toolCapable.isNotEmpty(),
         )
 
@@ -425,6 +458,34 @@ class LinuxAndNvidiaEndToEndTest {
             "NVIDIA live E2E passed: ${probes.size} sampled models, ${toolCapable.size} function-call capable, " +
                 "Linux distributions=${distributions.joinToString { it.wireName }}",
         )
+    }
+
+    private fun isLikelyNvidiaChatModel(modelId: String): Boolean {
+        val id = modelId.lowercase()
+        val nonChatMarkers = listOf(
+            "embed", "embedding", "rerank", "ranker", "detector", "classifier",
+            "calibration", "gliner", "reward", "guard", "safety", "moderation",
+        )
+        if (nonChatMarkers.any(id::contains)) return false
+        val chatMarkers = listOf(
+            "instruct", "chat", "nemotron", "llama", "qwen", "deepseek",
+            "mistral", "mixtral", "kimi", "minimax", "gemma", "starcoder",
+        )
+        return chatMarkers.any(id::contains)
+    }
+
+    private fun nvidiaChatModelScore(modelId: String): Int {
+        val id = modelId.lowercase()
+        return when {
+            "nemotron" in id -> 120
+            "instruct" in id || "chat" in id -> 110
+            "llama" in id || "qwen" in id || "deepseek" in id -> 100
+            "mistral" in id || "mixtral" in id -> 90
+            "kimi" in id || "minimax" in id -> 80
+            "gemma" in id -> 70
+            "starcoder" in id -> 60
+            else -> 0
+        }
     }
 
     private fun assertDistributionShell(distribution: LinuxDistribution, marker: String) {
