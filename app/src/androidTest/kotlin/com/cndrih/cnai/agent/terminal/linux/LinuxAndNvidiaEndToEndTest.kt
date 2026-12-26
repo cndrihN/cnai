@@ -265,21 +265,21 @@ class LinuxAndNvidiaEndToEndTest {
         var upstreamContextCount = 0
         val metadataErrors = mutableListOf<String>()
         for ((modelId, result) in metadataResults) {
-            result.fold(
-                onSuccess = { metadata ->
-                    val hosted = metadata.contextWindow
-                    val upstream = metadata.upstreamContextWindow
-                    if (hosted != null) hostedContextCount++
-                    if (upstream != null) upstreamContextCount++
-                    Log.i(
-                        TAG,
-                        "NVIDIA context model=$modelId hosted=${hosted ?: "unknown"} " +
-                            "upstream=${upstream ?: "unknown"} source=${metadata.contextSource ?: "unpublished"}",
-                    )
-                },
-                onFailure = { failure ->
+            val metadata = result.getOrNull()
+            if (metadata == null) {
+                result.exceptionOrNull()?.let { failure ->
                     metadataErrors += "$modelId: ${failure.javaClass.simpleName}: ${failure.message.orEmpty().take(120)}"
-                },
+                }
+                continue
+            }
+            val hosted = metadata.contextWindow
+            val upstream = metadata.upstreamContextWindow
+            if (hosted != null) hostedContextCount++
+            if (upstream != null) upstreamContextCount++
+            Log.i(
+                TAG,
+                "NVIDIA context model=$modelId hosted=${hosted ?: "unknown"} " +
+                    "upstream=${upstream ?: "unknown"} source=${metadata.contextSource ?: "unpublished"}",
             )
         }
         assertTrue(
@@ -320,6 +320,7 @@ class LinuxAndNvidiaEndToEndTest {
             }
         }
         val toolCapable = probes.filter { it.supportsTools == true }
+        toolCapable.forEach { Log.i(TAG, "NVIDIA function calling confirmed model=${it.model.modelId} detail=${it.error.orEmpty()}") }
         val unsupported = probes.filter { it.supportsTools == false }
         val unknown = probes.filter { it.supportsTools == null }
         Log.i(
@@ -343,7 +344,125 @@ class LinuxAndNvidiaEndToEndTest {
         // Use one confirmed tool-capable NVIDIA model through CNAI's production chat loop
         // against each installed PRoot distribution. Verify the actual guest binaries, not
         // only the returned tool-call JSON.
-        val demoModel = toolCapable.first().model
+        Log.i(
+            TAG,
+            "NVIDIA streaming function-call candidates: " +
+                toolCapable.joinToString { it.model.modelId },
+        )
+
+        fun nvidiaTerminalConfig(model: Model): AgentModelClient.ModelConfig =
+            AgentModelClient.ModelConfig(
+                providerId = provider.id,
+                providerName = provider.name,
+                providerType = ProviderTypes.OPENAI_COMPATIBLE,
+                providerSourceType = ProviderSourceTypes.NVIDIA,
+                baseUrl = provider.baseUrl,
+                apiKey = provider.apiKey,
+                model = model.modelId,
+                modelDisplayName = model.displayName,
+                supportsToolCalling = true,
+                // Use the same named terminal function in the live preflight and every
+                // distribution run; the preflight must pass through CNAI's SSE parser.
+                extraBodyJson = JSONObject()
+                    .put(
+                        "tool_choice",
+                        JSONObject()
+                            .put("type", "function")
+                            .put("function", JSONObject().put("name", "terminal")),
+                    )
+                    .toString(),
+                systemPrompt = "You are an Android/Linux development assistant. Use available tools when asked.",
+                terminalTools = true,
+                browserTools = false,
+                deviceDirectTools = false,
+                deviceSensitiveReadTools = false,
+                deviceSensitiveActionTools = false,
+                autoCompactionEnabled = false,
+                subagentTools = false,
+            )
+
+        val preflightFailures = mutableListOf<String>()
+        val demoModel = toolCapable.asSequence().map { it.model }.firstNotNullOfOrNull { candidate ->
+            val preflightCalls = AtomicInteger(0)
+            val invalidPreflightCall = AtomicReference<String?>(null)
+            val preflightMarker = "CNAI_NVIDIA_STREAM_TOOL_PREFLIGHT_OK"
+            val preflightExecutor = AgentModelClient.ToolExecutor { call ->
+                val arguments = if (call.name == "terminal") {
+                    runCatching { JSONObject(call.argumentsJson.ifBlank { "{}" }) }.getOrNull()
+                } else {
+                    null
+                }
+                val action = arguments?.optString("action").orEmpty()
+                val environment = arguments?.optString("environment").orEmpty()
+                val command = arguments?.optString("command").orEmpty()
+                val valid = call.name == "terminal" &&
+                    arguments != null &&
+                    action == "exec" &&
+                    environment == "linux" &&
+                    command.contains(preflightMarker)
+                if (valid) {
+                    preflightCalls.incrementAndGet()
+                    AgentModelClient.ToolResult(
+                        JSONObject()
+                            .put("ok", true)
+                            .put("exit_code", 0)
+                            .put("environment", "linux")
+                            .put("stdout", preflightMarker)
+                            .toString(),
+                    )
+                } else {
+                    val detail = "name=${call.name}, arguments=${call.argumentsJson.take(300)}"
+                    invalidPreflightCall.compareAndSet(null, detail)
+                    AgentModelClient.ToolResult(
+                        JSONObject()
+                            .put("ok", false)
+                            .put("error", "Preflight requires terminal action=exec, environment=linux, and the exact marker.")
+                            .toString(),
+                    )
+                }
+            }
+            val attempt = runCatching {
+                AgentModelClient.complete(
+                    config = nvidiaTerminalConfig(candidate),
+                    prompt = "You must invoke terminal exactly once before replying. Use action=exec, " +
+                        "environment=linux, and command=printf '$preflightMarker'. " +
+                        "Do not answer until the terminal tool has executed.",
+                    toolExecutor = preflightExecutor,
+                    capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
+                    toolFilter = ::terminalOnly,
+                    maxRounds = 2,
+                )
+            }
+            if (attempt.isSuccess && preflightCalls.get() > 0 && invalidPreflightCall.get() == null) {
+                Log.i(TAG, "NVIDIA production streaming tool preflight passed model=${candidate.modelId}")
+                candidate
+            } else {
+                val response = attempt.getOrNull()
+                val failure = attempt.exceptionOrNull()
+                val detail = when {
+                    failure != null ->
+                        "${failure.javaClass.simpleName}: ${failure.message.orEmpty().take(240)}"
+                    else ->
+                        "no valid terminal call; invalid=${invalidPreflightCall.get().orEmpty()}; " +
+                            "content=${response?.content.orEmpty().take(180)}; " +
+                            "stop=${response?.stopReason.orEmpty()}; " +
+                            "transcript=${response?.transcript?.takeLast(3)?.joinToString { message ->
+                                "role=${message.role}, text=${message.content.take(100)}, " +
+                                    "toolCalls=${message.toolCallsJson.take(180)}"
+                            }.orEmpty()}"
+                }
+                preflightFailures += "${candidate.modelId}: $detail"
+                Log.w(TAG, "NVIDIA production streaming tool preflight failed model=${candidate.modelId}: $detail")
+                null
+            }
+        }
+        assertNotNull(
+            "No NVIDIA model completed a real CNAI streaming terminal-tool invocation. " +
+                "Preflight failures=${preflightFailures.joinToString(" | ")}",
+            demoModel,
+        )
+        val selectedDemoModel = requireNotNull(demoModel)
+
         val distributions = listOf(
             LinuxDistribution.UBUNTU,
             LinuxDistribution.DEBIAN,
@@ -402,35 +521,7 @@ class LinuxAndNvidiaEndToEndTest {
                     }
                 }
             }
-            val config = AgentModelClient.ModelConfig(
-                providerId = provider.id,
-                providerName = provider.name,
-                providerType = ProviderTypes.OPENAI_COMPATIBLE,
-                providerSourceType = ProviderSourceTypes.NVIDIA,
-                baseUrl = provider.baseUrl,
-                apiKey = provider.apiKey,
-                model = demoModel.modelId,
-                modelDisplayName = demoModel.displayName,
-                supportsToolCalling = true,
-                // Force the exact production terminal tool for this integration test.
-                // The probe above confirms this NVIDIA model accepts named tool choice.
-                extraBodyJson = JSONObject()
-                    .put(
-                        "tool_choice",
-                        JSONObject()
-                            .put("type", "function")
-                            .put("function", JSONObject().put("name", "terminal")),
-                    )
-                    .toString(),
-                systemPrompt = "You are an Android/Linux development assistant. Use available tools when asked.",
-                terminalTools = true,
-                browserTools = false,
-                deviceDirectTools = false,
-                deviceSensitiveReadTools = false,
-                deviceSensitiveActionTools = false,
-                autoCompactionEnabled = false,
-                subagentTools = false,
-            )
+            val config = nvidiaTerminalConfig(selectedDemoModel)
             val requiredBinaries = listOf(
                 "sh", "bash", "tar", "grep", "git", "curl", "jq", "ssh", "scp",
                 "find", "file", "sed", "gawk", "ps", "gzip", "unzip", "xz", "zip", "openssl",
