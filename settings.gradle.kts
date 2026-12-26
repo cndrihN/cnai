@@ -7,6 +7,14 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        maven {
+                    name = "GoogleMavenCentralAsiaMirror"
+                    url = uri("https://maven-central-asia.storage-download.googleapis.com/maven2/")
+                }
+        maven {
+                    name = "GoogleMavenCentralAsiaMirror"
+                    url = uri("https://maven-central-asia.storage-download.googleapis.com/maven2/")
+                }
         mavenCentral()
         gradlePluginPortal()
     }
