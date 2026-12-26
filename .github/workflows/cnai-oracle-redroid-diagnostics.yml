@@ -75,6 +75,25 @@ jobs:
           sysctl kernel.pid_max 2>/dev/null || true
           getconf PAGE_SIZE
           grep -Ei 'binder|ashmem' /proc/filesystems /proc/modules 2>/dev/null || true
+          echo "=== Host BinderFS mount and device allocation ==="
+          findmnt -T /dev/binderfs 2>&1 || true
+          grep -E 'binder|ashmem' /proc/self/mountinfo /proc/mounts 2>/dev/null || true
+          cat /sys/module/binder_linux/parameters/devices 2>&1 || true
+          grep -i binder /proc/devices 2>&1 || true
+          for p in /dev/binder /dev/hwbinder /dev/vndbinder /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder; do
+            ls -l "$p" 2>&1 || true
+            stat -Lc '%n type=%F major=%t minor=%T mode=%a inode=%i' "$p" 2>&1 || true
+          done
+          python3 - <<'PY'
+          import errno, os
+          for path in ("/dev/binderfs/binder", "/dev/binderfs/hwbinder", "/dev/binderfs/vndbinder"):
+              try:
+                  fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+                  os.close(fd)
+                  print(f"HOST_OPEN_OK {path}")
+              except OSError as exc:
+                  print(f"HOST_OPEN_FAILED {path} errno={exc.errno} name={errno.errorcode.get(exc.errno)} error={exc}")
+          PY
           ls -l /dev/binderfs /dev/ashmem 2>/dev/null || true
           echo "=== Docker container state ==="
           sudo docker ps -a --no-trunc
