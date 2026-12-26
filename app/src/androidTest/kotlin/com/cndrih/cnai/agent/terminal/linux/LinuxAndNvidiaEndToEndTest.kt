@@ -20,6 +20,7 @@ import com.cndrih.cnai.data.model.ProviderTypes
 import com.cndrih.cnai.data.provider.NvidiaModelCapabilityProbe
 import com.cndrih.cnai.data.provider.NvidiaModelCapabilityDiscovery
 import com.cndrih.cnai.data.repository.LinuxEnvironmentSettingsRepository
+import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
