@@ -361,16 +361,11 @@ class LinuxAndNvidiaEndToEndTest {
                 model = model.modelId,
                 modelDisplayName = model.displayName,
                 supportsToolCalling = true,
-                // Use the same named terminal function in the live preflight and every
-                // distribution run; the preflight must pass through CNAI's SSE parser.
-                extraBodyJson = JSONObject()
-                    .put(
-                        "tool_choice",
-                        JSONObject()
-                            .put("type", "function")
-                            .put("function", JSONObject().put("name", "terminal")),
-                    )
-                    .toString(),
+                // Keep the completion budget large enough for one terminal call and a
+                // short final answer. Do not force tool_choice here: this config is reused
+                // on every agent round, and forcing "terminal" would prevent the model from
+                // returning its final text after the tool result.
+                maxOutputTokens = 2_048,
                 systemPrompt = "You are an Android/Linux development assistant. Use available tools when asked.",
                 terminalTools = true,
                 browserTools = false,
@@ -381,8 +376,26 @@ class LinuxAndNvidiaEndToEndTest {
                 subagentTools = false,
             )
 
+        // Prefer general chat models for the multi-turn tool round-trip. Reasoning-only
+        // variants can spend the whole completion budget on hidden reasoning after the
+        // terminal result, even though a one-shot function-call probe succeeds.
+        val productionToolCandidates = toolCapable.map { it.model }.filterNot { model ->
+            val id = model.modelId.lowercase()
+            "reasoning" in id || "thinking" in id || "super-vl" in id
+        }
+        Log.i(
+            TAG,
+            "NVIDIA production tool candidates: " +
+                productionToolCandidates.joinToString { it.modelId },
+        )
+        assertTrue(
+            "NVIDIA confirmed function calling but returned no general chat model for the live tool round-trip: " +
+                toolCapable.joinToString { it.model.modelId },
+            productionToolCandidates.isNotEmpty(),
+        )
+
         val preflightFailures = mutableListOf<String>()
-        val demoModel = toolCapable.asSequence().map { it.model }.firstNotNullOfOrNull { candidate ->
+        val demoModel = productionToolCandidates.asSequence().firstNotNullOfOrNull { candidate ->
             val preflightCalls = AtomicInteger(0)
             val invalidPreflightCall = AtomicReference<String?>(null)
             val preflightMarker = "CNAI_NVIDIA_STREAM_TOOL_PREFLIGHT_OK"
@@ -424,13 +437,12 @@ class LinuxAndNvidiaEndToEndTest {
             val attempt = runCatching {
                 AgentModelClient.complete(
                     config = nvidiaTerminalConfig(candidate),
-                    prompt = "You must invoke terminal exactly once before replying. Use action=exec, " +
-                        "environment=linux, and command=printf '$preflightMarker'. " +
-                        "Do not answer until the terminal tool has executed.",
+                    prompt = "Call terminal exactly once with action=exec, environment=linux, and " +
+                        "command=printf '$preflightMarker'. After the tool result is returned, reply only OK.",
                     toolExecutor = preflightExecutor,
                     capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
                     toolFilter = ::terminalOnly,
-                    maxRounds = 2,
+                    maxRounds = 3,
                 )
             }
             if (attempt.isSuccess && preflightCalls.get() > 0 && invalidPreflightCall.get() == null) {
@@ -531,17 +543,26 @@ class LinuxAndNvidiaEndToEndTest {
                     "printf 'TOOL_OK:$binary\\n'"
             }
             val prompt =
-                "You must use the terminal tool before replying. Call terminal exactly with action=exec, " +
-                    "environment=linux, and a command that prints '$marker' and then runs: $binaryChecks. " +
-                    "Do not answer until the terminal result has been returned."
-            val response = AgentModelClient.complete(
-                config = config,
-                prompt = prompt,
-                toolExecutor = executor,
-                capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
-                toolFilter = ::terminalOnly,
-                maxRounds = 4,
-            )
+                "Call terminal exactly once with action=exec and environment=linux. The command must print '$marker' " +
+                    "and then run these checks: $binaryChecks. After the terminal result is returned, reply only DONE. " +
+                    "Do not call another tool."
+            Log.i(TAG, "NVIDIA live tool E2E starting model=${selectedDemoModel.modelId} linux=${distribution.wireName}")
+            val response = try {
+                AgentModelClient.complete(
+                    config = config,
+                    prompt = prompt,
+                    toolExecutor = executor,
+                    capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
+                    toolFilter = ::terminalOnly,
+                    maxRounds = 3,
+                )
+            } catch (failure: Throwable) {
+                throw AssertionError(
+                    "${distribution.wireName}: NVIDIA agent loop failed after terminalCalls=${toolCalls.get()}, " +
+                        "exitCode=${lastExitCode.get()}, output=${lastOutput.get().take(1_000)}",
+                    failure,
+                )
+            }
             assertTrue("${distribution.wireName}: NVIDIA returned an empty chat response", response.content.isNotBlank())
             assertTrue("${distribution.wireName}: NVIDIA did not invoke terminal", toolCalls.get() > 0)
             assertEquals("${distribution.wireName}: terminal command failed: ${lastOutput.get()}", 0, lastExitCode.get())
