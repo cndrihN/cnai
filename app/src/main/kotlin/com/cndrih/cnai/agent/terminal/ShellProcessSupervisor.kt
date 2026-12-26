@@ -411,7 +411,7 @@ internal class ShellProcessSupervisor(
             "cn_rootfs=$rootfs; " +
             prootFallbackGuard + "; " +
             readyMarkerGuard +
-            "[ -n \"${'$' }cn_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
+            "[ -n \"${'$'}cn_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
             "{ [ -x \"${'$'}cn_rootfs/bin/sh\" ] || [ -h \"${'$'}cn_rootfs/bin/sh\" ]; } && " +
             "( [ -x \"${'$'}cn_rootfs/usr/bin/env\" ] || [ -x \"${'$'}cn_rootfs/bin/busybox\" ] ) || " +
             "{ echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; }; " +
@@ -741,12 +741,4 @@ internal fun runOneShotShell(
         }
         processSupervisor.unregisterProcess(process)
     }
-}}cn_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
-            "{ [ -x \"${'$'}cn_rootfs/bin/sh\" ] || [ -h \"${'$'}cn_rootfs/bin/sh\" ]; } && " +
-            "( [ -x \"${'$'}cn_rootfs/usr/bin/env\" ] || [ -x \"${'$'}cn_rootfs/bin/busybox\" ] ) || " +
-            "{ echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; }; " +
-            hostWorkspacePrep +
-            "\"${'$'}cn_busybox\" unshare -m --propagation private " +
-            "\"${'$'}cn_busybox\" ash -c ${shellQuote(innerScript)} cn-linux " +
-            "\"${'$'}cn_rootfs\" \"${'$'}cn_busybox\" $mode $payload"
-    }
+}
