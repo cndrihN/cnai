@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: true
 
@@ -45,20 +45,21 @@ jobs:
 
       - name: Configure Java
         if: steps.prepare.outputs.skip_build != 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
 
       - name: Configure Gradle
         if: steps.prepare.outputs.skip_build != 'true'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
+          cache-provider: basic
           cache-read-only: false
 
       - name: Configure Android SDK
         if: steps.prepare.outputs.skip_build != 'true'
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: ""
 
@@ -98,7 +99,7 @@ jobs:
       - name: Restore cached Ubuntu ARM64 desktop rootfs
         if: steps.prepare.outputs.skip_build != 'true'
         id: ubuntu-rootfs-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: app/src/ubuntu/assets/ubuntu
           key: cnai-ubuntu-rootfs-26.04.1-${{ hashFiles('.github/ubuntu/**') }}
@@ -125,7 +126,7 @@ jobs:
 
       - name: Enable ARM64 container builds
         if: steps.prepare.outputs.skip_build != 'true' && steps.ubuntu-rootfs-check.outputs.valid != 'true'
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
 
       - name: Build Ubuntu desktop rootfs (cache miss only)
         if: steps.prepare.outputs.skip_build != 'true' && steps.ubuntu-rootfs-check.outputs.valid != 'true'
@@ -157,7 +158,7 @@ jobs:
 
       - name: Save Ubuntu ARM64 desktop rootfs cache
         if: steps.prepare.outputs.skip_build != 'true' && steps.ubuntu-rootfs-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: app/src/ubuntu/assets/ubuntu
           key: cnai-ubuntu-rootfs-26.04.1-${{ hashFiles('.github/ubuntu/**') }}
@@ -488,7 +489,7 @@ jobs:
 
       - name: Upload APK and XAPK build artifacts
         if: steps.prepare.outputs.skip_build != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CNAI-APK-XAPK
           path: ${{ runner.temp }}/cnai-release/*
