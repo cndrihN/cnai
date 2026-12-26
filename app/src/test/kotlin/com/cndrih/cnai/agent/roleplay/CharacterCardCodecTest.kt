@@ -117,9 +117,8 @@ class CharacterCardCodecTest {
         )
         failures.forEach { (expected, operation) ->
             try {
-                @Suppress("UNUSED_RESULT")
-                operation()
-                throw AssertionError("Expected character card failure")
+                val unexpectedResult = operation()
+                throw AssertionError("Expected character card failure, but operation returned: $unexpectedResult")
             } catch (failure: CharacterCardException) {
                 assertEquals(expected, failure.code)
             }

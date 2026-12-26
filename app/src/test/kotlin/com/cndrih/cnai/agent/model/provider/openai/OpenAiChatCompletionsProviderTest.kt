@@ -361,6 +361,46 @@ class OpenAiChatCompletionsProviderTest {
     }
 
     @Test
+    fun nvidiaNemotronLightningDisablesThinkingAndPreservesCodingToolOptions() {
+        val config = AgentModelClient.ModelConfig(
+            providerSourceType = "nvidia",
+            baseUrl = "https://integrate.api.nvidia.com/v1",
+            apiKey = "test-key",
+            model = "nvidia/nemotron-3.5-lightning-30b-a3b",
+            maxOutputTokens = 8_192,
+            reasoningRequestFormat = "chat_template_kwargs.enable_thinking",
+            reasoningCapabilities = ModelReasoningCapabilities(defaultEnabled = true, canDisable = true),
+            reasoningEffort = ReasoningEffort.OFF,
+            thinkingEnabled = false,
+            extraBodyJson = JSONObject()
+                .put(
+                    "chat_template_kwargs",
+                    JSONObject().put("force_nonempty_content", true),
+                )
+                .toString(),
+            systemPrompt = "",
+        )
+        val request = OpenAiChatCompletionsProvider.buildRequestJson(
+            config = config,
+            messages = listOf(AgentMessage.userText("Use the terminal tool once.")),
+            tools = listOf(
+                AgentToolDefinition.of(
+                    name = "terminal",
+                    description = "Execute a Linux command",
+                    parameters = JSONObject().put("type", "object"),
+                ),
+            ),
+        )
+
+        assertFalse(request.has("stream_options"))
+        assertEquals(8_192, request.getInt("max_tokens"))
+        assertEquals(false, request.getJSONObject("chat_template_kwargs").getBoolean("enable_thinking"))
+        assertEquals(true, request.getJSONObject("chat_template_kwargs").getBoolean("force_nonempty_content"))
+        assertEquals(1, request.getJSONArray("tools").length())
+        assertEquals("auto", request.getString("tool_choice"))
+    }
+
+    @Test
     fun requestMergesSystemMessagesAtTheBeginningForStrictChatTemplates() {
         val requestBody = AtomicReference<String>()
         val body = buildString {

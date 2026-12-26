@@ -42,6 +42,10 @@ android {
         applicationId = "com.cndrih.cnai"
         minSdk = 30
         targetSdk = 37
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        providers.environmentVariable("CNAI_NVIDIA_KEY").orNull
+            ?.takeIf(String::isNotBlank)
+            ?.let { testInstrumentationRunnerArguments["nvidiaApiKey"] = it }
         // versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
         versionCode = providers.gradleProperty("cnai.versionCode").orNull?.toIntOrNull() ?: 2026122301
         versionName = providers.gradleProperty("cnai.versionName").orNull ?: "1.0"
@@ -210,4 +214,6 @@ dependencies {
     testImplementation(libs.json)
     testImplementation(libs.room.testing)
     testImplementation(libs.robolectric)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

@@ -44,7 +44,10 @@ class ChunkedTextInputStreamTest {
         )
 
         assertThrows(IllegalStateException::class.java) {
-            dao.openTextStream("conversations", "test", "roleplay", stored).use { it.readBytes().size }
+            dao.openTextStream("conversations", "test", "roleplay", stored).use { stream ->
+                val payload = stream.readBytes()
+                throw AssertionError("Expected missing chunks to fail, but read ${payload.size} bytes")
+            }
         }
     }
 }

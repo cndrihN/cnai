@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Debug
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import org.json.JSONArray
@@ -39,8 +40,11 @@ internal class AndroidMemoryDiagnostics(context: Context) {
     private fun inspect(): JSONObject {
         val system = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
         val runtime = Runtime.getRuntime()
-        val ownMemory = Debug.MemoryInfo().also { info ->
-            runCatching { Debug.getMemoryInfo(info) }
+        val ownMemory = Debug.MemoryInfo()
+        try {
+            Debug.getMemoryInfo(ownMemory)
+        } catch (failure: Exception) {
+            Log.w(TAG, "Unable to read CNAI process memory details", failure)
         }
         val processName = appContext.applicationInfo.processName
             .takeIf { it.isNotBlank() } ?: appContext.packageName
@@ -260,13 +264,15 @@ internal class AndroidMemoryDiagnostics(context: Context) {
             "RssAnon", "RssFile", "RssShmem", "VmData", "VmStk", "VmSwap",
         )
         val result = JSONObject()
-        runCatching {
+        try {
             File("/proc/self/status").useLines { lines ->
                 lines.forEach { line ->
                     val key = line.substringBefore(':')
                     if (key in allowed) result.put(key, line.substringAfter(':').trim())
                 }
             }
+        } catch (failure: Exception) {
+            Log.w(TAG, "Unable to read CNAI's own /proc/self/status", failure)
         }
         return result
     }
@@ -275,6 +281,7 @@ internal class AndroidMemoryDiagnostics(context: Context) {
         JSONObject().put("ok", false).put("code", code).put("message", message)
 
     companion object {
+        private const val TAG = "AndroidMemoryDiagnostics"
         private const val DEFAULT_HISTORY_RECORDS = 20
         private const val MAX_HISTORY_RECORDS = 100
         private const val MAX_LOG_BYTES = 512 * 1024L

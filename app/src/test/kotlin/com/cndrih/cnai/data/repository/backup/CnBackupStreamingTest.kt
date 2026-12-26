@@ -204,7 +204,10 @@ class CnBackupStreamingTest {
             val input = CnBackupJsonStreams.LimitedInput(ByteArrayInputStream(ByteArray(65)), 64)
             var rejected = false
             try {
-                if (buffered) input.readBytes().size else while (input.read() >= 0) { }
+                if (buffered) {
+                    val payload = input.readBytes()
+                    check(payload.size == 65) { "Expected all 65 bytes before the size assertion" }
+                } else while (input.read() >= 0) { }
             } catch (_: CnBackupException) { rejected = true }
             assertTrue(rejected)
         }

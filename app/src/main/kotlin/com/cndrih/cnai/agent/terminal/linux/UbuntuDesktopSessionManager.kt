@@ -170,7 +170,24 @@ internal fun ubuntuDesktopLaunchCommand(): String = """
     # Keep the guest hostname and PRoot-visible kernel hostname resolvable for TigerVNC.
     # TigerVNC migrates ~/.vnc into ~/.config/tigervnc on first startup.
     # Its migration fails if ~/.config does not exist in the fresh rootfs.
-    mkdir -p /etc /root/.config /root/.vnc /tmp/.X11-unix
+    mkdir -p /etc /root/.config/tigervnc /root/.vnc /tmp/.X11-unix
+
+    # Repair desktop sessions created by earlier CNAI builds. TigerVNC 1.13+
+    # resolves the startup script from ~/.config/tigervnc, not ~/.vnc.
+    if [ ! -x /root/.config/tigervnc/xstartup ]; then
+      cat > /root/.config/tigervnc/xstartup <<'CNAI_XSTARTUP'
+    #!/bin/sh
+    unset SESSION_MANAGER
+    unset DBUS_SESSION_BUS_ADDRESS
+    exec dbus-launch --exit-with-session startxfce4 >>/root/.config/tigervnc/xfce.log 2>&1
+    CNAI_XSTARTUP
+      chmod 0700 /root/.config/tigervnc/xstartup
+    fi
+    if [ ! -x /root/.vnc/xstartup ]; then
+      cp /root/.config/tigervnc/xstartup /root/.vnc/xstartup
+      chmod 0700 /root/.vnc/xstartup
+    fi
+
     desktop_hostname=cnai-ubuntu
     runtime_hostname="¤(hostname 2>/dev/null || true)"
     if [ -z "¤runtime_hostname" ]; then
