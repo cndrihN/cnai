@@ -52,8 +52,9 @@ internal object ProotCommandBuilder {
         }
         args += envLauncher + listOf(
             "-i", "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=$shell", "TERM=$effectiveTermType",
-            "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "TMPDIR=/tmp", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        )
+            "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "TMPDIR=/tmp", "NO_COLOR=1",
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        ) + androidSdkEnvironment(rootfsPath)
         args += shell
         if (command != null) args += listOf("-lc", command)
         return "[ -x ${shellQuote(proot)} ] && [ -x ${shellQuote(loader)} ] || " +
