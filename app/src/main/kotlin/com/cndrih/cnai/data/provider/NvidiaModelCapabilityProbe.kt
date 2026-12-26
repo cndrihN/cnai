@@ -255,7 +255,7 @@ internal object NvidiaModelCapabilityProbe {
                 "messages",
                 JSONArray().put(JSONObject().put("role", "user").put("content", content)),
             )
-        val response = execute(client, endpoint, provider, model, body) ?: return null
+        val response = execute(client, endpoint, provider, model, body)
         if (!response.successful) {
             return false.takeIf { clearlyUnsupported(response.errorBody, "image", "vision", "multimodal") }
         }
@@ -316,7 +316,7 @@ internal object NvidiaModelCapabilityProbe {
         provider: ProviderSetting,
         model: Model,
         body: JSONObject,
-    ): ProbeResponse? {
+    ): ProbeResponse {
         val requestBody = body.toString().toRequestBody(jsonMediaType)
         val request = Request.Builder()
             .url(endpoint)
