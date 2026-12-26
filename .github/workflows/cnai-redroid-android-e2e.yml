@@ -171,8 +171,9 @@ jobs:
             fi
             sleep 2
           done
-          # Stop any pre-existing runner-local emulator; this workflow must test Oracle only.
-          adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
+          # ADB can expose an additional emulator serial on hosted runners.
+          # Pin all Android Gradle instrumentation work to the Oracle TCP endpoint
+          # instead of rejecting a reachable target because another serial exists.
           adb disconnect >/dev/null 2>&1 || true
           adb kill-server >/dev/null 2>&1 || true
           adb start-server </dev/null
@@ -183,14 +184,15 @@ jobs:
             sleep 3
           done
           [[ "$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed | tr -d '\r')" == "1" ]]
+          echo "ANDROID_SERIAL=127.0.0.1:5555" >> "$GITHUB_ENV"
+          export ANDROID_SERIAL=127.0.0.1:5555
           adb devices -l | tee "$RUNNER_TEMP/cnai-oracle/adb-devices.txt"
-          CONNECTED_DEVICES="$(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')"
-          if [[ "$CONNECTED_DEVICES" != "127.0.0.1:5555" ]]; then
-            echo "Expected exactly one connected device (Oracle Redroid), found:"
-            printf '%s\n' "$CONNECTED_DEVICES"
+          SELECTED_STATE="$(adb -s "$ANDROID_SERIAL" get-state | tr -d '\r')"
+          if [[ "$SELECTED_STATE" != "device" ]]; then
+            echo "Oracle Redroid ADB target is not ready (state=$SELECTED_STATE)."
             exit 1
           fi
-          echo "ANDROID_SERIAL=127.0.0.1:5555" >> "$GITHUB_ENV"
+          echo "Pinned Android Gradle instrumentation to $ANDROID_SERIAL"
           ANDROID_SDK="$(adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk | tr -d '\r')"
           ANDROID_ABI="$(adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi | tr -d '\r')"
           echo "Redroid Android SDK=$ANDROID_SDK ABI=$ANDROID_ABI"
