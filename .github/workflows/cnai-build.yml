@@ -84,6 +84,11 @@ jobs:
           python3 scripts/rename_cn.py --apply
           git add -A
           python3 scripts/rename_cn.py --verify
+          if ! git diff --cached --quiet; then
+            echo "::error::The pull request omitted files changed by the global CN migration."
+            git diff --cached --stat
+            exit 1
+          fi
 
       - name: Restore cached Ubuntu ARM64 desktop rootfs
         if: steps.prepare.outputs.skip_build != 'true'
