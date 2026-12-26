@@ -96,7 +96,7 @@ jobs:
           ABI="$(adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi | tr -d '\r')"
           ABILIST="$(adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abilist | tr -d '\r')"
           printf 'ANDROID_RELEASE=%s\\nANDROID_SDK=%s\\nANDROID_ABI=%s\\nANDROID_ABILIST=%s\\n' "$RELEASE" "$SDK" "$ABI" "$ABILIST" | tee "$REPORT/android-info.txt"
-          [[ "$SDK" == "32" ]]
+          [[ "$SDK" == "31" ]]
           [[ "$ABI" == "arm64-v8a" ]]
           echo "=== Verify Magisk root ==="
           adb -s 127.0.0.1:5555 shell 'magisk -v; su -c id' 2>&1 | tee "$REPORT/magisk-root.txt"
