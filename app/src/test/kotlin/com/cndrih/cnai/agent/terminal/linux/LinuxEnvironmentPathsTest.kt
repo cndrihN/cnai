@@ -1,6 +1,7 @@
 package com.cndrih.cnai.agent.terminal.linux
 
 import org.junit.Assert.assertEquals
+import com.cndrih.cnai.core.CnNamingCompatibility
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -62,6 +63,6 @@ class LinuxEnvironmentPathsTest {
     @Test
     fun newInstallMarkerUsesCnNamespaceAndKeepsLegacyCompatibility() {
         assertEquals(".cnai-environment-ready", LinuxEnvironmentPaths.READY_MARKER)
-        assertTrue(LinuxEnvironmentPaths.READY_MARKERS.contains(".cn-environment-ready"))
+        assertTrue(LinuxEnvironmentPaths.READY_MARKERS.contains(CnNamingCompatibility.legacyEnvironmentReadyMarker))
     }
 }
