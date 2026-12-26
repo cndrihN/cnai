@@ -46,13 +46,32 @@ jobs:
           (( ORACLE_PORT > 0 && ORACLE_PORT < 65536 )) || { echo "CN_ORACLE_PORT is out of range"; exit 1; }
           mkdir -p "$RUNNER_TEMP/cnai-oracle-audit"
           KEY="$RUNNER_TEMP/cnai-oracle-audit/oracle.key"
-          printf '%s\\n' "$ORACLE_PRIVATE_KEY" > "$KEY"
-          chmod 600 "$KEY"
-          if ! ssh-keygen -y -f "$KEY" >/dev/null 2>&1; then
-            echo "The private-key secret is not a directly usable OpenSSH/PEM private key."
-            exit 1
+          RAW="$RUNNER_TEMP/cnai-oracle-audit/oracle-key.raw"
+          ESCAPED="$RUNNER_TEMP/cnai-oracle-audit/oracle-key.escaped"
+          DECODED="$RUNNER_TEMP/cnai-oracle-audit/oracle-key.base64"
+          printf '%s' "$ORACLE_PRIVATE_KEY" > "$RAW"
+          chmod 600 "$RAW"
+          if ! ssh-keygen -y -f "$RAW" >/dev/null 2>&1; then
+            python3 - "$RAW" "$ESCAPED" <<'PY'
+          import pathlib
+          import sys
+          raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          raw = raw.strip().strip('"').replace("\\r\\n", "\\n").replace("\\n", "\\n").replace("\\r", "")
+          pathlib.Path(sys.argv[2]).write_text(raw + "\\n", encoding="utf-8")
+          PY
+            if ssh-keygen -y -f "$ESCAPED" >/dev/null 2>&1; then
+              cp "$ESCAPED" "$RAW"
+            elif base64 --decode "$RAW" > "$DECODED" 2>/dev/null && ssh-keygen -y -f "$DECODED" >/dev/null 2>&1; then
+              cp "$DECODED" "$RAW"
+            else
+              echo "Private-key secret is neither raw, escaped-newline, nor base64-wrapped SSH/PEM format."
+              exit 1
+            fi
           fi
-          echo "All four Oracle secrets are present; the SSH key parses successfully." >> "$GITHUB_STEP_SUMMARY"
+          cp "$RAW" "$KEY"
+          chmod 600 "$KEY"
+          ssh-keygen -y -f "$KEY" >/dev/null 2>&1
+          echo "All four Oracle secrets are present; a supported SSH key format parsed successfully." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run read-only remote hardware, storage, KVM and Ollama audit
         shell: bash
