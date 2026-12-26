@@ -233,6 +233,8 @@ def rewrite_tracked_contents() -> int:
 def build_native_pty() -> None:
     source = ROOT / "app/src/main/cpp/cn_pty.c"
     output = ROOT / "app/src/main/jniLibs/arm64-v8a/libcn_pty.so"
+    if output.is_file() and not has_legacy_bytes(output.read_bytes()):
+        return
     versions_file = ROOT / "gradle/libs.versions.toml"
     version_match = re.search(
         r'(?m)^ndk\s*=\s*"([^"]+)"',
