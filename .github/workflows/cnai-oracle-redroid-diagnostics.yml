@@ -1,0 +1,114 @@
+name: CNAI - Oracle Redroid diagnostics
+
+on:
+  push:
+    branches: [ops/oracle-vm-preflight]
+    paths:
+      - ".github/workflows/cnai-oracle-redroid-diagnostics.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnai-oracle-redroid-diagnostics
+  cancel-in-progress: true
+
+jobs:
+  inspect-redroid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Prepare Oracle SSH key
+        shell: bash
+        env:
+          ORACLE_PRIVATE_KEY: ${{ secrets.CN_ORACLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          set +x
+          mkdir -p "$RUNNER_TEMP/cnai-oracle"
+          RAW="$RUNNER_TEMP/cnai-oracle/key.raw"
+          KEY="$RUNNER_TEMP/cnai-oracle/key"
+          ESCAPED="$RUNNER_TEMP/cnai-oracle/key.escaped"
+          DECODED="$RUNNER_TEMP/cnai-oracle/key.base64"
+          printf '%s' "$ORACLE_PRIVATE_KEY" > "$RAW"
+          chmod 600 "$RAW"
+          if ! ssh-keygen -y -f "$RAW" >/dev/null 2>&1; then
+            python3 - "$RAW" "$ESCAPED" <<'PY'
+          import pathlib, sys
+          raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          raw = raw.strip().strip('"').replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "")
+          pathlib.Path(sys.argv[2]).write_text(raw + "\n", encoding="utf-8")
+          PY
+            if ssh-keygen -y -f "$ESCAPED" >/dev/null 2>&1; then
+              cp "$ESCAPED" "$RAW"
+            elif base64 --decode "$RAW" > "$DECODED" 2>/dev/null && ssh-keygen -y -f "$DECODED" >/dev/null 2>&1; then
+              cp "$DECODED" "$RAW"
+            else
+              echo "Unsupported SSH key format."
+              exit 1
+            fi
+          fi
+          cp "$RAW" "$KEY"
+          chmod 600 "$KEY"
+          echo "SSH_KEY=$KEY" >> "$GITHUB_ENV"
+
+      - name: Inspect current Redroid container without modifying it
+        shell: bash
+        env:
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          ORACLE_USERNAME="$(printf '%s' "$ORACLE_USERNAME" | tr -d '\r\n')"
+          ORACLE_PORT="$(printf '%s' "$ORACLE_PORT" | tr -d '\r\n ')"
+          ORACLE_IP="$(printf '%s' "$ORACLE_IP" | tr -d '\r\n ')"
+          mkdir -p "$GITHUB_WORKSPACE/redroid-diagnostics"
+          cat > "$RUNNER_TEMP/cnai-oracle/diagnose.sh" <<'REMOTE'
+          set -u
+          REPORT="/var/tmp/cnai-redroid-diagnostics"
+          sudo mkdir -p "$REPORT"
+          sudo chown "$(id -u):$(id -g)" "$REPORT"
+          exec > >(tee "$REPORT/diagnostics.log") 2>&1
+          echo "=== Host and kernel ==="
+          uname -a
+          sysctl kernel.pid_max 2>/dev/null || true
+          getconf PAGE_SIZE
+          grep -Ei 'binder|ashmem' /proc/filesystems /proc/modules 2>/dev/null || true
+          ls -l /dev/binderfs /dev/ashmem 2>/dev/null || true
+          echo "=== Docker container state ==="
+          sudo docker ps -a --no-trunc
+          sudo docker inspect cnai-redroid-e2e --format 'State={{json .State}} Restart={{.HostConfig.RestartPolicy.Name}} Ports={{json .NetworkSettings.Ports}}' 2>&1 || true
+          echo "=== Container logs ==="
+          sudo docker logs --tail 600 cnai-redroid-e2e 2>&1 || true
+          echo "=== Devices and processes in container ==="
+          sudo docker exec cnai-redroid-e2e sh -c 'id; ls -l /dev/binder* /dev/ashmem 2>&1; ps -A | head -80' 2>&1 || true
+          echo "=== Host kernel messages ==="
+          sudo dmesg -T | tail -200 2>&1 || true
+          echo "=== Listening ADB port ==="
+          sudo ss -lntp 2>&1 | grep -E '(:5555|State)' || true
+          echo "=== ADB result ==="
+          adb start-server
+          adb connect 127.0.0.1:5555 2>&1 || true
+          adb devices -l 2>&1 || true
+          adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>&1 || true
+          adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk 2>&1 || true
+          echo "=== End diagnostics ==="
+          REMOTE
+          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP" 'bash -s' < "$RUNNER_TEMP/cnai-oracle/diagnose.sh"
+          scp -i "$SSH_KEY" -P "$ORACLE_PORT" -r \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP:/var/tmp/cnai-redroid-diagnostics/." \
+            "$GITHUB_WORKSPACE/redroid-diagnostics/"
+
+      - name: Upload Redroid diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CNAI-Oracle-Redroid-Diagnostics
+          path: redroid-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
