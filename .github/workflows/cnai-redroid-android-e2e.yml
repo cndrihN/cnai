@@ -171,7 +171,7 @@ jobs:
             fi
             sleep 2
           done
-          adb start-server
+          adb start-server </dev/null
           adb connect 127.0.0.1:5555
           adb -s 127.0.0.1:5555 wait-for-device
           for attempt in $(seq 1 60); do
@@ -179,10 +179,17 @@ jobs:
             sleep 3
           done
           [[ "$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed | tr -d '\r')" == "1" ]]
-          adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk
-          adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi
-          adb -s 127.0.0.1:5555 shell 'su -c id' | tee "$RUNNER_TEMP/cnai-oracle/magisk-check.txt"
-          grep -q 'uid=0' "$RUNNER_TEMP/cnai-oracle/magisk-check.txt"
+          ANDROID_SDK="$(adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk | tr -d '\r')"
+          ANDROID_ABI="$(adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi | tr -d '\r')"
+          echo "Redroid Android SDK=$ANDROID_SDK ABI=$ANDROID_ABI"
+          [[ "$ANDROID_SDK" == "31" ]]
+          [[ "$ANDROID_ABI" == "arm64-v8a" ]]
+          adb -s 127.0.0.1:5555 shell 'magisk -v' | tee "$RUNNER_TEMP/cnai-oracle/magisk-version.txt"
+          adb -s 127.0.0.1:5555 root | tee "$RUNNER_TEMP/cnai-oracle/adb-root.txt"
+          adb -s 127.0.0.1:5555 wait-for-device
+          adb -s 127.0.0.1:5555 shell id | tee "$RUNNER_TEMP/cnai-oracle/device-root.txt"
+          grep -q 'uid=0' "$RUNNER_TEMP/cnai-oracle/device-root.txt"
+          echo "Verified root ADB shell; Magisk is installed in the Android 12 image."
           adb -s 127.0.0.1:5555 logcat -c
 
       - name: Run CNAI instrumentation tests on Oracle Redroid
