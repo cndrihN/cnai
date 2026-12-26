@@ -117,10 +117,15 @@ jobs:
           echo "LIVE_ADB_AND_MAGISK_VERIFICATION_OK"
           tar -czf /var/tmp/cnai-redroid-live-check.tar.gz -C "$REPORT" .
           REMOTE
+          scp -i "$SSH_KEY" -P "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$RUNNER_TEMP/cnai-oracle/live-check.sh" \
+            "$ORACLE_USERNAME@$ORACLE_IP:/var/tmp/cnai-oracle-live-check.sh"
           ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
             -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 \
             -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            "$ORACLE_USERNAME@$ORACLE_IP" 'bash -s' < "$RUNNER_TEMP/cnai-oracle/live-check.sh" | tee "$GITHUB_WORKSPACE/redroid-live-check/verification.txt"
+            "$ORACLE_USERNAME@$ORACLE_IP" 'bash /var/tmp/cnai-oracle-live-check.sh </dev/null' | tee "$GITHUB_WORKSPACE/redroid-live-check/verification.txt"
 
           scp -i "$SSH_KEY" -P "$ORACLE_PORT" \
             -o BatchMode=yes -o ConnectTimeout=15 \
