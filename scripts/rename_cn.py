@@ -208,7 +208,18 @@ def rename_tracked_paths() -> int:
 def rewrite_tracked_contents() -> int:
     changed_count = 0
     for path in tracked_working_paths():
-        if path.is_symlink() or not path.is_file():
+        if path.is_symlink():
+            old_target = os.readlink(path)
+            new_target = transform_text(old_target)
+            if new_target != old_target:
+                temporary = path.with_name(path.name + ".cn-migrating")
+                if temporary.exists() or temporary.is_symlink():
+                    temporary.unlink()
+                temporary.symlink_to(new_target)
+                temporary.replace(path)
+                changed_count += 1
+            continue
+        if not path.is_file():
             continue
         data = path.read_bytes()
         if is_archive_name(path.name):
@@ -307,7 +318,12 @@ def verify() -> None:
             errors.append(f"legacy token in tracked path: {name}")
             continue
         path = ROOT / name
-        if not path.exists() or path.is_symlink() or not path.is_file():
+        if path.is_symlink():
+            target = os.readlink(path)
+            if contains_legacy_token(target):
+                errors.append(f"legacy token in symlink target: {name} -> {target}")
+            continue
+        if not path.exists() or not path.is_file():
             continue
         data = path.read_bytes()
         if is_archive_name(name):
