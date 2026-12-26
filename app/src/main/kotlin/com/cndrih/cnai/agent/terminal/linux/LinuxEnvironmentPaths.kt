@@ -12,9 +12,13 @@ import com.cndrih.cnai.agent.terminal.TerminalPrivateStorage
 internal object LinuxEnvironmentPaths {
     const val READY_MARKER = ".cnai-environment-ready"
     val LEGACY_READY_MARKER = CnNamingCompatibility.legacyEnvironmentReadyMarker
+    val LEGACY_READY_MARKERS: List<String> = listOf(
+        LEGACY_READY_MARKER,
+        CnNamingCompatibility.legacyCnEnvironmentReadyMarker,
+    )
     val READY_MARKERS: List<String> = listOf(
         READY_MARKER,
-        LEGACY_READY_MARKER,
+        *LEGACY_READY_MARKERS.toTypedArray(),
         UbuntuEnvironmentPaths.READY_MARKER,
     )
 
