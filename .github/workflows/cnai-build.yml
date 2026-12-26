@@ -241,7 +241,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$SOURCE_DIR"
-          ./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest
+          bash scripts/gradle-retry.sh ./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest
 
       - name: Build Debug APK (unit tests skipped)
         if: steps.prepare.outputs.skip_build != 'true'
@@ -295,7 +295,7 @@ jobs:
 
           # Lint is intentionally excluded from the build pipeline.
           # The full unit test suite runs in the preceding required CI step.
-          ./gradlew "${COMMON_ARGS[@]}" \
+          bash scripts/gradle-retry.sh ./gradlew "${COMMON_ARGS[@]}" \
             :app:assembleDebug
 
           test -s app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs
@@ -316,7 +316,7 @@ jobs:
           VERSION_NAME="1.0"
           VERSION_CODE="$((2026122300 + GITHUB_RUN_NUMBER))"
           BUILD_METADATA="${CNAI_IMPORT_COMMIT:0:7}"
-          if ./gradlew --no-daemon --no-configuration-cache \
+          if bash scripts/gradle-retry.sh ./gradlew --no-daemon --no-configuration-cache \
             "-Pcnai.versionName=$VERSION_NAME" \
             "-Pcnai.versionCode=$VERSION_CODE" \
             "-Pcnai.buildMetadata=$BUILD_METADATA" \
