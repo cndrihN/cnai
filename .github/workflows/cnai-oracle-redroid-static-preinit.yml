@@ -80,19 +80,32 @@ jobs:
             ls -l "/dev/binderfs/$node"
           done
 
-          echo "=== Pull a small static ARM64 BusyBox helper ==="
-          sudo docker pull busybox:1.37.0
-          TEMP_CONTAINER="$(sudo docker create busybox:1.37.0)"
-          sudo docker cp "$TEMP_CONTAINER:/bin/busybox" "$BASE/busybox-static"
-          sudo docker rm "$TEMP_CONTAINER" >/dev/null
-          sudo chmod 755 "$BASE/busybox-static"
+          echo "=== Install a static ARM64 BusyBox helper on Oracle ==="
+          if ! command -v busybox >/dev/null 2>&1 || readelf -l "$(command -v busybox)" 2>/dev/null | grep -q 'Requesting program interpreter'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends busybox-static
+          fi
+          BUSYBOX="$(command -v busybox)"
+          test -n "$BUSYBOX"
+          if readelf -l "$BUSYBOX" 2>/dev/null | grep -q 'Requesting program interpreter'; then
+            echo "The installed BusyBox is not static; refusing to use it in Android's pre-init namespace."
+            exit 1
+          fi
+          sudo install -m 0755 "$BUSYBOX" "$BASE/busybox-static"
           file "$BASE/busybox-static" || true
+          if readelf -l "$BASE/busybox-static" 2>/dev/null | grep -q 'Requesting program interpreter'; then
+            echo "Static BusyBox unexpectedly has a dynamic interpreter."
+            exit 1
+          fi
 
-          echo "=== Test BinderFS character opens inside an ordinary privileged container ==="
-          sudo docker run --rm --privileged \
-            --mount type=bind,source=/dev/binderfs,target=/dev/binderfs,bind-propagation=rshared \
-            --entrypoint /bin/busybox busybox:1.37.0 \
-            sh -c 'set -eu; ls -l /dev/binderfs; for node in binder hwbinder vndbinder; do echo "OPEN_PROBE:$node"; ( : 3<> "/dev/binderfs/$node" ); echo "BINDERFS_OPEN_OK:$node"; done'
+          echo "=== Confirm host BinderFS nodes remain openable ==="
+          sudo python3 - <<'PY'
+          import os
+          for path in ("/dev/binderfs/binder", "/dev/binderfs/hwbinder", "/dev/binderfs/vndbinder"):
+              fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+              os.close(fd)
+              print("HOST_BINDER_OPEN_OK", path)
+          PY
 
           echo "=== Create static pre-init wrapper ==="
           cat > "$BASE/preinit.sh" <<'SH'
