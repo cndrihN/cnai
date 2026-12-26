@@ -3,6 +3,7 @@ package com.cndrih.cnai.agent.terminal
 import com.cndrih.cnai.core.logFailure
 
 import com.cndrih.cnai.core.AgentLogger
+import com.cndrih.cnai.core.CnNamingCompatibility
 
 import android.content.Context
 import java.io.File
@@ -366,8 +367,231 @@ internal class DetachedTaskSupervisor(
     private fun aliveCheckFunction(): String =
         "cn_alive() { " +
             "if [ -d /proc ]; then " +
-                "[ -d /proc/\$1 ] && " +
-                "tr '\\000' '\\n' < /proc/\$1/environ 2>/dev/null | grep -Fqx \"\$2\"; " +
+                "[ -d /proc/\$1 ] && [ -r /proc/\$1/environ ] || return 1; " +
+                "tr '\\000' '\\n' < /proc/\$1/environ 2>/dev/null | grep -Fqx \"\$2\" && return 0; " +
+                "cn_legacy_owner=${shellQuote(CnNamingCompatibility.legacyProcessOwnerEnv)}=\${'
+
+    private fun ownerProof(task: DetachedTask): String = "$CN_PROCESS_OWNER_ENV=${task.token}"
+
+    /** 普通守护任务保留完整宿主壳和 tracer；guest 内不能再次脱离 PRoot 的生命周期。 */
+    private fun startUserDaemon(id: String, token: String, command: String, cwd: String, environment: TerminalEnvironment): DaemonStartResult {
+        val workspace = if (environment.isLinux || daemonDir == DEFAULT_DAEMON_DIR) TerminalRuntime.userWorkspacePath else File(daemonDir).parent!!
+        val hostDir = if (environment.isLinux || daemonDir == DEFAULT_DAEMON_DIR) File(workspace, "daemon") else File(daemonDir)
+        if (!hostDir.mkdirs() && !hostDir.isDirectory) return DaemonStartResult.Failed("WORKSPACE_UNAVAILABLE", "工作目录不可访问")
+        val pidFile = File(hostDir, "$id.pid")
+        val logFile = File(hostDir, "$id.log")
+        val commandBody = "exec sh -c ${shellQuote(command)}"
+        val payload = if (environment.isLinux) {
+            val rootfs = rootfsPath(environment)
+            if (!LinuxEnvironmentPaths.rootfsReady(rootfs)) return DaemonStartResult.Failed("LINUX_ENVIRONMENT_NOT_READY", "Linux 环境尚未安装")
+            if (!ProotCommandBuilder.available()) return DaemonStartResult.Failed("PROOT_UNAVAILABLE", "当前设备没有可用的免 Root Linux 运行组件")
+            ProotCommandBuilder.payload(requireNotNull(rootfs), "cd ${shellQuote(cwd)} && $commandBody", linuxSharedMountsProvider(), workspace = workspace)
+        } else "cd ${shellQuote(cwd)} && $commandBody"
+        val lease = "daemon:$id"
+        val stopped = java.util.concurrent.atomic.AtomicBoolean(false)
+        val launchLock = Any()
+        // 停止先标记意图，再等启动临界区结束；记录建立前的停止不会被丢弃。
+        return synchronized(launchLock) {
+            if (!acquireUserLease(lease) {
+                    stopped.set(true)
+                    synchronized(launchLock) { stop(id) }
+                }) return@synchronized DaemonStartResult.Failed("BACKGROUND_START_NOT_ALLOWED", "请返回 Cn 后重新启动后台任务")
+            if (stopped.get()) {
+                releaseUserLease(lease)
+                return@synchronized DaemonStartResult.Failed("TASK_CANCELLED", "后台任务已取消")
+            }
+            val script = "printf '%s\\n' \"${'$'}${'$'}\" > ${shellQuote(pidFile.absolutePath)}; $payload"
+            val launcher = "if command -v setsid >/dev/null 2>&1; then exec setsid -w sh -c ${shellQuote(script)}; else exec sh -c ${shellQuote(script)}; fi"
+            val process = try {
+                ProcessBuilder("sh", "-c", launcher).apply {
+                    environment()[CN_PROCESS_OWNER_ENV] = token
+                    if (environment == TerminalEnvironment.ANDROID) environment()["HOME"] = workspace
+                    redirectInput(File("/dev/null"))
+                    redirectOutput(logFile)
+                    redirectErrorStream(true)
+                }.start()
+            } catch (_: java.io.IOException) {
+                releaseUserLease(lease)
+                return@synchronized DaemonStartResult.Failed("PROCESS_START_FAILED", "无法启动后台任务")
+            }
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+            while (pidFile.length() == 0L && process.isAlive && System.nanoTime() < deadline) Thread.sleep(10)
+            val pid = if (pidFile.isFile) pidFile.readText().trim().toLongOrNull() else null
+            if (pid == null || pid <= 1) {
+                process.destroyForcibly()
+                releaseUserLease(lease)
+                return@synchronized DaemonStartResult.Failed("PROCESS_START_FAILED", "后台任务未完成启动")
+            }
+            val task = DetachedTask(id, pid, token, command, cwd, "user", environment,
+                if (environment.isLinux) "$LINUX_DAEMON_DIR/$id.log" else logFile.absolutePath,
+                System.currentTimeMillis(), if (environment.isLinux) LinuxExecutionBackend.PROOT else LinuxExecutionBackend.CHROOT, workspace)
+            USER_WAITERS.add(id)
+            if (!synchronized(RECORDS_LOCK) { saveTasksLocked(loadTasksLocked() + task) }) {
+                USER_WAITERS.remove(id)
+                stopTaskProcess(task)
+                process.destroyForcibly()
+                releaseUserLease(lease)
+                return@synchronized DaemonStartResult.Failed("RECORDS_WRITE_FAILED", "无法保存后台任务，请检查内部存储")
+            }
+            thread(name = "cn-daemon-wait", isDaemon = true) {
+                try { process.waitFor() } finally {
+                    USER_WAITERS.remove(id)
+                    releaseUserLease(lease)
+                }
+            }
+            if (stopped.get()) {
+                stop(id)
+                DaemonStartResult.Failed("TASK_CANCELLED", "后台任务已取消")
+            } else DaemonStartResult.Started(task)
+        }
+    }
+
+    /** App 进程重建后只认领已确认归属的普通任务，避免后台 tracer 失去通知和停止入口。 */
+    private fun adoptUserTask(task: DetachedTask): Boolean {
+        if (!USER_WAITERS.add(task.id)) return true
+        val lease = "daemon:${task.id}"
+        val stopped = java.util.concurrent.atomic.AtomicBoolean(false)
+        if (!acquireUserLease(lease) { stopped.set(true); stop(task.id) }) {
+            USER_WAITERS.remove(task.id)
+            return !stop(task.id)
+        }
+        thread(name = "cn-daemon-adopt", isDaemon = true) {
+            try {
+                while (!stopped.get()) {
+                    val result = runOneShotShell(
+                        processSupervisor = oneShotSupervisor, identity = "user",
+                        command = aliveCheckFunction() + "\nif cn_alive ${task.pid} ${shellQuote(ownerProof(task))}; then echo alive; else echo exited; fi",
+                        timeoutSeconds = 5,
+                    )
+                    if (result.exitCode == 0 && result.output.decodeToString().trim() == "exited") break
+                    Thread.sleep(2_000)
+                }
+            } finally {
+                USER_WAITERS.remove(task.id)
+                releaseUserLease(lease)
+            }
+        }
+        return !stopped.get()
+    }
+
+    /**
+     * 裸启动器：不经过 [ShellProcessSupervisor] 的托管壳（壳的 wait 与退出清理正是守护任务要逃离的回收语义），
+     * 只做启动、输出收集与超时防御。Linux 环境仍复用同一套 unshare + chroot 包装。
+     */
+    private fun launchRaw(
+        identity: String,
+        environment: TerminalEnvironment,
+        script: String,
+        timeoutSeconds: Long,
+    ): OneShotShellResult {
+        val payload = when (environment) {
+            TerminalEnvironment.ANDROID -> oneShotSupervisor.buildAndroidPayload(identity, script)
+            else -> {
+                val rootfs = rootfsPath(environment)
+                    ?: return OneShotShellResult(-1, ByteArray(0), "Linux rootfs 未配置".toByteArray())
+                oneShotSupervisor.buildLinuxPayload(rootfs, script, linuxSharedMountsProvider())
+            }
+        }
+        val process = runCatching {
+            val builder = if (identity == "root") {
+                ProcessBuilder("su", "-c", payload)
+            } else {
+                ProcessBuilder("sh", "-c", payload)
+            }
+            builder.redirectErrorStream(true).start()
+        }.getOrElse {
+            return OneShotShellResult(-1, ByteArray(0), (it.message ?: "无法启动进程").toByteArray())
+        }
+        val output = ByteArrayOutputCollector()
+        val reader = thread(name = "agent-daemon-launch-reader", isDaemon = true) {
+            process.inputStream.use { input -> output.readFrom(input) }
+        }
+        val finished = runCatching { process.waitFor(timeoutSeconds, TimeUnit.SECONDS) }.getOrDefault(false)
+        if (!finished) {
+            runCatching { process.destroyForcibly() }.logFailure("DetachedTaskSupervisor", "process.destroyForcibly()")
+            runCatching { reader.join(500) }.logFailure("DetachedTaskSupervisor", "reader.join(500)")
+            return OneShotShellResult(-2, output.bytes(), "命令执行超时".toByteArray())
+        }
+        runCatching { reader.join(500) }.logFailure("DetachedTaskSupervisor", "reader.join(500)")
+        return OneShotShellResult(process.exitValue(), output.bytes(), ByteArray(0))
+    }
+
+    private fun wireDaemonDir(environment: TerminalEnvironment): String =
+        if (environment.isLinux) LINUX_DAEMON_DIR else daemonDir
+
+    /**
+     * Linux 任务的 /workspace 是宿主工作目录的 bind 视图，日志与 pid 文件的物理位置仍在宿主。
+     * 读写一律走宿主路径，避免为读日志专门进入 chroot。
+     */
+    internal fun hostDaemonPath(task: DetachedTask, wirePath: String): String =
+        if (task.environment.isLinux && wirePath.startsWith(LINUX_DAEMON_DIR)) {
+            (task.hostWorkspace?.let { "$it/daemon" } ?: DEFAULT_DAEMON_DIR) + wirePath.removePrefix(LINUX_DAEMON_DIR)
+        } else {
+            wirePath
+        }
+
+    private fun rootfsPath(environment: TerminalEnvironment): String? =
+        linuxRootfsPathProvider?.invoke(environment) ?: linuxRootfsPath
+
+    private fun pruneExitedRecords(statuses: List<DetachedTaskStatus>) {
+        val excess = statuses.size - MAX_RETAINED_RECORDS
+        if (excess <= 0) return
+        val victims = statuses
+            .filter { !it.running && (!it.task.commandTask || it.task.completionNotified) }
+            .sortedBy { it.task.startedAt }
+            .take(excess)
+        if (victims.isEmpty()) return
+        victims.groupBy { it.task.identity }.forEach { (identity, group) ->
+            val removeScript = group.joinToString("\n") {
+                "rm -f ${shellQuote(hostDaemonPath(it.task, it.task.logPath))} " +
+                    shellQuote(hostDaemonPath(it.task, it.task.logPath.removeSuffix(".log") + ".pid")) + " " +
+                    shellQuote(hostDaemonPath(it.task, it.task.logPath.removeSuffix(".log") + ".exit"))
+            }
+            runOneShotShell(
+                processSupervisor = oneShotSupervisor,
+                identity = identity,
+                command = removeScript,
+                timeoutSeconds = 10,
+            )
+        }
+        val victimIds = victims.mapTo(mutableSetOf()) { it.task.id }
+        synchronized(RECORDS_LOCK) {
+            saveTasksLocked(loadTasksLocked().filterNot { it.id in victimIds })
+        }
+    }
+
+    private fun loadTasksLocked(): MutableList<DetachedTask> {
+        if (!recordsFile.exists()) return mutableListOf()
+        return runCatching {
+            val array = JSONArray(recordsFile.readText())
+            (0 until array.length()).mapTo(mutableListOf()) { index ->
+                array.getJSONObject(index).toDetachedTask()
+            }
+        }.getOrElse {
+            logger.warn("Agent terminal daemon records corrupted, resetting")
+            mutableListOf()
+        }
+    }
+
+    private fun saveTasksLocked(tasks: List<DetachedTask>): Boolean =
+        runCatching {
+            recordsFile.parentFile?.mkdirs()
+            val array = JSONArray()
+            tasks.forEach { array.put(it.toRecordJson()) }
+            val tmp = File(recordsFile.parentFile, recordsFile.name + ".tmp")
+            tmp.writeText(array.toString())
+            if (!tmp.renameTo(recordsFile)) {
+                recordsFile.writeText(array.toString())
+            }
+            true
+        }.getOrElse {
+            logger.warn("Agent terminal daemon records save failed")
+            false
+        }
+
+}
+}{2#*=}; " +
+                "tr '\\000' '\\n' < /proc/\$1/environ 2>/dev/null | grep -Fqx \"\$cn_legacy_owner\"; " +
             "else kill -0 \"\$1\" 2>/dev/null; fi; " +
             "}"
 
