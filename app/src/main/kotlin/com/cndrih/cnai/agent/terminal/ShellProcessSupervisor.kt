@@ -283,13 +283,7 @@ internal class ShellProcessSupervisor(
         } else {
             ash
         }
-        val workspaceMigration = if (identity == "root") {
-            "if [ -d ${shellQuote(TerminalRuntime.legacyRootWorkspacePath)} ] && " +
-                "[ ! -e ${shellQuote(TerminalRuntime.ROOT_WORKSPACE_PATH)} ]; then " +
-                "\"${'$'}cn_busybox\" mv ${shellQuote(TerminalRuntime.legacyRootWorkspacePath)} " +
-                "${shellQuote(TerminalRuntime.ROOT_WORKSPACE_PATH)} 2>/dev/null || true; fi; "
-        } else ""
-        return "$discovery; $workspaceMigration" +
+        return "$discovery; " +
             "if [ -n \"${'$'}cn_busybox\" ]; then " +
             "export CN_BUSYBOX=\"${'$'}cn_busybox\"; " +
             "$busyBoxShell; " +
@@ -363,17 +357,6 @@ internal class ShellProcessSupervisor(
             interactivePty = interactivePty,
             nativeDirectory = nativeDirectory,
         )
-        val readyMarkerCondition = LinuxEnvironmentPaths.READY_MARKERS.joinToString(" || ") {
-            "[ -f \"${'cn_rootfs/$it\" ]"
-        }
-        val readyMarkerGuard =
-            "if ! ( $readyMarkerCondition ); then " +
-                "echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; fi; "
-}cn_rootfs/$it\" ]"
-        }
-        val readyMarkerGuard =
-            "if ! ( $readyMarkerCondition ); then " +
-                "echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; fi; "
         val prootFallbackGuard = """
             cn_has_busybox_applet() {
               cn_wanted=¤1
