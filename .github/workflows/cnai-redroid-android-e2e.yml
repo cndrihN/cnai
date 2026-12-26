@@ -1,0 +1,235 @@
+name: CNAI - Oracle Redroid ARM64 E2E
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/libs.versions.toml"
+      - ".github/ubuntu/**"
+      - ".github/workflows/cnai-redroid-android-e2e.yml"
+      - "scripts/validate-ubuntu-rootfs.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnai-redroid-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  redroid-linux-nvidia-e2e:
+    name: Oracle ARM64 ReDroid Linux and NVIDIA E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Configure Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: false
+
+      - name: Configure Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ""
+
+      - name: Install Android SDK and NDK used by CNAI
+        run: sdkmanager --channel=3 "platforms;android-37.2" "ndk;30.0.16248370"
+
+      - name: Restore cached Ubuntu ARM64 desktop rootfs
+        id: ubuntu-rootfs-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: app/src/ubuntu/assets/ubuntu
+          key: cnai-ubuntu-rootfs-26.04.1-${{ hashFiles('.github/ubuntu/**') }}
+
+      - name: Validate cached Ubuntu rootfs
+        id: ubuntu-rootfs-check
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOTFS_DIR="$GITHUB_WORKSPACE/app/src/ubuntu/assets/ubuntu"
+          ARCHIVE="ubuntu-26.04.1-arm64-rootfs.tar.gz"
+          if [[ -s "$ROOTFS_DIR/$ARCHIVE" && -s "$ROOTFS_DIR/$ARCHIVE.sha256" ]] && \
+             (cd "$ROOTFS_DIR" && sha256sum --status --check "$ARCHIVE.sha256"); then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            rm -rf "$ROOTFS_DIR"
+            mkdir -p "$ROOTFS_DIR"
+          fi
+
+      - name: Enable ARM64 rootfs container builds
+        if: steps.ubuntu-rootfs-check.outputs.valid != 'true'
+        uses: docker/setup-qemu-action@v4
+
+      - name: Build Ubuntu ARM64 rootfs when cache is absent
+        if: steps.ubuntu-rootfs-check.outputs.valid != 'true'
+        run: |
+          set -euo pipefail
+          docker buildx create --name cnai-redroid-rootfs-builder --use
+          docker buildx build --platform linux/arm64 --load \
+            --tag cnai-ubuntu-rootfs:26.04.1 \
+            --file .github/ubuntu/Dockerfile .github/ubuntu
+          CONTAINER_ID="$(docker create cnai-ubuntu-rootfs:26.04.1)"
+          docker export "$CONTAINER_ID" | gzip -1 \
+            > app/src/ubuntu/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
+          docker rm "$CONTAINER_ID" >/dev/null
+          (cd app/src/ubuntu/assets/ubuntu && \
+            sha256sum ubuntu-26.04.1-arm64-rootfs.tar.gz \
+              > ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256)
+
+      - name: Verify and stage embedded Ubuntu asset
+        run: |
+          set -euo pipefail
+          ROOTFS_DIR="$GITHUB_WORKSPACE/app/src/ubuntu/assets/ubuntu"
+          TARGET_DIR="$GITHUB_WORKSPACE/app/src/main/assets/ubuntu"
+          ARCHIVE="ubuntu-26.04.1-arm64-rootfs.tar.gz"
+          APK_ASSET="ubuntu-26.04.1-arm64-rootfs.rootfs"
+          test -s "$ROOTFS_DIR/$ARCHIVE"
+          (cd "$ROOTFS_DIR" && sha256sum --check "$ARCHIVE.sha256")
+          mkdir -p "$TARGET_DIR"
+          install -m 0644 "$ROOTFS_DIR/$ARCHIVE" "$TARGET_DIR/$APK_ASSET"
+          cmp "$ROOTFS_DIR/$ARCHIVE" "$TARGET_DIR/$APK_ASSET"
+          (cd "$TARGET_DIR" && sha256sum "$APK_ASSET" > "$APK_ASSET.sha256")
+          (cd "$TARGET_DIR" && sha256sum --check "$APK_ASSET.sha256")
+          python3 scripts/validate-ubuntu-rootfs.py "$TARGET_DIR/$APK_ASSET"
+
+      - name: Prepare Oracle SSH key and private ADB tunnel
+        shell: bash
+        env:
+          ORACLE_PRIVATE_KEY: ${{ secrets.CN_ORACLE_PRIVATE_KEY }}
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          set +x
+          [[ -n "$ORACLE_PRIVATE_KEY" && -n "$ORACLE_USERNAME" && -n "$ORACLE_PORT" && -n "$ORACLE_IP" ]]
+          ORACLE_USERNAME="$(printf '%s' "$ORACLE_USERNAME" | tr -d '\r\n')"
+          ORACLE_PORT="$(printf '%s' "$ORACLE_PORT" | tr -d '\r\n ')"
+          ORACLE_IP="$(printf '%s' "$ORACLE_IP" | tr -d '\r\n ')"
+          [[ "$ORACLE_PORT" =~ ^[0-9]{1,5}$ ]]
+          mkdir -p "$RUNNER_TEMP/cnai-oracle"
+          RAW="$RUNNER_TEMP/cnai-oracle/key.raw"
+          KEY="$RUNNER_TEMP/cnai-oracle/key"
+          ESCAPED="$RUNNER_TEMP/cnai-oracle/key.escaped"
+          DECODED="$RUNNER_TEMP/cnai-oracle/key.base64"
+          printf '%s' "$ORACLE_PRIVATE_KEY" > "$RAW"
+          chmod 600 "$RAW"
+          if ! ssh-keygen -y -f "$RAW" >/dev/null 2>&1; then
+            python3 - "$RAW" "$ESCAPED" <<'PY'
+          import pathlib, sys
+          raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          raw = raw.strip().strip('"').replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "")
+          pathlib.Path(sys.argv[2]).write_text(raw + "\n", encoding="utf-8")
+          PY
+            if ssh-keygen -y -f "$ESCAPED" >/dev/null 2>&1; then
+              cp "$ESCAPED" "$RAW"
+            elif base64 --decode "$RAW" > "$DECODED" 2>/dev/null && ssh-keygen -y -f "$DECODED" >/dev/null 2>&1; then
+              cp "$DECODED" "$RAW"
+            else
+              echo "CN_ORACLE_PRIVATE_KEY is not a supported OpenSSH/PEM format."
+              exit 1
+            fi
+          fi
+          cp "$RAW" "$KEY"
+          chmod 600 "$KEY"
+          echo "SSH_KEY=$KEY" >> "$GITHUB_ENV"
+          echo "ORACLE_USERNAME=$ORACLE_USERNAME" >> "$GITHUB_ENV"
+          echo "ORACLE_PORT=$ORACLE_PORT" >> "$GITHUB_ENV"
+          echo "ORACLE_IP=$ORACLE_IP" >> "$GITHUB_ENV"
+          ssh -i "$KEY" -p "$ORACLE_PORT" -N \
+            -L 5555:127.0.0.1:5555 \
+            -o BatchMode=yes -o ExitOnForwardFailure=yes \
+            -o ConnectTimeout=15 -o ServerAliveInterval=20 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP" &
+          echo "$!" > "$RUNNER_TEMP/cnai-oracle/ssh-tunnel.pid"
+          for attempt in $(seq 1 30); do
+            if ssh -i "$KEY" -p "$ORACLE_PORT" \
+              -o BatchMode=yes -o ConnectTimeout=5 \
+              -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              "$ORACLE_USERNAME@$ORACLE_IP" \
+              "sudo docker inspect --format '{{.State.Running}}' cnai-redroid-e2e 2>/dev/null | grep -qx true"; then
+              break
+            fi
+            if [[ "$attempt" -eq 30 ]]; then
+              echo "Oracle Redroid container is not running."
+              exit 1
+            fi
+            sleep 2
+          done
+          adb start-server
+          adb connect 127.0.0.1:5555
+          adb -s 127.0.0.1:5555 wait-for-device
+          for attempt in $(seq 1 60); do
+            [[ "$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] && break
+            sleep 3
+          done
+          [[ "$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed | tr -d '\r')" == "1" ]]
+          adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk
+          adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi
+          adb -s 127.0.0.1:5555 shell 'su -c id' | tee "$RUNNER_TEMP/cnai-oracle/magisk-check.txt"
+          grep -q 'uid=0' "$RUNNER_TEMP/cnai-oracle/magisk-check.txt"
+          adb -s 127.0.0.1:5555 logcat -c
+
+      - name: Run CNAI instrumentation tests on Oracle Redroid
+        env:
+          CNAI_NVIDIA_KEY: ${{ secrets.CNAI_NVIDIA_KEY }}
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --no-configuration-cache :app:connectedDebugAndroidTest
+
+      - name: Collect Redroid screenshot, Android logs and container diagnostics
+        if: always()
+        shell: bash
+        env:
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cnai-oracle-results"
+          if adb devices | grep -q '127.0.0.1:5555.*device'; then
+            adb -s 127.0.0.1:5555 shell input keyevent 3 || true
+            sleep 2
+            adb -s 127.0.0.1:5555 exec-out screencap -p > "$RUNNER_TEMP/cnai-oracle-results/redroid-final.png" || true
+            adb -s 127.0.0.1:5555 logcat -d -v threadtime > "$RUNNER_TEMP/cnai-oracle-results/android-logcat.txt" || true
+            adb -s 127.0.0.1:5555 shell dumpsys activity activities > "$RUNNER_TEMP/cnai-oracle-results/android-activities.txt" || true
+          fi
+          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP" \
+            "sudo docker logs --tail 1500 cnai-redroid-e2e 2>&1" \
+            > "$RUNNER_TEMP/cnai-oracle-results/redroid-container.log" || true
+          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP" \
+            "df -hT /; sudo docker system df; sudo docker ps --filter name=cnai-redroid-e2e" \
+            > "$RUNNER_TEMP/cnai-oracle-results/oracle-resource-summary.txt" || true
+
+      - name: Upload CNAI instrumentation XML/HTML, screenshot and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CNAI-Oracle-Redroid-E2E-Reports
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+            ${{ runner.temp }}/cnai-oracle-results/
+          if-no-files-found: warn
+          retention-days: 14
