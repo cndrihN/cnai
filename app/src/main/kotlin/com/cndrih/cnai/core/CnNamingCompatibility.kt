@@ -17,6 +17,7 @@ internal object CnNamingCompatibility {
     val legacyLinuxNamespace: String get() = previousName
     val legacyDatabaseName: String get() = previousName + ".db"
     val legacyBackupFormat: String get() = previousName + "-backup"
+    val legacyCnBackupFormat: String get() = "cn-backup"
     val legacyEnvironmentReadyMarker: String get() = "." + previousName + "-environment-ready"
     val legacyCnEnvironmentReadyMarker: String get() = ".cn-environment-ready"
     val legacyRootWorkspacePath: String get() = "/data/local/tmp/" + previousName
