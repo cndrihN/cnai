@@ -82,9 +82,14 @@ jobs:
           echo "=== Container logs ==="
           sudo docker logs --tail 600 cnai-redroid-e2e 2>&1 || true
           echo "=== Devices and processes in container ==="
-          timeout 5s sudo docker exec -u 0 cnai-redroid-e2e sh -c 'id; ls -l /dev/binderfs /dev/binder* /dev/ashmem 2>&1; ps -A | grep -E "servicemanager|system_server|adbd" || true' 2>&1 || true
+          timeout 8s sudo docker exec -u 0 cnai-redroid-e2e sh -c 'id; echo "=== Expected Android Binder device paths ==="; for p in /dev/binder /dev/hwbinder /dev/vndbinder /dev/binder-control /dev/ashmem; do ls -l "$p" 2>&1 || true; readlink "$p" 2>/dev/null || true; done; echo "=== BinderFS nodes ==="; ls -l /dev/binderfs 2>&1 || true; echo "=== Init and Binder services ==="; ps -A | grep -E "init|servicemanager|system_server|adbd" || true; echo "=== Mounts ==="; grep -E "binder|ashmem" /proc/mounts || true' 2>&1 || true
           echo "=== Host kernel messages ==="
           sudo dmesg -T | tail -200 2>&1 || true
+          echo "=== Host Binder paths ==="
+          for p in /dev/binder /dev/hwbinder /dev/vndbinder /dev/ashmem /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder; do
+            ls -l "$p" 2>&1 || true
+            readlink "$p" 2>/dev/null || true
+          done
           echo "=== Listening ADB port ==="
           sudo ss -lntp 2>&1 | grep -E '(:5555|State)' || true
           echo "=== ADB result ==="
