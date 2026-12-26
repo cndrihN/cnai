@@ -88,10 +88,10 @@ def has_legacy_bytes(data: bytes) -> bool:
 
 def is_archive_name(name: str) -> bool:
     lower_name = name.lower()
-    return lower_name.endswith((".tgz", ".tar.gz", ".tar.xz", ".tar.bz2"))
+    return lower_name.endswith((".tgz", ".tar.gz", ".tar.xz", ".tar.bz2", ".tar"))
 
 
-def transform_archive(data: bytes) -> tuple[bytes, bool]:
+def transform_archive(data: bytes, archive_name: str) -> tuple[bytes, bool]:
     source_buffer = io.BytesIO(data)
     try:
         source = tarfile.open(fileobj=source_buffer, mode="r:*")
@@ -133,12 +133,21 @@ def transform_archive(data: bytes) -> tuple[bytes, bool]:
         return data, False
 
     output_buffer = io.BytesIO()
-    with tarfile.open(
-        fileobj=output_buffer,
-        mode="w:gz",
-        format=tarfile.PAX_FORMAT,
-        compresslevel=9,
-    ) as destination:
+    lower_name = archive_name.lower()
+    archive_mode = (
+        "w:xz" if lower_name.endswith(".tar.xz")
+        else "w:bz2" if lower_name.endswith(".tar.bz2")
+        else "w:gz" if lower_name.endswith((".tgz", ".tar.gz"))
+        else "w"
+    )
+    archive_options = {
+        "fileobj": output_buffer,
+        "mode": archive_mode,
+        "format": tarfile.PAX_FORMAT,
+    }
+    if archive_mode == "w:gz":
+        archive_options["compresslevel"] = 9
+    with tarfile.open(**archive_options) as destination:
         for member, payload in entries:
             if payload is None:
                 destination.addfile(member)
@@ -203,7 +212,7 @@ def rewrite_tracked_contents() -> int:
             continue
         data = path.read_bytes()
         if is_archive_name(path.name):
-            rewritten, changed = transform_archive(data)
+            rewritten, changed = transform_archive(data, path.name)
         elif data.startswith(ELF_MAGIC):
             rewritten = transform_elf(data)
             changed = rewritten != data
