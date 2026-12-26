@@ -412,6 +412,16 @@ class LinuxAndNvidiaEndToEndTest {
                 model = demoModel.modelId,
                 modelDisplayName = demoModel.displayName,
                 supportsToolCalling = true,
+                // Force the exact production terminal tool for this integration test.
+                // The probe above confirms this NVIDIA model accepts named tool choice.
+                extraBodyJson = JSONObject()
+                    .put(
+                        "tool_choice",
+                        JSONObject()
+                            .put("type", "function")
+                            .put("function", JSONObject().put("name", "terminal")),
+                    )
+                    .toString(),
                 systemPrompt = "You are an Android/Linux development assistant. Use available tools when asked.",
                 terminalTools = true,
                 browserTools = false,
@@ -469,7 +479,7 @@ class LinuxAndNvidiaEndToEndTest {
         )
         if (nonChatMarkers.any(id::contains)) return false
         val chatMarkers = listOf(
-            "instruct", "chat", "nemotron", "llama", "qwen", "deepseek",
+            "gpt-oss", "instruct", "chat", "nemotron", "llama", "qwen", "deepseek",
             "mistral", "mixtral", "kimi", "minimax", "gemma", "starcoder",
         )
         return chatMarkers.any(id::contains)
@@ -478,9 +488,11 @@ class LinuxAndNvidiaEndToEndTest {
     private fun nvidiaChatModelScore(modelId: String): Int {
         val id = modelId.lowercase()
         return when {
-            "nemotron" in id -> 120
-            "instruct" in id || "chat" in id -> 110
-            "llama" in id || "qwen" in id || "deepseek" in id -> 100
+            "gpt-oss" in id -> 130
+            "nemotron" in id -> 125
+            "llama" in id && "instruct" in id -> 120
+            "llama" in id || "qwen" in id || "deepseek" in id -> 110
+            "instruct" in id || "chat" in id -> 105
             "mistral" in id || "mixtral" in id -> 90
             "kimi" in id || "minimax" in id -> 80
             "gemma" in id -> 70
