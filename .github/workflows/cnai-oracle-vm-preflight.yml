@@ -1,0 +1,131 @@
+name: CNAI - Oracle VM preflight
+
+on:
+  push:
+    branches: [ops/oracle-vm-preflight]
+    paths:
+      - ".github/workflows/cnai-oracle-vm-preflight.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnai-oracle-vm-preflight
+  cancel-in-progress: true
+
+jobs:
+  oracle-vm-audit:
+    name: Read-only Oracle VM capability and storage audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate Oracle secrets without displaying their values
+        shell: bash
+        env:
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PRIVATE_KEY: ${{ secrets.CN_ORACLE_PRIVATE_KEY }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          set +x
+          missing=()
+          [[ -n "$ORACLE_USERNAME" ]] || missing+=(CN_ORACLE_USERNAME)
+          [[ -n "$ORACLE_PRIVATE_KEY" ]] || missing+=(CN_ORACLE_PRIVATE_KEY)
+          [[ -n "$ORACLE_PORT" ]] || missing+=(CN_ORACLE_PORT)
+          [[ -n "$ORACLE_IP" ]] || missing+=(CN_ORACLE_IP)
+          if (( ${#missing[@]} )); then
+            printf 'Missing required repository secrets: %s\\n' "${missing[*]}"
+            exit 1
+          fi
+          [[ "$ORACLE_PORT" =~ ^[0-9]{1,5}$ ]] || { echo "CN_ORACLE_PORT is not numeric"; exit 1; }
+          (( ORACLE_PORT > 0 && ORACLE_PORT < 65536 )) || { echo "CN_ORACLE_PORT is out of range"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/cnai-oracle-audit"
+          KEY="$RUNNER_TEMP/cnai-oracle-audit/oracle.key"
+          printf '%s\\n' "$ORACLE_PRIVATE_KEY" > "$KEY"
+          chmod 600 "$KEY"
+          if ! ssh-keygen -y -f "$KEY" >/dev/null 2>&1; then
+            echo "The private-key secret is not a directly usable OpenSSH/PEM private key."
+            exit 1
+          fi
+          echo "All four Oracle secrets are present; the SSH key parses successfully." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run read-only remote hardware, storage, KVM and Ollama audit
+        shell: bash
+        env:
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          set +x
+          KEY="$RUNNER_TEMP/cnai-oracle-audit/oracle.key"
+          cat > "$RUNNER_TEMP/cnai-oracle-audit/remote-audit.sh" <<'REMOTE'
+          set -eu
+          echo "=== OS and architecture ==="
+          uname -a
+          sed -n '1,8p' /etc/os-release 2>/dev/null || true
+          echo "=== CPU ==="
+          if command -v lscpu >/dev/null 2>&1; then lscpu | sed -n '1,18p'; fi
+          echo "=== Memory ==="
+          free -h 2>/dev/null || cat /proc/meminfo | head -8
+          echo "=== Filesystems and mounts ==="
+          df -hT
+          df -i
+          if command -v lsblk >/dev/null 2>&1; then lsblk -e7 -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS; fi
+          echo "=== Virtualization and KVM ==="
+          for f in /dev/kvm /dev/vhost-net; do
+            if [ -e "$f" ]; then ls -l "$f"; else echo "$f: unavailable"; fi
+          done
+          if command -v systemd-detect-virt >/dev/null 2>&1; then systemd-detect-virt || true; fi
+          echo "=== Privilege and system services ==="
+          id
+          if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then echo "sudo_noninteractive=yes"; else echo "sudo_noninteractive=no"; fi
+          if command -v systemctl >/dev/null 2>&1; then
+            systemctl show ollama -p LoadState -p ActiveState -p SubState -p UnitFileState -p FragmentPath 2>/dev/null || true
+          fi
+          echo "=== Ollama installation and models ==="
+          command -v ollama || true
+          if command -v ollama >/dev/null 2>&1; then
+            ollama --version 2>&1 || true
+            ollama list 2>&1 || true
+            ollama ps 2>&1 || true
+          fi
+          if command -v ps >/dev/null 2>&1; then ps -C ollama -o pid,comm,rss 2>/dev/null || true; fi
+          echo "=== Known data and model directory sizes (metadata only) ==="
+          for p in /home/* /root /root/.ollama /usr/share/ollama /var/lib/ollama /var/lib/docker /var/lib/containers /opt /srv /mnt /u01; do
+            if [ -e "$p" ]; then du -sh -- "$p" 2>/dev/null || true; fi
+          done
+          echo "=== Container runtime footprint ==="
+          if command -v docker >/dev/null 2>&1; then
+            docker ps -a --format 'table {{.Names}}\\t{{.Image}}\\t{{.Status}}' 2>&1 || true
+            docker system df 2>&1 || true
+          fi
+          if command -v podman >/dev/null 2>&1; then podman ps -a --format 'table {{.Names}}\\t{{.Image}}\\t{{.Status}}' 2>&1 || true; fi
+          echo "=== Android and emulator tooling already installed ==="
+          for c in adb emulator sdkmanager qemu-system-x86_64 qemu-system-aarch64; do command -v "$c" || true; done
+          echo "=== GPU ==="
+          if command -v nvidia-smi >/dev/null 2>&1; then nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>&1 || true; else echo "nvidia-smi: unavailable"; fi
+          echo "=== End of read-only preflight ==="
+          REMOTE
+          ssh -i "$KEY" -p "$ORACLE_PORT" \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o ServerAliveInterval=10 \
+            -o ServerAliveCountMax=2 \
+            -o StrictHostKeyChecking=no \
+            -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP" 'bash -s' \
+            < "$RUNNER_TEMP/cnai-oracle-audit/remote-audit.sh" \
+            | tee "$RUNNER_TEMP/cnai-oracle-audit/oracle-preflight.txt"
+          mkdir -p "$GITHUB_WORKSPACE/oracle-preflight"
+          cp "$RUNNER_TEMP/cnai-oracle-audit/oracle-preflight.txt" "$GITHUB_WORKSPACE/oracle-preflight/"
+
+      - name: Preserve audit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CNAI-Oracle-VM-Preflight
+          path: oracle-preflight/
+          if-no-files-found: warn
+          retention-days: 7
