@@ -372,7 +372,7 @@ def main() -> None:
         moved = rename_tracked_paths()
         rewritten = rewrite_tracked_contents()
         build_native_pty()
-        print(f"Renamed {moved} tracked path(s), rewrote {rewritten} file(s), rebuilt ARM64 PTY.")
+        print(f"Renamed {moved} tracked path(s), rewrote {rewritten} file(s), verified ARM64 PTY.")
         return
     verify()
 
