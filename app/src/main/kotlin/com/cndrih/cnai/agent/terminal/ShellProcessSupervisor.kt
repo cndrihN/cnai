@@ -199,7 +199,7 @@ internal class ShellProcessSupervisor(
         ptyRows: Int = DEFAULT_PTY_ROWS,
     ): String {
         val managedCommand = command?.let { value ->
-            "$value\neta_status=${'$'}?\nwait\nexit ${'$'}cn_status"
+            "$value\ncn_status=${'$'}?\nwait\nexit ${'$'}cn_status"
         }
         val payload = when (environment) {
             TerminalEnvironment.ANDROID -> buildAndroidPayload(
