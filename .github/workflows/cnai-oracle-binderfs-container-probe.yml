@@ -79,7 +79,7 @@ jobs:
 
           echo "=== Test A: host BinderFS bind mount into container ==="
           set +e
-          sudo docker run --rm --privileged \
+          timeout 20s sudo docker run --rm --privileged \
             --mount type=bind,source=/dev/binderfs,target=/dev/binderfs,bind-propagation=rshared \
             --entrypoint /bin/busybox busybox:1.37.0 \
             sh -c 'set -eu; grep binder /proc/self/mountinfo || true; ls -l /dev/binderfs; for n in binder hwbinder vndbinder; do echo "OPEN:$n"; ( : 3<> "/dev/binderfs/$n" ); echo "OPEN_OK:$n"; done' \
@@ -92,7 +92,7 @@ jobs:
 
           echo "=== Test B: fresh BinderFS mount inside privileged container ==="
           set +e
-          sudo docker run --rm --privileged \
+          timeout 20s sudo docker run --rm --privileged \
             --entrypoint /bin/busybox busybox:1.37.0 \
             sh -c 'set -eu; mkdir -p /tmp/binderfs; mount -t binder binder /tmp/binderfs; grep binder /proc/self/mountinfo || true; ls -l /tmp/binderfs; for n in binder hwbinder vndbinder; do echo "OPEN:$n"; ( : 3<> "/tmp/binderfs/$n" ); echo "OPEN_OK:$n"; done' \
             > "$REPORT/fresh-mount.stdout" 2> "$REPORT/fresh-mount.stderr"
