@@ -96,11 +96,24 @@ internal object NvidiaModelCapabilityProbe {
      * reasoning probes so the emulator can verify every currently listed model.
      * Null means the endpoint did not conclusively classify the capability.
      */
+    /**
+     * Compatibility wrapper retained for callers which only need the tri-state result.
+     */
     internal suspend fun probeToolCallingOnly(
         provider: ProviderSetting,
         model: Model,
         client: OkHttpClient = AgentHttpClient.client,
-    ): Boolean? = withContext(Dispatchers.IO) {
+    ): Boolean? = probeToolCallingOnlyDetailed(provider, model, client).supportsTools
+
+    /**
+     * Returns a diagnostic alongside the tri-state result. HTTP, transport and malformed
+     * responses must never be collapsed into an indistinguishable null during provider audits.
+     */
+    internal suspend fun probeToolCallingOnlyDetailed(
+        provider: ProviderSetting,
+        model: Model,
+        client: OkHttpClient = AgentHttpClient.client,
+    ): NvidiaToolCallingProbeResult = withContext(Dispatchers.IO) {
         require(provider.apiKey.isNotBlank()) { "Add the NVIDIA API key before testing endpoint capabilities." }
         val baseUrl = model.normalizedBaseUrlOverride ?: provider.baseUrl
         val endpoint = ProviderUrls.openAiChatCompletionsUrl(baseUrl)
@@ -108,7 +121,7 @@ internal object NvidiaModelCapabilityProbe {
             .callTimeout(35, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
-        probeToolCalling(http, endpoint, provider, model)
+        probeToolCallingDetailed(http, endpoint, provider, model)
     }
 
     private fun probeToolCalling(
@@ -116,7 +129,14 @@ internal object NvidiaModelCapabilityProbe {
         endpoint: String,
         provider: ProviderSetting,
         model: Model,
-    ): Boolean? {
+    ): Boolean? = probeToolCallingDetailed(client, endpoint, provider, model).supportsTools
+
+    private fun probeToolCallingDetailed(
+        client: OkHttpClient,
+        endpoint: String,
+        provider: ProviderSetting,
+        model: Model,
+    ): NvidiaToolCallingProbeResult {
         val function = JSONObject()
             .put("name", "cnai_capability_probe")
             .put("description", "Return the exact nonce supplied by the user.")
@@ -128,32 +148,65 @@ internal object NvidiaModelCapabilityProbe {
                         "properties",
                         JSONObject().put("nonce", JSONObject().put("type", "string")),
                     )
-                    .put("required", JSONArray().put("nonce"))
-                    .put("additionalProperties", false),
+                    .put("required", JSONArray().put("nonce")),
             )
         val body = JSONObject()
             .put("model", model.modelId)
             .put("stream", false)
-            .put("max_tokens", 64)
             .put(
                 "messages",
                 JSONArray()
                     .put(
                         JSONObject()
                             .put("role", "system")
-                            .put("content", "You must call the requested function. Do not answer in plain text."),
+                            .put("content", "Call cnai_capability_probe exactly once with nonce CNAI-7319. Do not answer in plain text."),
                     )
                     .put(
                         JSONObject()
                             .put("role", "user")
-                            .put("content", "Call cnai_capability_probe with nonce CNAI-7319."),
+                            .put("content", "Invoke cnai_capability_probe with the nonce CNAI-7319 now."),
                     ),
             )
             .put("tools", JSONArray().put(JSONObject().put("type", "function").put("function", function)))
-        val response = execute(client, endpoint, provider, model, body) ?: return null
-        if (!response.successful) return false.takeIf { clearlyUnsupported(response.errorBody) }
-        val calls = response.message?.optJSONArray("tool_calls") ?: return null
-        return toolProbeResult(calls).supportsTools
+            // Without required, many models answer in prose and the old test incorrectly
+            // labelled that as unknown even though the endpoint accepted the tool schema.
+            .put("tool_choice", "required")
+
+        val response = execute(client, endpoint, provider, model, body)
+        if (!response.successful) {
+            val unsupported = clearlyUnsupported(response.errorBody, "tool", "function")
+            val detail = response.errorBody.take(500).ifBlank { response.failureMessage.orEmpty() }
+            val http = response.statusCode?.let { "HTTP $it" } ?: "transport error"
+            return NvidiaToolCallingProbeResult(
+                supportsTools = false.takeIf { unsupported },
+                diagnostic = "$http: ${detail.ifBlank { "empty error response" }}",
+            )
+        }
+        val message = response.message
+            ?: return NvidiaToolCallingProbeResult(
+                supportsTools = null,
+                diagnostic = "HTTP 200: response contained no choices[0].message object",
+            )
+        val calls = message.optJSONArray("tool_calls")
+        if (calls == null || calls.length() == 0) {
+            val refusal = message.optString("refusal").takeIf(String::isNotBlank)
+            val content = messageText(message).take(240)
+            return NvidiaToolCallingProbeResult(
+                supportsTools = false,
+                diagnostic = "HTTP 200: tool_choice=required returned no tool_calls" +
+                    (refusal?.let { "; refusal=$it" } ?: "") +
+                    (content.takeIf(String::isNotBlank)?.let { "; content=$it" } ?: ""),
+            )
+        }
+        val matched = toolProbeResult(calls).supportsTools == true
+        return NvidiaToolCallingProbeResult(
+            supportsTools = matched,
+            diagnostic = if (matched) {
+                "HTTP 200: returned cnai_capability_probe with the expected nonce"
+            } else {
+                "HTTP 200: returned tool_calls, but not the expected function/nonce: ${calls.toString().take(240)}"
+            },
+        )
     }
 
     internal fun toolProbeResult(calls: JSONArray): NvidiaModelCapabilityProbeResult {
@@ -239,10 +292,17 @@ internal object NvidiaModelCapabilityProbe {
         return null
     }
 
+    internal data class NvidiaToolCallingProbeResult(
+        val supportsTools: Boolean?,
+        val diagnostic: String,
+    )
+
     private data class ProbeResponse(
         val successful: Boolean,
+        val statusCode: Int? = null,
         val message: JSONObject? = null,
         val errorBody: String = "",
+        val failureMessage: String? = null,
     )
 
     private fun execute(
@@ -264,20 +324,33 @@ internal object NvidiaModelCapabilityProbe {
             }
             .post(requestBody)
             .build()
-        return runCatching {
+        return try {
             client.newCall(request).execute().use { response ->
                 val raw = response.body.string()
                 if (!response.isSuccessful) {
-                    ProbeResponse(successful = false, errorBody = raw.take(4_000))
+                    ProbeResponse(
+                        successful = false,
+                        statusCode = response.code,
+                        errorBody = raw.take(4_000),
+                    )
                 } else {
                     val root = JSONObject(raw)
                     val message = root.optJSONArray("choices")
                         ?.optJSONObject(0)
                         ?.optJSONObject("message")
-                    ProbeResponse(successful = true, message = message)
+                    ProbeResponse(
+                        successful = true,
+                        statusCode = response.code,
+                        message = message,
+                    )
                 }
             }
-        }.getOrNull()
+        } catch (failure: Exception) {
+            ProbeResponse(
+                successful = false,
+                failureMessage = "${failure.javaClass.simpleName}: ${failure.message.orEmpty()}".take(500),
+            )
+        }
     }
 
     private fun messageText(message: JSONObject): String {
