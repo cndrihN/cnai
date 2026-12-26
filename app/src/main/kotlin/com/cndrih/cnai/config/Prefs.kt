@@ -19,7 +19,7 @@ import org.json.JSONArray
  * - Hook 进程（system_server / SystemUI / Google / 识屏与系统记忆等）在模块加载时调用
  *   [attachRemote]，缓存框架提供的只读 [SharedPreferences]；之后所有拦截回调用 [isEnabled]
  *   读取当前进程持有的 remote preferences。
- * - Eta Runtime 自己消费的开关保存在 App 私有配置中，不依赖 Xposed Service。
+ * - Cn Runtime 自己消费的开关保存在 App 私有配置中，不依赖 Xposed Service。
  * - Hook 消费的开关通过 [remotePreferencesForUi] 写入 RemotePreferences；
  *   XposedService 未就绪时不提供本地假 fallback。
  *
@@ -29,9 +29,9 @@ import org.json.JSONArray
 internal object Prefs {
 
     /** 远程配置组名，UI 写入与 Hook 读取必须一致。 */
-    const val GROUP = "eta_prefs"
+    const val GROUP = "cn_prefs"
 
-    private const val LOCAL_AGENT_GROUP = "eta_agent_preferences"
+    private const val LOCAL_AGENT_GROUP = "cn_agent_preferences"
 
     /** 所有功能开关 key。默认值按功能风险独立定义。 */
     object Keys {
@@ -71,7 +71,7 @@ internal object Prefs {
             AGENT_KEEP_SCREEN_ON_ENABLED to true,
         )
 
-        /** 由 Eta Runtime 最终裁决、不要求 Xposed 框架在线的开关。 */
+        /** 由 Cn Runtime 最终裁决、不要求 Xposed 框架在线的开关。 */
         val LOCAL_AGENT_KEYS: Set<String> = setOf(
             AGENT_TERMINAL_TOOLS,
             AGENT_BROWSER_TOOLS,
@@ -192,7 +192,7 @@ internal object Prefs {
             }
     }
 
-    /** Eta 设置页与 Runtime 使用的本地 Agent 配置，不依赖 LSPosed。 */
+    /** Cn 设置页与 Runtime 使用的本地 Agent 配置，不依赖 LSPosed。 */
     fun localAgentPreferences(): SharedPreferences? = localAgent
 
     /**

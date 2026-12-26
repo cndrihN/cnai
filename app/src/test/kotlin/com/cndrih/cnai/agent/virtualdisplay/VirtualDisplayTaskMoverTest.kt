@@ -218,20 +218,20 @@ class VirtualDisplayTaskMoverTest {
     fun parseBridgeResultExtractsLastStructuredLineAndHandlesMalformedOutput() {
         val okStdout = """
             WARNING: linker warning
-            ETA_VD_RESULT:{"ok":true,"code":"OK","task_id":42,"target_display_id":0,"source":"root_tasks"}
+            CN_VD_RESULT:{"ok":true,"code":"OK","task_id":42,"target_display_id":0,"source":"root_tasks"}
         """.trimIndent()
         val parsedOk = VirtualDisplayTaskMover.parseBridgeResult(okStdout)
         assertTrue(parsedOk?.ok == true)
         assertEquals(42, parsedOk?.taskId)
         assertEquals("root_tasks", parsedOk?.source)
 
-        val failStdout = """ETA_VD_RESULT:{"ok":false,"code":"MOVE_EXCEPTION","error_type":"IllegalStateException"}"""
+        val failStdout = """CN_VD_RESULT:{"ok":false,"code":"MOVE_EXCEPTION","error_type":"IllegalStateException"}"""
         val parsedFail = VirtualDisplayTaskMover.parseBridgeResult(failStdout)
         assertFalse(parsedFail?.ok == true)
         assertEquals("MOVE_EXCEPTION", parsedFail?.code)
         assertEquals("IllegalStateException", parsedFail?.errorType)
 
         assertNull(VirtualDisplayTaskMover.parseBridgeResult("no result line"))
-        assertNull(VirtualDisplayTaskMover.parseBridgeResult("ETA_VD_RESULT:not-json"))
+        assertNull(VirtualDisplayTaskMover.parseBridgeResult("CN_VD_RESULT:not-json"))
     }
 }

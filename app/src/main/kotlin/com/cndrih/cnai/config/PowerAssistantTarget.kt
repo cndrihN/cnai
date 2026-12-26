@@ -3,7 +3,7 @@ package com.cndrih.cnai.config
 internal enum class PowerAssistantTarget(
     val persistedValue: String,
 ) {
-    ETA("eta"),
+    CN("cn"),
     GEMINI("gemini"),
     OEM("oem"),
     ;

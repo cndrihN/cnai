@@ -1,6 +1,6 @@
 package com.cndrih.cnai.ui.screens.providers
 
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.auth.ProviderAccountSummary
 import com.cndrih.cnai.agent.auth.ProviderAuthException
@@ -196,7 +196,7 @@ internal interface ProviderLoginOperations {
 private object RepositoryProviderLoginOperations : ProviderLoginOperations {
     override suspend fun save(provider: ProviderSetting) {
         ProviderRepository.updateProvider(provider)
-        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+        RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
     }
 
     override fun account(providerId: String, authMode: String): ProviderAccountSummary? =
@@ -221,7 +221,7 @@ private object RepositoryProviderLoginOperations : ProviderLoginOperations {
         }
         val catalog = RemoteModelFetcher.fetchCatalog(provider).getOrThrow()
         val result = ModelRepository.syncRemoteCatalog(catalog)
-        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+        RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
         return result.fetchedCount
     }
 

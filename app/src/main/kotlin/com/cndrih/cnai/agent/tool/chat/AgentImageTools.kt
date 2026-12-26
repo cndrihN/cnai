@@ -63,7 +63,7 @@ internal class AgentImageTools internal constructor(
 
         val cacheDir = imageCacheDirectory()
         val temporaryFile = runCatching {
-            File.createTempFile("eta-read-image-", ".img", cacheDir)
+            File.createTempFile("cn-read-image-", ".img", cacheDir)
         }.getOrElse {
             return result(error("IMAGE_TEMPORARY_FILE_FAILED", "无法创建图片临时文件"))
         }
@@ -202,14 +202,14 @@ internal class AgentImageTools internal constructor(
         result.errorCode == "ROOT_REQUIRED" || result.errorCode == "ROOT_UNAVAILABLE"
 
     private fun accessDeniedError(): String =
-        error("IMAGE_ACCESS_DENIED", "Eta 无法读取此图片；请先通过文件选择器导入或授予读取权限")
+        error("IMAGE_ACCESS_DENIED", "Cn 无法读取此图片；请先通过文件选择器导入或授予读取权限")
 
     private fun copyFailure(result: BoundedRootCommandExecutor.Result): String = when {
         isRootAccessFailure(result) -> accessDeniedError()
         result.exitCode == EXIT_SOURCE_UNAVAILABLE ->
             error("IMAGE_SOURCE_UNAVAILABLE", "图片源文件不存在或当前不可读")
         result.exitCode == EXIT_STAGE_FAILED ->
-            error("IMAGE_STAGE_FAILED", "Root 无法将图片复制到 Eta 临时缓存")
+            error("IMAGE_STAGE_FAILED", "Root 无法将图片复制到 Cn 临时缓存")
         result.timedOut ->
             error("IMAGE_STAGE_TIMEOUT", "读取图片超时")
         else ->

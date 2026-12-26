@@ -223,7 +223,7 @@ internal object BrowserSnapshotScript {
             return a.x - b.x;
           });
 
-          globalThis.__etaBrowserSnapshot = {
+          globalThis.__cnBrowserSnapshot = {
             snapshotId: SNAPSHOT_ID,
             elements: map,
             viewport: { width: vw, height: vh }
@@ -334,7 +334,7 @@ internal object BrowserSnapshotScript {
           var oy = 0;
 
           if (REF) {
-            var state = globalThis.__etaBrowserSnapshot;
+            var state = globalThis.__cnBrowserSnapshot;
             if (!state || (SNAP && state.snapshotId !== SNAP)) {
               return JSON.stringify({ ok: false, code: 'STALE_SNAPSHOT', message: '元素快照已过期，请先重新调用 snapshot' });
             }
@@ -551,7 +551,7 @@ internal object BrowserSnapshotScript {
 
           var target = null;
           if (REF) {
-            var st = globalThis.__etaBrowserSnapshot;
+            var st = globalThis.__cnBrowserSnapshot;
             if (!st || (SNAP && st.snapshotId !== SNAP)) return JSON.stringify({ ok: false, code: 'STALE_SNAPSHOT', message: '元素快照已过期，请先重新 snapshot' });
             var entry = st.elements && st.elements.get(REF);
             target = entry && entry.el && entry.el.isConnected ? entry.el : null;
@@ -626,7 +626,7 @@ internal object BrowserSnapshotScript {
           var CY = $yLit;
           var target = null;
           if (REF) {
-            var st = globalThis.__etaBrowserSnapshot;
+            var st = globalThis.__cnBrowserSnapshot;
             if (!st || (SNAP && st.snapshotId !== SNAP)) return JSON.stringify({ ok: false, code: 'STALE_SNAPSHOT', message: '元素快照已过期，请重新 snapshot' });
             var entry = st.elements && st.elements.get(REF);
             target = entry && entry.el && entry.el.isConnected ? entry.el : null;
@@ -680,7 +680,7 @@ internal object BrowserSnapshotScript {
           var SNAP = $snapLit;
           var SEL = $selLit;
           if (REF) {
-            var st = globalThis.__etaBrowserSnapshot;
+            var st = globalThis.__cnBrowserSnapshot;
             if (!st || (SNAP && st.snapshotId !== SNAP)) return JSON.stringify({ ok: false, code: 'STALE_SNAPSHOT', message: '元素快照已过期，请重新 snapshot' });
             var entry = st.elements && st.elements.get(REF);
             target = entry && entry.el && entry.el.isConnected ? entry.el : null;
@@ -726,7 +726,7 @@ internal object BrowserSnapshotScript {
           var SNAP = $snapLit;
           var SEL = $selLit;
           if (REF) {
-            var st = globalThis.__etaBrowserSnapshot;
+            var st = globalThis.__cnBrowserSnapshot;
             if (!st || (SNAP && st.snapshotId !== SNAP)) return JSON.stringify({ ok: false, code: 'STALE_SNAPSHOT', message: '元素快照已过期，请重新 snapshot' });
             var entry = st.elements && st.elements.get(REF);
             target = entry && entry.el && entry.el.isConnected ? entry.el : null;

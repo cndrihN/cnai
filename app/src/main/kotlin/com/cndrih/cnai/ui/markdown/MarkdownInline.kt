@@ -13,7 +13,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.em
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
@@ -267,7 +267,7 @@ internal class MarkdownInlineBuilder(
                             contentEnd = index,
                             nextIndex = index + 1,
                             style = SpanStyle(
-                                fontFamily = EtaMonospace,
+                                fontFamily = CnMonospace,
                                 fontSize = 0.87.em,
                                 color = style.codeColor,
                                 background = style.codeBackground,
@@ -284,7 +284,7 @@ internal class MarkdownInlineBuilder(
     private fun AnnotatedString.Builder.appendCode(code: String) {
         withStyle(
             SpanStyle(
-                fontFamily = EtaMonospace,
+                fontFamily = CnMonospace,
                 fontSize = 0.87.em,
                 color = style.codeColor,
                 background = style.codeBackground,
@@ -314,7 +314,7 @@ internal class MarkdownInlineBuilder(
         }
         // StaticLayout 遇到硬换行会截断单行 PlaceholderSpan；TeX 行内公式中单换行等价于空格。
         val alternateText = rawSource.replace("\r\n", " ").replace('\n', ' ').ifEmpty { latex }
-        val id = "eta_inline_math_${inlineMathSpecs.size}"
+        val id = "cn_inline_math_${inlineMathSpecs.size}"
         val rangeStart = length
         appendInlineContent(id = id, alternateText = alternateText)
         val rangeEnd = length

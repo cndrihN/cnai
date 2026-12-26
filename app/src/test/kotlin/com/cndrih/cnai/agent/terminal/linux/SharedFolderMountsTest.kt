@@ -131,15 +131,15 @@ class SharedFolderMountsTest {
         // 整个 inner script 被 shellQuote 包裹，挂载源路径两侧的单引号会被转义；按无引号片段断言。
         assertTrue(payload.contains("/sdcard/Download"))
         assertTrue(payload.contains("/data/data/com.example.app/files"))
-        assertTrue(payload.contains("\$eta_rootfs/workspace/mounts/dl\" bind"))
-        assertTrue(payload.contains("\$eta_rootfs/workspace/mounts/app\" bind"))
+        assertTrue(payload.contains("\$cn_rootfs/workspace/mounts/dl\" bind"))
+        assertTrue(payload.contains("\$cn_rootfs/workspace/mounts/app\" bind"))
         // 共享挂载必须在 workspace bind 之后执行，目标路径才落在已挂载的 workspace 上。
-        val workspaceBind = payload.indexOf("eta_mount_required /data/local/tmp/eta")
+        val workspaceBind = payload.indexOf("cn_mount_required /data/local/tmp/cn")
         val sharedMount = payload.indexOf("workspace/mounts/dl")
         assertTrue(workspaceBind >= 0 && sharedMount > workspaceBind)
         // 挂载点建在会话内的 tmpfs 上，不在宿主工作区留下同名空目录。
-        val tmpfs = payload.indexOf("mount -t tmpfs -o mode=0755 eta-mounts")
-        assertTrue(tmpfs > workspaceBind && tmpfs < payload.indexOf("\$eta_rootfs/workspace/mounts/dl\" bind"))
+        val tmpfs = payload.indexOf("mount -t tmpfs -o mode=0755 cn-mounts")
+        assertTrue(tmpfs > workspaceBind && tmpfs < payload.indexOf("\$cn_rootfs/workspace/mounts/dl\" bind"))
     }
 
     @Test

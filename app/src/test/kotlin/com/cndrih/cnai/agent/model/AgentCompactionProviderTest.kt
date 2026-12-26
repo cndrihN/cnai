@@ -155,7 +155,7 @@ class AgentCompactionProviderTest {
                     )
                 }
                 val body = captured.get()
-                assertFalse(body.toString().contains("_eta_message_id"))
+                assertFalse(body.toString().contains("_cn_message_id"))
                 assertFalse(body.toString().contains("\"first\""))
                 if (role == "system") {
                     assertTrue(body.getJSONArray("system").getJSONObject(0).getString("text").contains("深度设定"))

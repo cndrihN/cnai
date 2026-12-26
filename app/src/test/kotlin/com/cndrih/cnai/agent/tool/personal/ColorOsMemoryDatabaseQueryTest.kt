@@ -69,7 +69,7 @@ class ColorOsMemoryDatabaseQueryTest {
         insertMemory("shipment", "保存的单据")
         insertMemory("unrelated", "普通记忆")
         database.execSQL("CREATE TABLE shipments (associate_memory_id TEXT, \"order\" TEXT, status TEXT)")
-        val order = "ETA_'%_123"
+        val order = "CN_'%_123"
         database.execSQL("INSERT INTO shipments VALUES (?, ?, ?)", arrayOf<Any>("shipment", order, "待取件"))
 
         val result = query(ColorOsMemoryBridgeProtocol.OPERATION_ORDERS, order)

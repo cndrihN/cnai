@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.terminal.TerminalEnvironment
 import com.cndrih.cnai.ui.state.displayName
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.components.StatusSuccess
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
 import top.yukonga.miuix.kmp.basic.Text
@@ -165,7 +165,7 @@ private fun SessionRow(
             if (row.subtitle.isNotEmpty()) {
                 Text(
                     text = row.subtitle,
-                    style = MiuixTheme.textStyles.footnote2.copy(fontFamily = EtaMonospace),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontFamily = CnMonospace),
                     color = colors.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.StartEllipsis,

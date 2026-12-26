@@ -38,7 +38,7 @@ internal class DexKitTargetCache(
                 logger.warn("DexKit 目标缓存目录不可用")
                 return
             }
-            temporary = File.createTempFile("eta-target-", ".tmp", directory)
+            temporary = File.createTempFile("cn-target-", ".tmp", directory)
             val values = Properties().apply {
                 setProperty("source", identity)
                 setProperty("method", descriptor)

@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
  */
 internal object ConversationPaneIcons {
     /**
-     * Eta（η）专属品牌几何标识：左上起笔带轻盈弧挑，拱肩顺滑延展为修长右笔。
+     * Cn（η）专属品牌几何标识：左上起笔带轻盈弧挑，拱肩顺滑延展为修长右笔。
      * 配合实色圆形印章作为反白核心图形，避免与通用星芒图标撞脸。
      */
     val BrandEta: ImageVector by lazy {

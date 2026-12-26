@@ -23,7 +23,7 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
 /**
  * 进程内 Surface 临时登记表。
  *
- * 当设备仅具 Root 而未挂载 system_server Hook 时，Eta 主进程将 ImageReader.surface
+ * 当设备仅具 Root 而未挂载 system_server Hook 时，Cn 主进程将 ImageReader.surface
  * 以一次性随机 token 放入此表；特权子进程（UID 0 / 1000）通过受保护的 ContentProvider
  * 取出 Parcelable Surface 并在系统权限下创建受信任 VirtualDisplay。
  */
@@ -64,14 +64,14 @@ internal object VirtualDisplaySurfaceRegistry {
  * Root 特权虚拟屏桥接入口（由 app_process 启动）。
  *
  * 支持两种模式：
- * 1. action="hold_display"：通过 ContentProvider 取得 Eta 进程的 Surface，以系统身份创建
- *    TRUSTED VirtualDisplay，输出 ETA_VD_READY:<displayId> 后保持存活；stdin 断开即自动释放。
+ * 1. action="hold_display"：通过 ContentProvider 取得 Cn 进程的 Surface，以系统身份创建
+ *    TRUSTED VirtualDisplay，输出 CN_VD_READY:<displayId> 后保持存活；stdin 断开即自动释放。
  * 2. action="move_to_main"：查找指定 displayId 或 packageName 的 RootTask 并调用
  *    IActivityTaskManager.moveRootTaskToDisplay 迁移至物理主屏（DEFAULT_DISPLAY）。
  */
 internal object VirtualDisplayCommandMain {
-    const val READY_PREFIX = "ETA_VD_READY:"
-    const val RESULT_PREFIX = "ETA_VD_RESULT:"
+    const val READY_PREFIX = "CN_VD_READY:"
+    const val RESULT_PREFIX = "CN_VD_RESULT:"
 
     // 静态强引用持有 VirtualDisplay 与 Surface，防止 ART 局部栈帧优化在等待期间提前触发 GC finalize 销毁虚拟屏。
     @Volatile
@@ -197,7 +197,7 @@ internal object VirtualDisplayCommandMain {
                     exitProcess(0)
                 }
             }
-        }, "eta-vd-stdin-watcher").apply {
+        }, "cn-vd-stdin-watcher").apply {
             isDaemon = true
             start()
         }
@@ -310,7 +310,7 @@ internal object VirtualDisplayCommandMain {
             AccessibilityProtectionProtocol.HEALTH_AUTHORITY,
             userId,
             binderToken,
-            "EtaVirtualDisplay",
+            "CnVirtualDisplay",
         ) ?: return null
 
         return try {

@@ -2,7 +2,7 @@ package com.cndrih.cnai.agent.terminal
 
 internal const val SELECTED_LINUX_WIRE_NAME = "linux"
 
-/** Eta 支持的 Linux 用户态发行版。内核仍由 Android 提供，发行版只替换 rootfs。 */
+/** Cn 支持的 Linux 用户态发行版。内核仍由 Android 提供，发行版只替换 rootfs。 */
 internal enum class LinuxDistribution(val wireName: String) {
     UBUNTU("ubuntu"),
     DEBIAN("debian"),

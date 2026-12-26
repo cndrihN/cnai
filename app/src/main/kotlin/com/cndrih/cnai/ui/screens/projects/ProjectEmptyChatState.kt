@@ -42,7 +42,7 @@ import com.cndrih.cnai.agent.project.ProjectInstructionLoader
 import com.cndrih.cnai.agent.project.ProjectWorkingDirResolver
 import com.cndrih.cnai.agent.terminal.TerminalExecutionContext
 import com.cndrih.cnai.data.model.Project
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.layout.horizontalCutoutPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -154,7 +154,7 @@ internal fun ProjectEmptyChatState(
                     Text(
                         text = workingDirLabel,
                         style = MiuixTheme.textStyles.footnote1.copy(
-                            fontFamily = EtaMonospace,
+                            fontFamily = CnMonospace,
                             fontSize = 12.5.sp,
                         ),
                         color = colors.onSurfaceVariantSummary,

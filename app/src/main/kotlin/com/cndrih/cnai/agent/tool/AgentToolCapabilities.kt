@@ -4,7 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.agent.accessibility.AgentAccessibilityService
 import com.cndrih.cnai.agent.accessibility.AccessibilityProtectionClient
 import com.cndrih.cnai.agent.device.AgentNotificationHistoryService
@@ -131,9 +131,9 @@ internal data class AgentToolCapabilities(
             return AgentToolCapabilities(
                 rootAvailable = root.isGranted,
                 rootState = root,
-                lsposedAvailable = EtaApp.serviceInstance != null,
+                lsposedAvailable = CnApp.serviceInstance != null,
                 accessibilityAvailable = AgentAccessibilityService.isAvailable(),
-                accessibilityRecoveryAvailable = EtaApp.serviceInstance != null &&
+                accessibilityRecoveryAvailable = CnApp.serviceInstance != null &&
                     AccessibilityProtectionClient.isEnabled(context),
                 notificationsAllowed = AgentNotificationHistoryService.isEnabled(context),
                 usageAllowed = AgentPersonalContextTools.hasUsageAccess(context),

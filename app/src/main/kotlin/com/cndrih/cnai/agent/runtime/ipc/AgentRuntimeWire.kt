@@ -52,7 +52,7 @@ internal object AgentRuntimeWire {
     const val OP_REWRITE_REPLY = "rewrite_reply"
 
     const val AGENT_UI_HANDOFF_SOURCE = "agent_ui"
-    const val ETA_VOICE_HANDOFF_SOURCE = "eta_voice"
+    const val CN_VOICE_HANDOFF_SOURCE = "cn_voice"
     const val SCHEDULED_TASK_HANDOFF_SOURCE = "scheduled_task"
 
     internal class PayloadTooLargeException(sizeBytes: Int) : IllegalArgumentException(

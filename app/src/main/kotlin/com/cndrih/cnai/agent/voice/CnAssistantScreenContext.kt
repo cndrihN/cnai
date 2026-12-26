@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Session 与浮窗同进程共享一次唤醒的快照，关闭或替换后不再接纳迟到结果。 */
-internal class EtaAssistantScreenContext(
+internal class CnAssistantScreenContext(
     showFlags: Int,
     private val foregroundApps: List<ComponentName>,
 ) {
@@ -50,12 +50,12 @@ internal class EtaAssistantScreenContext(
         }
         scope.launch {
             val text = try {
-                EtaAssistContentReader.read(context, state)
+                CnAssistContentReader.read(context, state)
             } catch (exception: Exception) {
                 AndroidAgentLogger.warn("助理应用上下文解析失败: type=${exception.javaClass.simpleName}")
                 "应用内容读取失败"
             }
-            synchronized(this@EtaAssistantScreenContext) {
+            synchronized(this@CnAssistantScreenContext) {
                 if (closed) return@synchronized
                 activities[state.index] = state.isFocused to text
                 pendingActivities--
@@ -80,7 +80,7 @@ internal class EtaAssistantScreenContext(
                 AndroidAgentLogger.warn("助理截图编码失败: type=${exception.javaClass.simpleName}")
                 null
             }
-            synchronized(this@EtaAssistantScreenContext) {
+            synchronized(this@CnAssistantScreenContext) {
                 if (closed) return@synchronized
                 image = capturedImage
                 screenshotComplete = true
@@ -134,17 +134,17 @@ internal class EtaAssistantScreenContext(
 }
 
 /** 最多保留当前一次唤醒，Intent 只传 ID，不传图片或界面树。 */
-internal object EtaAssistantScreenContexts {
-    private var current: EtaAssistantScreenContext? = null
+internal object CnAssistantScreenContexts {
+    private var current: CnAssistantScreenContext? = null
 
     @Synchronized
-    fun begin(flags: Int, foregroundApps: List<ComponentName>): EtaAssistantScreenContext {
+    fun begin(flags: Int, foregroundApps: List<ComponentName>): CnAssistantScreenContext {
         current?.close()
-        return EtaAssistantScreenContext(flags, foregroundApps).also { current = it }
+        return CnAssistantScreenContext(flags, foregroundApps).also { current = it }
     }
 
     @Synchronized
-    fun find(id: String?): EtaAssistantScreenContext? = current?.takeIf { it.id == id }
+    fun find(id: String?): CnAssistantScreenContext? = current?.takeIf { it.id == id }
 
     @Synchronized
     fun release(id: String?) {

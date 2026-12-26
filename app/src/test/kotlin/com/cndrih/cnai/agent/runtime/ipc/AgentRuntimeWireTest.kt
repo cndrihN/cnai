@@ -899,7 +899,7 @@ class AgentRuntimeWireTest {
     fun entryHandoffBundleRoundTripPreservesEntrySurfacePolicy() {
         val handoff = AgentRuntimeWire.EntryHandoff(
             id = "handoff-1",
-            source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
+            source = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
             payload = """{"userText":"打开微信"}""",
             dismissEntrySurfaceOnForegroundOperation = true,
         )
@@ -929,7 +929,7 @@ class AgentRuntimeWireTest {
         val bundle = AgentRuntimeWire.toBundle(
             AgentRuntimeWire.EntryHandoff(
                 id = "handoff-1",
-                source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
+                source = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
                 payload = "{}",
             )
         ).apply {

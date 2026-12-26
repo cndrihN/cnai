@@ -83,35 +83,35 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
-import com.cndrih.cnai.agent.voice.ui.EtaSpeechPhase
-import com.cndrih.cnai.agent.voice.ui.EtaSpeechState
-import com.cndrih.cnai.agent.voice.ui.EtaVoicePanel
-import com.cndrih.cnai.agent.voice.ui.EtaVoicePhase
-import com.cndrih.cnai.agent.voice.ui.EtaVoiceUiState
+import com.cndrih.cnai.agent.voice.ui.CnSpeechPhase
+import com.cndrih.cnai.agent.voice.ui.CnSpeechState
+import com.cndrih.cnai.agent.voice.ui.CnVoicePanel
+import com.cndrih.cnai.agent.voice.ui.CnVoicePhase
+import com.cndrih.cnai.agent.voice.ui.CnVoiceUiState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.cndrih.cnai.agent.voice.asr.SpeechInputController
 import com.cndrih.cnai.agent.voice.tts.SpeechPlaybackController
 
 /**
- * Eta 数字助理的用户界面窗口。
+ * Cn 数字助理的用户界面窗口。
  *
  * 系统助理会话承接电源键入口并采集上下文；这里固定使用全屏 TYPE_APPLICATION_OVERLAY，
  * 让输入法、动画和厂商助手式浮窗拥有同一个窗口生命周期。
  */
-internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
+internal class CnAssistantOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cancellationExecutor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "EtaAssistantRuntimeCancel")
+        Thread(runnable, "CnAssistantRuntimeCancel")
     }
     private val runtimeClient = AgentRuntimeClient(this, AndroidAgentLogger)
     private val runMessageProjector = AgentRunMessageProjector()
     private val eventCoalescer = AgentRunEventCoalescer()
     private var deltaFlushJob: Job? = null
     private var speechLevel by mutableFloatStateOf(0f)
-    private var speechState by mutableStateOf(EtaSpeechState())
+    private var speechState by mutableStateOf(CnSpeechState())
     private var speechSettings by mutableStateOf<SpeechSettings?>(null)
     private var speechHeld = false
     private val speechForeground by lazy { AssistantSpeechForeground(this) }
@@ -126,12 +126,12 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             beforeCapture = speechForeground::recording,
             afterCapture = speechForeground::stop,
             onResult = { text ->
-                speechState = EtaSpeechState()
+                speechState = CnSpeechState()
                 submitPromptInternal(text, fromSpeech = true)
             },
         )
     }
-    private val conversationKey = "eta_assistant_${UUID.randomUUID()}"
+    private val conversationKey = "cn_assistant_${UUID.randomUUID()}"
     private var conversationHistory = emptyList<AgentModelClient.ConversationMessage>()
 
     private var windowManager: WindowManager? = null
@@ -151,13 +151,13 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private var entryInputPending = false
     private var entryEntranceComplete by mutableStateOf(false)
     private var entryContentReady = false
-    private var entryScreenContext: EtaAssistantScreenContext? = null
+    private var entryScreenContext: CnAssistantScreenContext? = null
     private var hiddenForForegroundOperation = false
     private var handoffInProgress by mutableStateOf(false)
     private var handoffExitRequested by mutableStateOf(false)
     private val inputText = TextFieldState()
     private var inputFocusRequestKey by mutableIntStateOf(-1)
-    private var uiState by mutableStateOf(EtaVoiceUiState())
+    private var uiState by mutableStateOf(CnVoiceUiState())
 
     override val lifecycle: Lifecycle get() = lifecycleRegistry
     override val savedStateRegistry: SavedStateRegistry
@@ -187,7 +187,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                 if (state.preview.isNotBlank() && state.preview != inputText.text.toString()) {
                     inputText.setTextAndPlaceCursorAtEnd(state.preview)
                 }
-                speechState = EtaSpeechState(
+                speechState = CnSpeechState(
                     phase = state.phase,
                     // 连接、聆听、识别中的阶段播报由语音条目与波形承担，反馈条只保留错误提示，
                     // 避免与语音界面重复叙事。
@@ -215,7 +215,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     override fun onDestroy() {
         entryGeneration++
         entryShownUptimeMs = 0L
-        EtaAssistantScreenContexts.release(entryScreenContext?.id)
+        CnAssistantScreenContexts.release(entryScreenContext?.id)
         entryScreenContext = null
         cancelCurrentRun()
         removeWindow()
@@ -228,9 +228,9 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
 
     private fun showEntry(screenContextId: String?) {
         if (!Settings.canDrawOverlays(this)) {
-            EtaAssistantScreenContexts.release(screenContextId)
-            AndroidAgentLogger.warnThrottled("eta_assistant_overlay_permission_missing") {
-                "Eta assistant overlay permission is missing"
+            CnAssistantScreenContexts.release(screenContextId)
+            AndroidAgentLogger.warnThrottled("cn_assistant_overlay_permission_missing") {
+                "Cn assistant overlay permission is missing"
             }
             stopSelf()
             return
@@ -239,9 +239,9 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         // 浮窗仍处于刚唤起的初始空闲态时直接合并，避免重建窗口重播入场光效。
         if (isFreshVisibleEntry()) {
             if (entryScreenContext == null && screenContextId != null) {
-                entryScreenContext = EtaAssistantScreenContexts.find(screenContextId)
+                entryScreenContext = CnAssistantScreenContexts.find(screenContextId)
             } else if (entryScreenContext?.id != screenContextId) {
-                EtaAssistantScreenContexts.release(screenContextId)
+                CnAssistantScreenContexts.release(screenContextId)
             }
             return
         }
@@ -249,8 +249,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         dismissalJob = null
         cancelCurrentRun()
         if (entryScreenContext?.id != screenContextId) {
-            EtaAssistantScreenContexts.release(entryScreenContext?.id)
-            entryScreenContext = EtaAssistantScreenContexts.find(screenContextId)
+            CnAssistantScreenContexts.release(entryScreenContext?.id)
+            entryScreenContext = CnAssistantScreenContexts.find(screenContextId)
         }
         removeWindow()
         val generation = ++entryGeneration
@@ -260,7 +260,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         entryContentReady = false
         inputFocusRequestKey = -1
         inputText.clearText()
-        uiState = EtaVoiceUiState()
+        uiState = CnVoiceUiState()
         hiddenForForegroundOperation = false
         handoffInProgress = false
         handoffExitRequested = false
@@ -306,7 +306,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             startSpeech()
         } else {
             if (settings.recognitionEnabled) {
-                speechState = EtaSpeechState(errorRes = R.string.voice_audio_permission)
+                speechState = CnSpeechState(errorRes = R.string.voice_audio_permission)
             }
             showKeyboard()
         }
@@ -322,7 +322,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 dismissAndStop()
             } catch (_: RuntimeException) {
-                speechState = EtaSpeechState(errorRes = R.string.voice_audio_permission)
+                speechState = CnSpeechState(errorRes = R.string.voice_audio_permission)
             }
             return
         }
@@ -336,19 +336,19 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         }
         speechLevel = 0f
         speechHeld = holdToTalk
-        speechState = EtaSpeechState(phase = EtaSpeechPhase.STARTING, holdToTalk = holdToTalk)
+        speechState = CnSpeechState(phase = CnSpeechPhase.STARTING, holdToTalk = holdToTalk)
         speechInput.start(holdToTalk = holdToTalk)
     }
 
     private fun cancelSpeech() {
         speechInput.cancel()
         speechHeld = false
-        speechState = EtaSpeechState()
+        speechState = CnSpeechState()
     }
 
     private fun switchToKeyboard() {
         speechInput.cancel()
-        speechState = EtaSpeechState()
+        speechState = CnSpeechState()
         showKeyboard()
     }
 
@@ -369,7 +369,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                     LocalSpeechPlayback provides playback,
                     LocalSpeechPlaybackEnabled provides (speechSettings?.let { it.tts != TtsProvider.NONE } == true)) {
                     SpeechPlaybackErrors(playback)
-                    EtaVoicePanel(
+                    CnVoicePanel(
                         state = uiState,
                         speech = speechState,
                         recognitionEnabled = speechSettings?.recognitionEnabled,
@@ -389,7 +389,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                         onInputFocus = {
                             entryInputPending = false
                             if (!speechState.active && speechState.hasFeedback) {
-                                speechState = EtaSpeechState()
+                                speechState = CnSpeechState()
                             }
                         },
                         speechLevel = { speechLevel },
@@ -405,7 +405,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                         inputFocusRequestKey = inputFocusRequestKey,
                         onInputEdited = {
                             if (!speechState.active && speechState.hasFeedback) {
-                                speechState = EtaSpeechState()
+                                speechState = CnSpeechState()
                             }
                         },
                         onSuggestionClick = ::submitPrompt,
@@ -445,11 +445,11 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-            title = "EtaAssistantOverlay"
+            title = "CnAssistantOverlay"
         }
         runCatching { wm.addView(view, params) }.onFailure { throwable ->
-            AndroidAgentLogger.warnThrottled("eta_assistant_overlay_add_failed") {
-                "Eta assistant overlay addView failed: type=${throwable.javaClass.simpleName}"
+            AndroidAgentLogger.warnThrottled("cn_assistant_overlay_add_failed") {
+                "Cn assistant overlay addView failed: type=${throwable.javaClass.simpleName}"
             }
             return
         }
@@ -464,8 +464,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         ComposeView(this).apply {
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             isFocusableInTouchMode = true
-            setViewTreeLifecycleOwner(this@EtaAssistantOverlayService)
-            setViewTreeSavedStateRegistryOwner(this@EtaAssistantOverlayService)
+            setViewTreeLifecycleOwner(this@CnAssistantOverlayService)
+            setViewTreeSavedStateRegistryOwner(this@CnAssistantOverlayService)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent(content)
         }
@@ -475,7 +475,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val dispatcher = view.findOnBackInvokedDispatcher()
         if (dispatcher == null) {
-            AndroidAgentLogger.warn("Eta assistant overlay back dispatcher unavailable")
+            AndroidAgentLogger.warn("Cn assistant overlay back dispatcher unavailable")
             return
         }
         val callback = OnBackInvokedCallback(::dismissAndStop)
@@ -504,7 +504,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
 
     private fun showKeyboard() {
         entryInputPending = false
-        uiState = uiState.copy(phase = EtaVoicePhase.READY)
+        uiState = uiState.copy(phase = CnVoicePhase.READY)
         updateSoftInput(visible = true)
         inputFocusRequestKey++
     }
@@ -523,14 +523,14 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         entryInputPending = false
         inputFocusRequestKey = -1
         speechInput.cancel()
-        speechState = EtaSpeechState()
+        speechState = CnSpeechState()
         playback.stop()
         val capture = entryScreenContext
         inputText.clearText()
         activeRunId = UUID.randomUUID().toString()
         val runId = activeRunId ?: return
         uiState = uiState.copy(
-            phase = EtaVoicePhase.PROCESSING,
+            phase = CnVoicePhase.PROCESSING,
             messages = uiState.messages + UserMessageUi(
                 id = "user-$runId",
                 content = normalized,
@@ -539,7 +539,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         updateSoftInput(visible = false)
         runJob = scope.launch {
             val speechConfig = if (fromSpeech) SpeechSettingsRepository.settings() else null
-            val screen = capture?.snapshot() ?: EtaAssistantScreenContext.Snapshot()
+            val screen = capture?.snapshot() ?: CnAssistantScreenContext.Snapshot()
             val runImages = listOfNotNull(screen.image)
             val config = AgentModelClient.loadConfig()
             val payload = AgentExternalArchivePayload(
@@ -558,7 +558,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                     modelSessionId = conversationKey,
                     handoff = AgentRuntimeWire.EntryHandoff(
                         id = "$conversationKey:$runId",
-                        source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
+                        source = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
                         payload = payload.toJson(),
                         dismissEntrySurfaceOnForegroundOperation = true,
                     ),
@@ -580,12 +580,12 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                 }
                 if (result.ok) {
                     uiState = uiState.copy(
-                        phase = EtaVoicePhase.READY,
+                        phase = CnVoicePhase.READY,
                         messages = finishRunMessages(runId, result),
                     )
                 } else {
                     uiState = uiState.copy(
-                        phase = EtaVoicePhase.ERROR,
+                        phase = CnVoicePhase.ERROR,
                         messages = finishRunMessages(runId, result),
                     )
                 }
@@ -648,8 +648,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun projectRuntimeEvent(
         runId: String,
         event: AgentEvent,
-        state: EtaVoiceUiState,
-    ): EtaVoiceUiState {
+        state: CnVoiceUiState,
+    ): CnVoiceUiState {
         var messages = runMessageProjector.applyEvent(runId, event, state.messages)
         var phase = state.phase
         when (event) {
@@ -659,7 +659,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                     messages = messages + UserMessageUi(id = id, content = event.text)
                 }
             }
-            is AgentEvent.RunFailed -> phase = EtaVoicePhase.ERROR
+            is AgentEvent.RunFailed -> phase = CnVoicePhase.ERROR
             else -> Unit
         }
         return state.copy(messages = messages, phase = phase)
@@ -707,7 +707,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             runJob?.cancel()
             runJob = null
             uiState = uiState.copy(
-                phase = EtaVoicePhase.READY,
+                phase = CnVoicePhase.READY,
                 messages = runMessageProjector.failRunningTools(
                     SYNTHETIC_STOPPED,
                     runMessageProjector.finalizeText(
@@ -727,7 +727,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun cancelCurrentRun() {
         playback.stop()
         speechInput.cancel()
-        speechState = EtaSpeechState()
+        speechState = CnSpeechState()
         val runId = activeRunId ?: return
         flushPendingDelta(runId)
         activeRunId = null
@@ -739,7 +739,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun requestRuntimeCancellation(runId: String) {
         runCatching {
             cancellationExecutor.execute { runtimeClient.cancelRun(runId) }
-        }.logFailure("EtaAssistantOverlayService", "cancellationExecutor.execute { runtimeClient.cancelRun(runId) }")
+        }.logFailure("CnAssistantOverlayService", "cancellationExecutor.execute { runtimeClient.cancelRun(runId) }")
     }
 
     private fun updateSoftInput(visible: Boolean) {
@@ -752,12 +752,12 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             } else {
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
             }
-        runCatching { wm.updateViewLayout(view, params) }.logFailure("EtaAssistantOverlayService", "wm.updateViewLayout(view, params)")
+        runCatching { wm.updateViewLayout(view, params) }.logFailure("CnAssistantOverlayService", "wm.updateViewLayout(view, params)")
     }
 
     private fun hideForForegroundOperation(onComplete: ((Boolean) -> Unit)? = null) {
         hiddenForForegroundOperation = true
-        EtaVoiceInteractionSession.requestHideForForegroundOperation(this)
+        CnVoiceInteractionSession.requestHideForForegroundOperation(this)
         removeWindow(onComplete)
     }
 
@@ -766,7 +766,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         entryInputPending = false
         playback.stop()
         speechInput.cancel()
-        speechState = EtaSpeechState()
+        speechState = CnSpeechState()
         unregisterSystemBackCallback()
         detachingWindowView?.let { detachingView ->
             onComplete?.let(windowDetachCallbacks::add)
@@ -806,8 +806,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             true
         }.getOrElse { throwable ->
             view.removeOnAttachStateChangeListener(attachListener)
-            AndroidAgentLogger.warnThrottled("eta_assistant_overlay_remove_failed") {
-                "Eta assistant overlay removeView failed: type=${throwable.javaClass.simpleName}"
+            AndroidAgentLogger.warnThrottled("cn_assistant_overlay_remove_failed") {
+                "Cn assistant overlay removeView failed: type=${throwable.javaClass.simpleName}"
             }
             false
         }
@@ -835,7 +835,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun dismissAndStop() {
         if (dismissalJob?.isActive == true) return
         entryGeneration++
-        EtaAssistantScreenContexts.release(entryScreenContext?.id)
+        CnAssistantScreenContexts.release(entryScreenContext?.id)
         entryScreenContext = null
         cancelCurrentRun()
         handoffExitRequested = true
@@ -849,7 +849,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun openConversation() {
         if (handoffInProgress || activeRunId != null || uiState.messages.isEmpty()) return
         handoffInProgress = true
-        AndroidAgentLogger.info("Eta assistant handoff requested")
+        AndroidAgentLogger.info("Cn assistant handoff requested")
         updateSoftInput(visible = false)
         val intent = Intent(this, MainActivity::class.java)
             .setAction(ACTION_OPEN_CONVERSATION)
@@ -884,13 +884,13 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         }
             .onFailure {
                 handoffInProgress = false
-                AndroidAgentLogger.warn("Eta assistant handoff activity launch failed")
+                AndroidAgentLogger.warn("Cn assistant handoff activity launch failed")
                 return
             }
         scope.launch(Dispatchers.Main.immediate) {
             delay(HANDOFF_TIMEOUT_MS)
             if (handoffInProgress) {
-                AndroidAgentLogger.warn("Eta assistant handoff timed out waiting for chat")
+                AndroidAgentLogger.warn("Cn assistant handoff timed out waiting for chat")
                 handoffInProgress = false
             }
         }
@@ -899,7 +899,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun finishHandoff() {
         if (!handoffInProgress) return
         if (handoffExitRequested) return
-        AndroidAgentLogger.info("Eta assistant handoff chat ready")
+        AndroidAgentLogger.info("Cn assistant handoff chat ready")
         handoffExitRequested = true
         scope.launch(Dispatchers.Main.immediate) {
             delay(HANDOFF_EXIT_DURATION_MS)
@@ -919,14 +919,14 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         private const val HANDOFF_EXIT_DURATION_MS = 220L
         private const val HANDOFF_REQUEST_CODE = 0x455441
         private const val LEGACY_STOPPED_ERROR = "已停止"
-        private const val SYNTHETIC_STOPPED = "eta_status:stopped"
-        private const val SYNTHETIC_RUNTIME_FAILED = "eta_status:runtime_failed"
+        private const val SYNTHETIC_STOPPED = "cn_status:stopped"
+        private const val SYNTHETIC_RUNTIME_FAILED = "cn_status:runtime_failed"
         private const val FOREGROUND_DISMISS_TIMEOUT_MS = 2_000L
         internal const val FRESH_ENTRY_COALESCE_WINDOW_MS = 5_000L
         private val mainHandler = Handler(Looper.getMainLooper())
 
         @Volatile
-        private var activeService: EtaAssistantOverlayService? = null
+        private var activeService: CnAssistantOverlayService? = null
 
         fun hasFreshVisibleEntry(nowUptimeMs: Long = SystemClock.uptimeMillis()): Boolean =
             activeService?.isFreshVisibleEntry(nowUptimeMs) == true
@@ -952,13 +952,13 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         }
 
         /**
-         * Eta 自己拥有入口浮层，直接关闭并等待具体 View detach；不能按包名猜测，
+         * Cn 自己拥有入口浮层，直接关闭并等待具体 View detach；不能按包名猜测，
          * 因为入口、Runtime 与结果浮层都属于同一个包。
          */
         fun dismissForForegroundOperation(context: Context): Boolean {
             val service = activeService
             if (service == null) {
-                EtaVoiceInteractionSession.requestHideForForegroundOperation(context)
+                CnVoiceInteractionSession.requestHideForForegroundOperation(context)
                 return true
             }
             if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -971,7 +971,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             mainHandler.post {
                 val current = activeService
                 if (current == null) {
-                    EtaVoiceInteractionSession.requestHideForForegroundOperation(context)
+                    CnVoiceInteractionSession.requestHideForForegroundOperation(context)
                     dismissed.set(true)
                     completed.countDown()
                 } else if (current !== service) {
@@ -994,7 +994,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
 
         fun show(context: Context, screenContextId: String?) {
             context.applicationContext.startService(
-                Intent(context.applicationContext, EtaAssistantOverlayService::class.java)
+                Intent(context.applicationContext, CnAssistantOverlayService::class.java)
                     .setAction(ACTION_SHOW)
                     .putExtra(EXTRA_SCREEN_CONTEXT_ID, screenContextId),
             )
@@ -1002,13 +1002,13 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
 
         fun dismiss(context: Context) {
             context.applicationContext.stopService(
-                Intent(context.applicationContext, EtaAssistantOverlayService::class.java),
+                Intent(context.applicationContext, CnAssistantOverlayService::class.java),
             )
         }
 
         fun notifyHandoffReady(context: Context) {
             context.applicationContext.startService(
-                Intent(context.applicationContext, EtaAssistantOverlayService::class.java)
+                Intent(context.applicationContext, CnAssistantOverlayService::class.java)
                     .setAction(ACTION_HANDOFF_READY),
             )
         }

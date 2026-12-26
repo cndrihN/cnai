@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class McpServerDispatcherTest {
-    private val token = "eta_test_token"
+    private val token = "cn_test_token"
     private var lanEnabled = false
     private val calls = mutableListOf<Pair<String, JSONObject>>()
 
@@ -62,8 +62,8 @@ class McpServerDispatcherTest {
     }
 
     @Test
-    fun etaOwnClientDiscoversAndCallsToolsWithModernProtocol() {
-        val setting = McpServerSetting(id = "self", name = "Eta", url = url, authorizationType = McpAuthorizationType.BEARER)
+    fun cnOwnClientDiscoversAndCallsToolsWithModernProtocol() {
+        val setting = McpServerSetting(id = "self", name = "Cn", url = url, authorizationType = McpAuthorizationType.BEARER)
         val discovery = McpHttpClient(setting, token).use { it.discoverTools() }
         assertEquals("2026-07-28", discovery.protocolVersion)
         assertEquals(listOf("device_status"), discovery.tools.map { it.name })
@@ -72,7 +72,7 @@ class McpServerDispatcherTest {
         val result = McpHttpClient(setting, token).use { it.callTool(tool, JSONObject().put("detail", true)) }
         assertEquals("complete", result.getString("resultType"))
         assertEquals(false, result.getBoolean("isError"))
-        assertEquals("Eta", calls.single().first)
+        assertEquals("Cn", calls.single().first)
         assertEquals(true, calls.single().second.getBoolean("detail"))
     }
 
@@ -152,7 +152,7 @@ class McpServerDispatcherTest {
         val discover = post(modern("server/discover"), headers = modernHeaders("server/discover"))
         val result = discover.json.getJSONObject("result")
         assertEquals("complete", result.getString("resultType"))
-        assertEquals("Eta", result.getJSONObject("_meta").getJSONObject("io.modelcontextprotocol/serverInfo").getString("name"))
+        assertEquals("Cn", result.getJSONObject("_meta").getJSONObject("io.modelcontextprotocol/serverInfo").getString("name"))
     }
 
     @Test

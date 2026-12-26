@@ -7,7 +7,7 @@ import com.cndrih.cnai.agent.roleplay.RoleplayBinding
 import com.cndrih.cnai.agent.roleplay.RoleplayMessageLink
 import com.cndrih.cnai.agent.roleplay.RoleplayMessageState
 import com.cndrih.cnai.agent.roleplay.RoleplayReplyRevision
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.ui.model.AgentChatHomeUiState
 import com.cndrih.cnai.ui.model.AgentMessageUi
 import com.cndrih.cnai.ui.model.ThinkingMessageUi
@@ -30,8 +30,8 @@ class AgentConversationPersistenceTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @Test
@@ -74,11 +74,11 @@ class AgentConversationPersistenceTest {
         assertEquals(0, events("conversation_messages", "active-thinking"))
         assertEquals(0, events("conversation_messages", "dormant-thinking"))
         assertEquals(1, events("conversation_messages", "new-user"))
-        val rows = EtaDatabase.get(context).conversationDao().conversationEntities().associateBy { it.id }
+        val rows = CnDatabase.get(context).conversationDao().conversationEntities().associateBy { it.id }
         assertEquals(1L, rows.getValue("active").createdAt)
         assertEquals(9L, rows.getValue("active").updatedAt)
         assertEquals(next.conversationsById.getValue("active").journal, AgentConversationCodec.decodeTranscript(
-            EtaDatabase.get(context).conversationDao().contextCheckpoint("active")!!.journalJson))
+            CnDatabase.get(context).conversationDao().contextCheckpoint("active")!!.journalJson))
     }
 
     @Test
@@ -93,7 +93,7 @@ class AgentConversationPersistenceTest {
         persistence.save(context, next)
 
         assertEquals(0, allEvents())
-        assertEquals("other", EtaDatabase.get(context).conversationDao().state()?.selectedConversationId)
+        assertEquals("other", CnDatabase.get(context).conversationDao().state()?.selectedConversationId)
     }
 
     @Test
@@ -110,7 +110,7 @@ class AgentConversationPersistenceTest {
 
         assertEquals(0, chunkEvents("active", "journal"))
         assertEquals(0, events("conversation_messages", "active-thinking"))
-        val restored = EtaDatabase.get(context).conversationDao().contextCheckpoint("active")!!
+        val restored = CnDatabase.get(context).conversationDao().contextCheckpoint("active")!!
         assertEquals(initial.conversationsById.getValue("active").journal, AgentConversationCodec.decodeTranscript(restored.journalJson))
         assertEquals("摘要", AgentConversationCodec.decodeTranscript(restored.historyJson).single().content)
     }
@@ -120,7 +120,7 @@ class AgentConversationPersistenceTest {
         val persistence = AgentConversationPersistence()
         val initial = snapshot(mapOf("active" to state("active")))
         persistence.save(context, initial)
-        val sql = EtaDatabase.get(context).openHelper.writableDatabase
+        val sql = CnDatabase.get(context).openHelper.writableDatabase
         sql.execSQL("CREATE TRIGGER reject_test_message BEFORE INSERT ON conversation_messages " +
             "WHEN NEW.id = 'rejected-user' BEGIN SELECT RAISE(ABORT, 'test failure'); END")
         val next = initial.copy(conversationsById = mapOf("active" to initial.conversationsById.getValue("active").copy(
@@ -131,7 +131,7 @@ class AgentConversationPersistenceTest {
         var failed = false
         try { persistence.save(context, next) } catch (_: Exception) { failed = true }
         assertTrue(failed)
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         assertEquals("active", dao.conversations().single().title)
         assertEquals(initial.conversationsById.getValue("active").history,
             AgentConversationCodec.decodeTranscript(dao.contextCheckpoint("active")!!.historyJson))
@@ -156,10 +156,10 @@ class AgentConversationPersistenceTest {
 
         persistence.save(context, initial.copy(conversationsById = initial.conversationsById - "deleted"))
 
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         assertEquals(listOf("active"), dao.conversations().map { it.id })
         assertEquals(0, events("conversation_messages", "active-thinking"))
-        val count = EtaDatabase.get(context).openHelper.readableDatabase.query(
+        val count = CnDatabase.get(context).openHelper.readableDatabase.query(
             "SELECT COUNT(*) FROM agent_text_chunks WHERE owner_id IN ('deleted', 'deleted-thinking')",
         ).use { it.moveToFirst(); it.getInt(0) }
         assertEquals(0, count)
@@ -229,7 +229,7 @@ class AgentConversationPersistenceTest {
         val dormant = AgentConversationStore.loadConversation(context, "dormant")!!
         assertEquals(dormantBefore.messages, dormant.messages)
         assertEquals(dormantBefore.history, dormant.history)
-        assertEquals("新名称", EtaDatabase.get(context).conversationDao().conversation("dormant")!!.title)
+        assertEquals("新名称", CnDatabase.get(context).conversationDao().conversation("dormant")!!.title)
     }
 
     @Test
@@ -306,10 +306,10 @@ class AgentConversationPersistenceTest {
         assertTrue(failed)
         val restored = AgentConversationStore.loadConversation(context, "active")!!
         assertEquals(current.roleplayMessages, restored.roleplayMessages)
-        assertEquals("active", EtaDatabase.get(context).conversationDao().conversation("active")!!.title)
+        assertEquals("active", CnDatabase.get(context).conversationDao().conversation("active")!!.title)
 
         persistence.save(context, loaded.copy(titles = mapOf("active" to "合法改名")))
-        assertEquals("合法改名", EtaDatabase.get(context).conversationDao().conversation("active")!!.title)
+        assertEquals("合法改名", CnDatabase.get(context).conversationDao().conversation("active")!!.title)
         assertEquals(current.roleplayMessages, AgentConversationStore.loadConversation(context, "active")!!.roleplayMessages)
     }
 
@@ -327,7 +327,7 @@ class AgentConversationPersistenceTest {
     )
 
     private fun installAudit() {
-        val sql = EtaDatabase.get(context).openHelper.writableDatabase
+        val sql = CnDatabase.get(context).openHelper.writableDatabase
         sql.execSQL("CREATE TABLE mutation_log (table_name TEXT, owner_id TEXT, field TEXT)")
         for ((table, key) in mapOf("conversations" to "id", "conversation_messages" to "id", "conversation_context_checkpoints" to "conversation_id")) {
             for (operation in listOf("INSERT", "UPDATE", "DELETE")) {
@@ -351,6 +351,6 @@ class AgentConversationPersistenceTest {
 
     private fun allEvents(): Int = count("SELECT COUNT(*) FROM mutation_log", emptyArray())
 
-    private fun count(sql: String, args: Array<Any?>): Int = EtaDatabase.get(context).openHelper.readableDatabase
+    private fun count(sql: String, args: Array<Any?>): Int = CnDatabase.get(context).openHelper.readableDatabase
         .query(sql, args).use { it.moveToFirst(); it.getInt(0) }
 }

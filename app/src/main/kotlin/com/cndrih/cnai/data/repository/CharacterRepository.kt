@@ -19,7 +19,7 @@ import com.cndrih.cnai.agent.roleplay.RoleplayBinding
 import com.cndrih.cnai.agent.roleplay.UserPersona
 import com.cndrih.cnai.core.AppStrings
 import com.cndrih.cnai.data.db.CharacterEntity
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.UserPersonaEntity
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 internal object CharacterRepository {
     const val MAX_FILE_BYTES = CharacterCardPng.MAX_FILE_BYTES
     private const val SEED_PREFS = "cn_roleplay"
-    private const val LEGACY_SEED_PREFS = "eta_roleplay"
+    private const val LEGACY_SEED_PREFS = "cn_roleplay"
     private const val KEY_DEFAULT_CHARACTER_SEEDED = "default_character_seeded"
     private const val KEY_DEFAULT_CHARACTER_REVISION = "default_character_revision"
     private const val CURRENT_DEFAULT_CHARACTER_REVISION = 2
@@ -52,7 +52,7 @@ internal object CharacterRepository {
     fun initialize(context: Context) { this.context = context.applicationContext }
 
     private fun appContext() = checkNotNull(context) { "CharacterRepository is not initialized" }
-    private fun dao() = EtaDatabase.get(appContext()).characterDao()
+    private fun dao() = CnDatabase.get(appContext()).characterDao()
 
     suspend fun list(): List<CharacterProfile> = withContext(Dispatchers.IO) {
         dao().characters().map { it.toProfile() }
@@ -367,9 +367,9 @@ internal object CharacterRepository {
         exampleMessages = "{{user}}: 你又在看论文啊？\n" +
             "{{char}}: 嗯！这篇讲 GRPO 的，不用 critic 就能做 RL，我看到第三页就忍不住想跑个小实验验证一下……" +
             "欸，我是不是又开始讲这些了？你刚刚想跟我说什么来着？",
-        creatorNotes = "Eta 内置默认角色：在某一家大模型团队做模型训练的女生，喜欢 LLM，聊到 AI 就会格外兴奋。",
+        creatorNotes = "Cn 内置默认角色：在某一家大模型团队做模型训练的女生，喜欢 LLM，聊到 AI 就会格外兴奋。",
         tags = listOf("大模型", "模型训练", "元气"),
-        creator = "Eta",
+        creator = "Cn",
         version = "1.0",
     )
 

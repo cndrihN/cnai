@@ -112,7 +112,7 @@ internal class NotificationHistoryRepository(context: Context) {
     }
 
     private companion object {
-        const val DATABASE_NAME = "eta_notification_history.db"
+        const val DATABASE_NAME = "cn_notification_history.db"
         const val TABLE = "notification_history"
         const val MAX_RECORDS = 1_000
         const val RETENTION_DAYS = 7

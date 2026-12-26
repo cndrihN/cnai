@@ -156,13 +156,13 @@ class AgentExecutionServiceTest {
 
             // 切回仅后台命令的普通通知时，息屏态仍隐藏原始命令文本，解锁后恢复。
             AgentExecutionService.updateRunStatus(context, null, activeRunCount = 0)
-            AgentExecutionService.updateBackgroundCommands(listOf("logcat -f /data/local/tmp/eta/test.log"))
+            AgentExecutionService.updateBackgroundCommands(listOf("logcat -f /data/local/tmp/cn/test.log"))
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(context.getString(R.string.execution_bg_cmd_open_hint), activeNotification(context).text())
 
             context.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
             shadowOf(Looper.getMainLooper()).idle()
-            assertEquals("logcat -f /data/local/tmp/eta/test.log", activeNotification(context).text())
+            assertEquals("logcat -f /data/local/tmp/cn/test.log", activeNotification(context).text())
         } finally {
             AgentExecutionService.updateBackgroundCommands(emptyList())
             AgentExecutionService.release(leaseId)
@@ -222,7 +222,7 @@ class AgentExecutionServiceTest {
         val context = RuntimeEnvironment.getApplication()
         val leaseId = "test:background-commands"
         assertTrue(AgentExecutionService.acquire(context, leaseId) {})
-        AgentExecutionService.updateBackgroundCommands(listOf("抓取系统日志", "logcat -b all\n-f /data/local/tmp/eta/test.log"))
+        AgentExecutionService.updateBackgroundCommands(listOf("抓取系统日志", "logcat -b all\n-f /data/local/tmp/cn/test.log"))
         shadowOf(Looper.getMainLooper()).idle()
         val controller = Robolectric.buildService(AgentExecutionService::class.java).create()
         try {

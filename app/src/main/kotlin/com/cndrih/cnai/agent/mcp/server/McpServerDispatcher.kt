@@ -9,7 +9,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
 
-/** Eta MCP 服务的工具来源；实现负责分级裁剪、执行与结果转换。 */
+/** Cn MCP 服务的工具来源；实现负责分级裁剪、执行与结果转换。 */
 internal interface McpServerBackend {
     val instructions: String
 
@@ -225,7 +225,7 @@ internal class McpServerDispatcher(
 
     companion object {
         const val ENDPOINT_PATH = "/mcp"
-        const val SERVER_NAME = "Eta"
+        const val SERVER_NAME = "Cn"
         val MODERN_VERSION: String = McpProtocolMode.LATEST
         /** 只支持 Streamable HTTP 时代的旧版本；2024-11-05 的 HTTP+SSE 传输不实现。 */
         val LEGACY_VERSIONS = listOf(McpProtocolMode.LEGACY, "2025-06-18", "2025-03-26")

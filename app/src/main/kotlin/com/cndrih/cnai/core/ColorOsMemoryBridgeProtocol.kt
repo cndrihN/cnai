@@ -4,13 +4,13 @@ import java.nio.charset.StandardCharsets
 import java.util.Base64
 import org.json.JSONObject
 
-/** Eta Runtime 与小布记忆 Hook 之间的有界内部协议。 */
+/** Cn Runtime 与小布记忆 Hook 之间的有界内部协议。 */
 internal object ColorOsMemoryBridgeProtocol {
     const val PACKAGE_NAME = "com.oplus.aimemory"
     const val PROVIDER_CLASS = "com.oplus.aimemory.provider.DataShareProvider"
     const val PROVIDER_URI = "content://com.oplus.aimemory.provider.DataShareProvider"
     const val METHOD = "com.cndrih.cnai.coloros_memory.query.v1"
-    const val RESULT_KEY = "eta_memory_bridge"
+    const val RESULT_KEY = "cn_memory_bridge"
     const val DATABASE_NAME = "ai_memory"
 
     const val OPERATION_SEARCH = "search"

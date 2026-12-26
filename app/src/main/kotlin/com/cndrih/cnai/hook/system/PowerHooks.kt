@@ -191,7 +191,7 @@ internal object PowerHooks {
                 now = now,
                 action = Intent.ACTION_VOICE_COMMAND,
             )
-            PowerAssistantTarget.ETA -> {
+            PowerAssistantTarget.CN -> {
                 if (!AssistantManager.isAssistantConfigured(context, target)) {
                     false
                 } else {

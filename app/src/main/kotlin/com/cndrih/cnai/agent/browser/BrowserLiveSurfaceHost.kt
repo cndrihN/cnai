@@ -99,7 +99,7 @@ internal class BrowserLiveSurfaceHost {
         densityDpi: Int,
         surface: Surface,
     ): VirtualDisplay? {
-        val name = "eta-browser-stage-${DISPLAY_SEQ.incrementAndGet()}"
+        val name = "cn-browser-stage-${DISPLAY_SEQ.incrementAndGet()}"
         // 私有虚拟屏不带 PUBLIC 标记无需额外权限；优先声明 OWN_CONTENT_ONLY 避免意外镜像主屏，不支持时回退 flags=0。
         return runCatching {
             displayManager.createVirtualDisplay(

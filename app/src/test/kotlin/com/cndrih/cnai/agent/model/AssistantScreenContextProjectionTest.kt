@@ -26,7 +26,7 @@ class AssistantScreenContextProjectionTest {
                 received = true
                 val wire = OpenAiRequestMessages.forChatCompletions(request.messages).toString()
                 assertTrue(wire.contains("PRIVATE_SCREEN_TEXT"))
-                assertFalse(wire.contains("_eta_assistant_screen_context"))
+                assertFalse(wire.contains("_cn_assistant_screen_context"))
                 return ProviderResponse(AgentMessage.assistant(content = "这是测试页面", rawStopReason = "stop"))
             }
         }

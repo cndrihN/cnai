@@ -103,7 +103,7 @@ internal class RootVirtualDisplayBridge private constructor(
                     .put("density_dpi", densityDpi)
                     .toString() + "\n"
 
-                thread(name = "eta-vd-bridge-stdout", isDaemon = true) {
+                thread(name = "cn-vd-bridge-stdout", isDaemon = true) {
                     try {
                         BufferedReader(InputStreamReader(started.inputStream, Charsets.UTF_8)).use { reader ->
                             while (true) {

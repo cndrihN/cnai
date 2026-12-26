@@ -49,7 +49,7 @@ import com.cndrih.cnai.agent.terminal.TerminalRuntime
 import com.cndrih.cnai.agent.terminal.runOneShotShell
 import com.cndrih.cnai.agent.terminal.shellQuote
 import com.cndrih.cnai.ui.components.DialogActions
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.components.ScaffoldPage
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
 import com.cndrih.cnai.ui.components.rememberDraftTextFieldState
@@ -475,7 +475,7 @@ private fun SharedFolderPickerBody(
         }
         Text(
             text = stringResource(R.string.shared_folders_selected_source, path),
-            style = MiuixTheme.textStyles.footnote1.copy(fontFamily = EtaMonospace),
+            style = MiuixTheme.textStyles.footnote1.copy(fontFamily = CnMonospace),
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(top = 8.dp),
         )
@@ -543,7 +543,7 @@ private fun PickerRow(label: String, onClick: () -> Unit) {
         )
         Text(
             text = label,
-            style = MiuixTheme.textStyles.body2.copy(fontFamily = EtaMonospace),
+            style = MiuixTheme.textStyles.body2.copy(fontFamily = CnMonospace),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

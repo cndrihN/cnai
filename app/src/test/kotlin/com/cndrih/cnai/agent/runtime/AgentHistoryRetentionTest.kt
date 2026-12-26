@@ -13,7 +13,7 @@ import java.io.File
 import com.cndrih.cnai.agent.model.AgentContextSnapshot
 import com.cndrih.cnai.agent.model.AgentConversationCodec
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.ui.state.AgentConversationStore
 import com.cndrih.cnai.ui.model.AgentChatUiState
 import com.cndrih.cnai.ui.model.UserMessageUi
@@ -35,7 +35,7 @@ import com.cndrih.cnai.agent.runtime.ipc.AgentRuntimeWire
 import com.cndrih.cnai.agent.runtime.ipc.AgentWireText
 
 @RunWith(RobolectricTestRunner::class)
-// 数据库由用例管理，避免 EtaApp 的后台预热与关闭、重开数据库竞争。
+// 数据库由用例管理，避免 CnApp 的后台预热与关闭、重开数据库竞争。
 @Config(sdk = [36], application = Application::class)
 class AgentHistoryRetentionTest {
     private lateinit var context: Context
@@ -46,13 +46,13 @@ class AgentHistoryRetentionTest {
 
     @Before fun setup() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @After fun cleanup() {
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @Test fun fullHistoryAndLargeMessageSurviveDatabaseReopen() {
@@ -63,12 +63,12 @@ class AgentHistoryRetentionTest {
         val state = AgentChatUiState(messages = listOf(UserMessageUi("u", text)), history = listOf(summary),
             journal = journal, input = "", isStreaming = false, thinkingEnabled = false, appliedRuntimeRunIds = listOf("run"))
         runBlocking { AgentConversationStore.save(context, "c", mapOf("c" to state), mapOf("c" to "历史"), mapOf("c" to 1L)) }
-        val db = EtaDatabase.get(context).openHelper.readableDatabase
+        val db = CnDatabase.get(context).openHelper.readableDatabase
         db.query("SELECT MAX(length(content)) FROM agent_text_chunks").use {
             assertTrue(it.moveToFirst())
             assertTrue(it.getInt(0) <= 16_384)
         }
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
         val restored = AgentConversationStore.load(context).conversationsById.getValue("c")
         assertEquals(journal, restored.journal)
         assertEquals(listOf(summary), restored.history)
@@ -78,7 +78,7 @@ class AgentHistoryRetentionTest {
         runBlocking { AgentConversationStore.save(context, "c", mapOf("c" to restored), mapOf("c" to "历史"), mapOf("c" to 2L)) }
         assertEquals(journal, AgentConversationStore.load(context).conversationsById.getValue("c").journal)
         runBlocking { AgentConversationStore.save(context, null, emptyMap(), emptyMap(), emptyMap()) }
-        EtaDatabase.get(context).openHelper.readableDatabase.query("SELECT COUNT(*) FROM agent_text_chunks").use {
+        CnDatabase.get(context).openHelper.readableDatabase.query("SELECT COUNT(*) FROM agent_text_chunks").use {
             assertTrue(it.moveToFirst()); assertEquals(0, it.getInt(0))
         }
     }
@@ -95,7 +95,7 @@ class AgentHistoryRetentionTest {
         val completed = AgentRuntimeWire.CompletedRun(request.handoff!!, result, 1L)
         AgentRuntimeResultStore.add(context, completed)
         AgentRunArchiveStore.add(context, AgentRunArchiveStore.ArchivedRun(completed.handoff, emptyList(), result, 1L))
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
         assertEquals(transcript, AgentRunCheckpointStore.list(context).single().transcript)
         assertEquals(snapshot, AgentRunCheckpointStore.list(context).single().contextSnapshot)
         assertEquals(result, AgentRuntimeResultStore.list(context).single().result)
@@ -108,7 +108,7 @@ class AgentHistoryRetentionTest {
         assertTrue(AgentRunCheckpointStore.list(context).isEmpty())
         assertEquals(result, AgentRunArchiveStore.list(context).single().result)
         AgentRunArchiveStore.remove(context, request.runId)
-        EtaDatabase.get(context).openHelper.readableDatabase.query("SELECT COUNT(*) FROM agent_text_chunks").use {
+        CnDatabase.get(context).openHelper.readableDatabase.query("SELECT COUNT(*) FROM agent_text_chunks").use {
             assertTrue(it.moveToFirst()); assertEquals(0, it.getInt(0))
         }
     }
@@ -118,7 +118,7 @@ class AgentHistoryRetentionTest {
         val run = AgentRuntimeWire.CompletedRun(AgentRuntimeWire.EntryHandoff("broken", "test", "c"),
             AgentRuntimeWire.RunResult("broken", true, "完成", transcript = transcript), System.currentTimeMillis())
         AgentRuntimeResultStore.add(context, run)
-        EtaDatabase.get(context).openHelper.writableDatabase.execSQL("DELETE FROM agent_text_chunks WHERE chunk_index = 1")
+        CnDatabase.get(context).openHelper.writableDatabase.execSQL("DELETE FROM agent_text_chunks WHERE chunk_index = 1")
         assertThrows(IllegalStateException::class.java) { AgentRuntimeResultStore.list(context) }
         assertThrows(Exception::class.java) { AgentConversationCodec.decodeTranscript("[invalid]") }
     }
@@ -140,7 +140,7 @@ class AgentHistoryRetentionTest {
             contextSnapshot = AgentContextSnapshot(operationId = request.runId, messages = history))
         val resultBundle = AgentRuntimeWire.toBundle(result, context.cacheDir)
         assertEquals(result, AgentRuntimeWire.runResultFromBundle(resultBundle))
-        assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("eta-context-") })
+        assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("cn-context-") })
     }
 
     @Test fun localMessengerOwnsIndependentDescriptorUntilReceiverConsumesIt() {
@@ -155,8 +155,8 @@ class AgentHistoryRetentionTest {
         val file = File(context.cacheDir, "local-descriptor-fixture")
         file.writeText(text)
         try {
-            bundle.putParcelable("history_eta_text_fd", ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY))
-            bundle.putLong("history_eta_text_bytes", file.length())
+            bundle.putParcelable("history_cn_text_fd", ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY))
+            bundle.putLong("history_cn_text_bytes", file.length())
             AgentWireText.send(receiver, Message.obtain(null, 1).apply { data = bundle })
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(text, AgentWireText.read(checkNotNull(received), "history"))
@@ -166,8 +166,8 @@ class AgentHistoryRetentionTest {
     @Test fun incorrectDescriptorLengthIsRejectedAndClosed() {
         val bundle = Bundle()
         AgentWireText.put(bundle, "history", "abc".repeat(20_000), context.cacheDir)
-        bundle.putLong("history_eta_text_bytes", 1)
+        bundle.putLong("history_cn_text_bytes", 1)
         assertThrows(IllegalArgumentException::class.java) { AgentWireText.read(bundle, "history") }
-        assertFalse(bundle.containsKey("history_eta_text_fd"))
+        assertFalse(bundle.containsKey("history_cn_text_fd"))
     }
 }

@@ -1,6 +1,6 @@
 package com.cndrih.cnai.data.repository
 
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.data.datastore.SettingsDataStore
 import com.cndrih.cnai.data.model.AppearanceAccentColor
 import com.cndrih.cnai.data.model.AppearanceSettings
@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = EtaApp::class, sdk = [36])
+@Config(application = CnApp::class, sdk = [36])
 class AppearanceSettingsRepositoryTest {
     @Test
     fun appearanceRoundTripPreservesExistingSettingsFields() = runBlocking {

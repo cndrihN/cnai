@@ -9,7 +9,7 @@ import android.view.View
 import org.json.JSONObject
 
 /** 在后台展开系统提供的 Assist 数据；不读取无障碍节点，也不执行应用附带的 Intent。 */
-internal object EtaAssistContentReader {
+internal object CnAssistContentReader {
     fun read(context: Context, state: VoiceInteractionSession.AssistState): String {
         val output = BoundedText()
         val structure = state.assistStructure

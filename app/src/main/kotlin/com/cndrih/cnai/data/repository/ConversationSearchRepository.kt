@@ -3,7 +3,7 @@ package com.cndrih.cnai.data.repository
 import android.content.Context
 import androidx.room.withTransaction
 import com.cndrih.cnai.data.db.ConversationDao
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.openTextStream
 import java.io.Reader
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +17,7 @@ import org.json.JSONException
 internal object ConversationSearchRepository {
     suspend fun search(context: Context, query: String, matchingNoticeCodes: List<String>): Set<String> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptySet()
-        val database = EtaDatabase.get(context.applicationContext)
+        val database = CnDatabase.get(context.applicationContext)
         database.withTransaction {
             val dao = database.conversationDao()
             // 引用与分块共享读快照；内存仅保留当前块和跨块匹配所需的后缀。

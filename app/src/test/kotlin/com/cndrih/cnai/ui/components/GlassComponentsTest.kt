@@ -36,7 +36,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.data.model.AppearanceSettings
 import com.cndrih.cnai.data.model.AppearanceThemeMode
@@ -320,7 +320,7 @@ class GlassComponentsTest {
     }
 
     @Test
-    @Config(application = EtaApp::class, sdk = [36])
+    @Config(application = CnApp::class, sdk = [36])
     fun appearanceSettingsScreen_exposesCmfPaletteAndSwitchesThemeMode() {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
         val activity = controller.get()
@@ -513,7 +513,7 @@ class GlassComponentsTest {
     }
 
     @Test
-    @Config(application = EtaApp::class, sdk = [36])
+    @Config(application = CnApp::class, sdk = [36])
     fun globalImagePreviewHostServesNonShellRoutesAndClosesOnRouteChange() {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
         val activity = controller.get()
@@ -562,7 +562,7 @@ class GlassComponentsTest {
             val previewer = requireNotNull(galleryPreviewer) {
                 "Non-shell route inside global ChatImagePreviewHost must receive LocalChatImagePreviewer"
             }
-            previewer.open(images = listOf("/tmp/eta_preview_test.png"))
+            previewer.open(images = listOf("/tmp/cn_preview_test.png"))
             repeat(4) { pumpFrames(activity, frameClock) }
 
             val saveLabel = activity.getString(R.string.action_save)

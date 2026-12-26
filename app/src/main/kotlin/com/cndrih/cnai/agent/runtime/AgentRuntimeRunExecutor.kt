@@ -10,7 +10,7 @@ import com.cndrih.cnai.agent.device.AgentDeviceProfile
 import com.cndrih.cnai.agent.model.AgentConversationCodec
 import com.cndrih.cnai.agent.model.catalog.AgentConversationToolCatalog
 import com.cndrih.cnai.agent.tool.chat.ConversationHistoryTool
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import com.cndrih.cnai.agent.model.provider.AgentModelExecutionException
 import com.cndrih.cnai.agent.model.provider.AgentModelFailure
@@ -43,7 +43,7 @@ import com.cndrih.cnai.agent.tool.AgentToolRequirements
 import com.cndrih.cnai.agent.tool.AgentToolCapabilities
 import com.cndrih.cnai.agent.tool.PendingSkillConflictCapabilityParser
 import com.cndrih.cnai.agent.tool.ToolExecutionDecision
-import com.cndrih.cnai.agent.voice.EtaAssistantOverlayService
+import com.cndrih.cnai.agent.voice.CnAssistantOverlayService
 import com.cndrih.cnai.config.Prefs
 import com.cndrih.cnai.core.AndroidAgentLogger
 import com.cndrih.cnai.core.AppStrings
@@ -117,8 +117,8 @@ internal class AgentRuntimeRunExecutor(
             entrySurfaceGuard = EntrySurfaceGuard.from(
                 handoff = request.handoff,
                 logger = AndroidAgentLogger,
-                etaVoiceSurfaceDismissal = {
-                    EtaAssistantOverlayService.dismissForForegroundOperation(appContext)
+                cnVoiceSurfaceDismissal = {
+                    CnAssistantOverlayService.dismissForForegroundOperation(appContext)
                 },
             )
             val uiPayload = request.handoff
@@ -179,7 +179,7 @@ internal class AgentRuntimeRunExecutor(
                         AppStrings.get(R.string.runtime_err_rewrite_target_missing, "缺少有效的角色回复目标")
                     )
                 require(runBlocking {
-                    EtaDatabase.get(appContext).conversationDao().hasAssistantMessage(conversationId, target)
+                    CnDatabase.get(appContext).conversationDao().hasAssistantMessage(conversationId, target)
                 }) {
                     AppStrings.get(
                         R.string.runtime_err_rewrite_target_not_found,
@@ -332,7 +332,7 @@ internal class AgentRuntimeRunExecutor(
                 val id = conversationId
                 if (id != null) {
                     ConversationHistoryTool {
-                        val checkpoint = runBlocking { EtaDatabase.get(appContext).conversationDao().contextCheckpoint(id) }
+                        val checkpoint = runBlocking { CnDatabase.get(appContext).conversationDao().contextCheckpoint(id) }
                         val journal = AgentConversationCodec.decodeTranscript(checkpoint?.journalJson)
                             .ifEmpty { AgentConversationCodec.decodeTranscript(checkpoint?.historyJson) }
                         journal + session.transcript
@@ -358,7 +358,7 @@ internal class AgentRuntimeRunExecutor(
                 runCatching { ImageGenSettingsRepository.settings().enabled }.getOrDefault(false)
             } && Prefs.isToolEnabled(ImageGenToolCatalog.TOOL_NAME) &&
                 request.operation == AgentRuntimeWire.OP_CHAT
-            val isVoiceOverlay = request.handoff?.source == AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE
+            val isVoiceOverlay = request.handoff?.source == AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE
             val imageGenToolExecutor = ImageGenToolExecutor(
                 context = appContext,
                 conversationId = conversationId,

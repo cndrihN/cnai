@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.terminal.TerminalKey
 import com.cndrih.cnai.agent.terminal.TerminalModifiers
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
@@ -320,7 +320,7 @@ private fun KeyCap(
             label != null -> Text(
                 text = label,
                 style = MiuixTheme.textStyles.footnote1.let {
-                    if (monospace) it.copy(fontFamily = EtaMonospace) else it
+                    if (monospace) it.copy(fontFamily = CnMonospace) else it
                 },
                 fontWeight = FontWeight.Medium,
                 color = content,

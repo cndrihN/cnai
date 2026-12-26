@@ -3,7 +3,7 @@ package com.cndrih.cnai.data.repository
 import android.content.Context
 import com.cndrih.cnai.data.datastore.SettingsDataStore
 import com.cndrih.cnai.config.Prefs
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.ConversationEntity
 import com.cndrih.cnai.data.model.AnthropicProviderSetting
 import com.cndrih.cnai.data.model.CustomHeader
@@ -37,8 +37,8 @@ class ProviderRepositoryTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
         SettingsDataStore.init(context)
         ProviderRepository.init(context)
         runBlocking {
@@ -58,7 +58,7 @@ class ProviderRepositoryTest {
         val stored = requireNotNull(ProviderRepository.providerById(added.id))
         assertEquals(ProviderAuthModes.OPENAI_CHATGPT, stored.authMode)
         assertEquals("", stored.apiKey)
-        assertEquals("", EtaDatabase.get(context).providerDao().providerById(added.id)?.provider?.apiKey)
+        assertEquals("", CnDatabase.get(context).providerDao().providerById(added.id)?.provider?.apiKey)
         val copy = requireNotNull(ProviderRepository.copyProvider(added.id))
         assertTrue(copy.id != added.id)
         assertTrue(copy.models.single().id != stored.models.single().id)
@@ -103,7 +103,7 @@ class ProviderRepositoryTest {
         )
         listOf(unconfigured, ready, account).forEach { ProviderRepository.addProvider(it) }
         SettingsDataStore.setSelection(account.id, account.models.single().id)
-        EtaDatabase.get(context).conversationDao().insertConversations(listOf(
+        CnDatabase.get(context).conversationDao().insertConversations(listOf(
             ConversationEntity(id = "bound-chat", title = "原会话", thinkingEnabled = false,
                 modelId = account.models.single().id, createdAt = 1, updatedAt = 1),
         ))
@@ -114,7 +114,7 @@ class ProviderRepositoryTest {
         assertEquals(account.models.single().id, SettingsDataStore.selectedModelIdForProvider(account.id))
         assertEquals(account.id, RuntimeConfigRepository.runtimeConfigFor(account.models.single().id)?.providerId)
         assertEquals(account.models.single().id,
-            EtaDatabase.get(context).conversationDao().conversationEntities().single().modelId)
+            CnDatabase.get(context).conversationDao().conversationEntities().single().modelId)
 
         SettingsDataStore.setSelection(unconfigured.id, unconfigured.models.single().id)
         assertEquals(unconfigured.id, ProviderRepository.repairSelection().selectedProviderId)
@@ -172,7 +172,7 @@ class ProviderRepositoryTest {
         assertEquals(expected, ProviderRepository.providerByModelId(stored.id)!!.models.single())
         assertEquals(expected, ProviderRepository.allProviders().first { it.id == id }.models.single())
         assertEquals(expected, ProviderRepository.providersFlow().first().first { it.id == id }.models.single())
-        assertNull(EtaDatabase.get(context).providerDao().models(id).single().contextWindow)
+        assertNull(CnDatabase.get(context).providerDao().models(id).single().contextWindow)
     }
 
     @Test

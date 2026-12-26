@@ -59,8 +59,8 @@ internal class McpHttpServer(
     private val openSockets = java.util.concurrent.ConcurrentHashMap.newKeySet<Socket>()
     private val workers = ThreadPoolExecutor(
         0, maxConnections, 30L, TimeUnit.SECONDS, SynchronousQueue<Runnable>(),
-    ) { runnable -> Thread(runnable, "eta-mcp-http-${threadIds.incrementAndGet()}").apply { isDaemon = true } }
-    private val acceptThread = Thread(::acceptLoop, "eta-mcp-accept").apply { isDaemon = true }
+    ) { runnable -> Thread(runnable, "cn-mcp-http-${threadIds.incrementAndGet()}").apply { isDaemon = true } }
+    private val acceptThread = Thread(::acceptLoop, "cn-mcp-accept").apply { isDaemon = true }
 
     val port: Int get() = serverSocket.localPort
 

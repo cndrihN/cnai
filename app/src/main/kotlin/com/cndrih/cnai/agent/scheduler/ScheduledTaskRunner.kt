@@ -5,7 +5,7 @@ import com.cndrih.cnai.core.logFailure
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.PowerManager
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.device.RootAccess
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
@@ -583,7 +583,7 @@ internal object ScheduledTaskRunner {
         val isLocked = keyguard?.isKeyguardLocked == true
         if (!isLocked) return false
         val virtualDisplayPossible = Prefs.isEnabled(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED) &&
-            (RootAccess.isGranted || EtaApp.serviceInstance != null)
+            (RootAccess.isGranted || CnApp.serviceInstance != null)
         return !virtualDisplayPossible
     }
 
@@ -610,7 +610,7 @@ internal object ScheduledTaskRunner {
     private fun acquireBoundedWakeLock(context: Context, timeoutMs: Long): PowerManager.WakeLock? =
         runCatching {
             val pm = context.getSystemService(PowerManager::class.java) ?: return null
-            pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Eta:ScheduledTaskRun").apply {
+            pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Cn:ScheduledTaskRun").apply {
                 setReferenceCounted(false)
                 acquire(timeoutMs)
             }

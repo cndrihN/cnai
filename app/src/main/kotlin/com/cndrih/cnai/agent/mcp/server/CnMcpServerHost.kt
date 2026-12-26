@@ -25,10 +25,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Eta MCP 服务的进程内宿主：按配置启停 HTTP 监听，持有前台执行租约，
+ * Cn MCP 服务的进程内宿主：按配置启停 HTTP 监听，持有前台执行租约，
  * 并维护外部调用共享的执行会话与调用日志。
  */
-internal object EtaMcpServerHost {
+internal object CnMcpServerHost {
     data class Status(
         val running: Boolean = false,
         val port: Int? = null,
@@ -39,7 +39,7 @@ internal object EtaMcpServerHost {
     enum class StatusError { FOREGROUND_REJECTED, BIND_FAILED }
 
     internal const val ACTION_STOP = "com.cndrih.cnai.action.MCP_SERVER_STOP"
-    private const val STATUS_CHANNEL = "eta_mcp_server"
+    private const val STATUS_CHANNEL = "cn_mcp_server"
     private const val GUI_NOTIFICATION_ID = 21_990
     private const val PORT_NOTIFICATION_ID = 21_991
     private const val MAX_RECORDS = 200
@@ -132,7 +132,7 @@ internal object EtaMcpServerHost {
         }
         server.start()
         val idleChecker = Executors.newSingleThreadScheduledExecutor { runnable ->
-            Thread(runnable, "eta-mcp-gui-idle").apply { isDaemon = true }
+            Thread(runnable, "cn-mcp-gui-idle").apply { isDaemon = true }
         }
         idleChecker.scheduleWithFixedDelay(
             { session.releaseGuiIfIdle(GUI_IDLE_RELEASE_MS) },

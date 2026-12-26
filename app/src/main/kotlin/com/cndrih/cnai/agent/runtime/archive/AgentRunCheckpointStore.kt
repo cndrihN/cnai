@@ -5,7 +5,7 @@ import com.cndrih.cnai.agent.model.AgentContextSnapshot
 import com.cndrih.cnai.agent.model.AgentConversationCodec
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import com.cndrih.cnai.agent.model.AgentToolBatchRecovery
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.RuntimeInFlightEventEntity
 import com.cndrih.cnai.data.db.RuntimeInFlightRunEntity
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +43,7 @@ internal object AgentRunCheckpointStore {
         if (handoff.source != AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE) return false
         val runId = request.runId.takeIf(String::isNotBlank) ?: return false
         runBlocking(Dispatchers.IO) {
-            EtaDatabase.get(context.applicationContext).runtimeRunDao().replaceInFlightRun(
+            CnDatabase.get(context.applicationContext).runtimeRunDao().replaceInFlightRun(
                 RuntimeInFlightRunEntity(
                     runId = runId,
                     ownerInstanceId = ownerInstanceId,
@@ -70,7 +70,7 @@ internal object AgentRunCheckpointStore {
     ) {
         val durableEvent = event.recoveryProjection() ?: return
         runBlocking(Dispatchers.IO) {
-            EtaDatabase.get(context.applicationContext).runtimeRunDao().appendInFlightEvent(
+            CnDatabase.get(context.applicationContext).runtimeRunDao().appendInFlightEvent(
                 event = RuntimeInFlightEventEntity(
                     runId = runId,
                     sortIndex = sortIndex,
@@ -84,7 +84,7 @@ internal object AgentRunCheckpointStore {
     /** 返回所有未确认 run；是否 active 或已完成由恢复协调器结合 Runtime 状态判断。 */
     fun list(context: Context): List<Checkpoint> =
         runBlocking(Dispatchers.IO) {
-            EtaDatabase.get(context.applicationContext)
+            CnDatabase.get(context.applicationContext)
                 .runtimeRunDao()
                 .inFlightRuns()
                 .asSequence()
@@ -115,21 +115,21 @@ internal object AgentRunCheckpointStore {
 
     fun saveTranscript(context: Context, runId: String, transcript: List<AgentModelClient.ConversationMessage>) {
         runBlocking(Dispatchers.IO) {
-            EtaDatabase.get(context.applicationContext).runtimeRunDao()
+            CnDatabase.get(context.applicationContext).runtimeRunDao()
                 .updateTranscript(runId, AgentConversationCodec.encodeTranscriptForStorage(transcript))
         }
     }
 
     fun saveContext(context: Context, runId: String, snapshot: AgentContextSnapshot) {
         runBlocking(Dispatchers.IO) {
-            EtaDatabase.get(context.applicationContext).runtimeRunDao().updateContextSnapshot(runId, snapshot.encode())
+            CnDatabase.get(context.applicationContext).runtimeRunDao().updateContextSnapshot(runId, snapshot.encode())
         }
     }
 
     fun remove(context: Context, runId: String) {
         if (runId.isBlank()) return
         runBlocking(Dispatchers.IO) {
-            EtaDatabase.get(context.applicationContext)
+            CnDatabase.get(context.applicationContext)
                 .runtimeRunDao()
                 .deleteInFlightRun(runId)
         }

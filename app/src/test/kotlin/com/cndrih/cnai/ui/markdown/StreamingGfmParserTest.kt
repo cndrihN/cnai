@@ -4,7 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -86,7 +86,7 @@ class StreamingGfmParserTest {
 
         assertEquals("执行 `adb shell`", snapshot.renderedSource)
         val paragraph = snapshot.document.blocks.single() as MarkdownParagraph
-        assertTrue(paragraph.text.hasSpanCovering("adb shell") { it.fontFamily == EtaMonospace })
+        assertTrue(paragraph.text.hasSpanCovering("adb shell") { it.fontFamily == CnMonospace })
     }
 
     @Test
@@ -157,7 +157,7 @@ class StreamingGfmParserTest {
 
     @Test
     fun completedSnapshotIncludesReferenceLinksBeforeStableHandoff() {
-        val content = "查看 [文档][eta]\n\n[eta]: https://example.com/docs"
+        val content = "查看 [文档][cn]\n\n[cn]: https://example.com/docs"
         val snapshot = StreamingGfmParserSession().parse(content, isComplete = true)
 
         // 链接定义不产生块；完成快照里引用已解析为可点的 Url 注解。
@@ -169,12 +169,12 @@ class StreamingGfmParserTest {
     @Test
     fun correctedSnapshotDoesNotRetainOrMutatePreviousLinkDefinitions() {
         val parser = StreamingGfmParserSession()
-        val original = parser.parse("[文档][eta]\n\n[eta]: https://example.com/docs", isComplete = true)
-        val replacement = parser.parse("[文档][eta]", isComplete = true)
+        val original = parser.parse("[文档][cn]\n\n[cn]: https://example.com/docs", isComplete = true)
+        val replacement = parser.parse("[文档][cn]", isComplete = true)
 
         // 没有对应定义的引用按原文保留，不携带链接注解。
         val replacementParagraph = replacement.document.blocks.single() as MarkdownParagraph
-        assertEquals("[文档][eta]", replacementParagraph.text.text)
+        assertEquals("[文档][cn]", replacementParagraph.text.text)
         assertTrue(replacementParagraph.text.linkUrls().isEmpty())
 
         val originalParagraph = original.document.blocks.single() as MarkdownParagraph

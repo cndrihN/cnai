@@ -5,7 +5,7 @@ import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import com.cndrih.cnai.agent.runtime.ipc.AgentRuntimeWire
 import com.cndrih.cnai.config.Prefs
 import com.cndrih.cnai.data.datastore.SettingsDataStore
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ModelReasoningCapabilities
 import com.cndrih.cnai.data.model.OpenAiCompatibleProviderSetting
@@ -44,8 +44,8 @@ class AgentAppStateDefaultReasoningTest {
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
         shadowOf(RuntimeEnvironment.getApplication()).declareActionUnbindable(AgentRuntimeWire.ACTION_BIND)
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
         Prefs.initLocal(context)
         Prefs.localAgentPreferences()?.edit()?.clear()?.commit()
         SettingsDataStore.init(context)
@@ -58,7 +58,7 @@ class AgentAppStateDefaultReasoningTest {
         Prefs.localAgentPreferences()?.edit()?.clear()?.commit()
         scope.cancel()
         awaitCondition { job.isCompleted }
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
     }
 
     @Test

@@ -28,7 +28,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.cndrih.cnai.R
-import com.cndrih.cnai.agent.voice.ui.EtaSpeechPhase
+import com.cndrih.cnai.agent.voice.ui.CnSpeechPhase
 import com.cndrih.cnai.agent.voice.audio.SpeechAudioCapture
 import com.cndrih.cnai.agent.voice.asr.SpeechInputController
 import com.cndrih.cnai.data.model.AppearanceSettings
@@ -83,7 +83,7 @@ class SpeechDictationGestureTest {
         val session = harness.sessions.last()
         assertTrue(harness.controller.state.value.active)
         assertFalse(harness.controller.state.value.holdToTalk)
-        assertEquals(EtaSpeechPhase.LISTENING, harness.controller.state.value.phase)
+        assertEquals(CnSpeechPhase.LISTENING, harness.controller.state.value.phase)
 
         // 再轻点一次按钮完成两步听写
         val finishCenter = harness.micBounds(R.string.speech_dictation_finish).center
@@ -112,13 +112,13 @@ class SpeechDictationGestureTest {
         assertTrue(harness.controller.state.value.active)
         assertTrue(harness.controller.state.value.holdToTalk)
         assertFalse(harness.holdCancelling)
-        assertEquals(EtaSpeechPhase.LISTENING, harness.controller.state.value.phase)
+        assertEquals(CnSpeechPhase.LISTENING, harness.controller.state.value.phase)
 
         harness.dispatchTouch(MotionEvent.ACTION_UP, downTime, center.x, center.y)
         harness.advance(4)
 
         assertTrue(session.finished)
-        assertEquals(EtaSpeechPhase.RECOGNIZING, harness.controller.state.value.phase)
+        assertEquals(CnSpeechPhase.RECOGNIZING, harness.controller.state.value.phase)
         session.complete("按住直接发送")
         harness.advance(6)
 

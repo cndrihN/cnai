@@ -47,7 +47,7 @@ class GrokResponsesRequestTest {
         assertEquals("https://cli-chat-proxy.grok.com/v1/responses", http.url.toString())
         assertEquals("POST", http.method)
         assertEquals("text/event-stream", http.header("Accept"))
-        assertEquals("Eta", http.header("User-Agent"))
+        assertEquals("Cn", http.header("User-Agent"))
         assertEquals("xai-grok-cli", http.header("X-XAI-Token-Auth"))
         assertTrue(http.header("x-grok-client-version").orEmpty().matches(Regex("\\d+\\.\\d+\\.\\d+")))
         assertEquals(original.model, body.getString("model"))
@@ -190,7 +190,7 @@ class GrokResponsesRequestTest {
             messages.map { AgentConversationCodec.durableMessage(it) },
         )
         assertFalse(stored.contains("opaque-grok-fixture"))
-        assertFalse(stored.contains("_eta_responses_output_items"))
+        assertFalse(stored.contains("_cn_responses_output_items"))
         val restored = AgentConversationCodec.decodeTranscript(stored)
         val restoredCall = JSONArray(restored[1].toolCallsJson).getJSONObject(0)
         assertEquals("fetch_url", restoredCall.getJSONObject("function").getString("name"))

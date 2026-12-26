@@ -81,7 +81,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cndrih.cnai.R
-import com.cndrih.cnai.agent.voice.ui.EtaSpeechPhase
+import com.cndrih.cnai.agent.voice.ui.CnSpeechPhase
 import com.cndrih.cnai.agent.voice.ReadAloudPlaybackService
 import com.cndrih.cnai.agent.voice.asr.SpeechInputController
 import com.cndrih.cnai.agent.voice.tts.SpeechPlaybackController
@@ -229,9 +229,9 @@ internal fun SpeechDictationButton(
     val dragOffsetX = remember { Animatable(0f) }
     val dragOffsetY = remember { Animatable(0f) }
 
-    val holdVisualActive = state.active && state.holdToTalk && state.phase != EtaSpeechPhase.RECOGNIZING
-    val tapActive = state.active && !state.holdToTalk && state.phase != EtaSpeechPhase.RECOGNIZING
-    val recognizing = state.phase == EtaSpeechPhase.RECOGNIZING
+    val holdVisualActive = state.active && state.holdToTalk && state.phase != CnSpeechPhase.RECOGNIZING
+    val tapActive = state.active && !state.holdToTalk && state.phase != CnSpeechPhase.RECOGNIZING
+    val recognizing = state.phase == CnSpeechPhase.RECOGNIZING
 
     val holdProgress by animateFloatAsState(
         targetValue = if (holdVisualActive) 1f else 0f,
@@ -343,7 +343,7 @@ internal fun SpeechDictationButton(
                 role = Role.Button
                 if (!enabled || recognizing) disabled()
                 onClick {
-                    if (!currentEnabled || controller.state.value.phase == EtaSpeechPhase.RECOGNIZING) {
+                    if (!currentEnabled || controller.state.value.phase == CnSpeechPhase.RECOGNIZING) {
                         false
                     } else {
                         if (controller.state.value.active) controller.finish() else currentRequestTap()
@@ -355,7 +355,7 @@ internal fun SpeechDictationButton(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val initialSnapshot = controller.state.value
-                    if (!currentEnabled || initialSnapshot.phase == EtaSpeechPhase.RECOGNIZING) {
+                    if (!currentEnabled || initialSnapshot.phase == CnSpeechPhase.RECOGNIZING) {
                         return@awaitEachGesture
                     }
                     // 轻点听写进行中：按下微缩反馈，抬起仍在控件周边即完成识别。
@@ -577,7 +577,7 @@ internal fun SpeechInputFeedback(
                 )
                 .padding(
                     start = 14.dp,
-                    end = if (isHold && state.phase != EtaSpeechPhase.RECOGNIZING) 14.dp else 6.dp,
+                    end = if (isHold && state.phase != CnSpeechPhase.RECOGNIZING) 14.dp else 6.dp,
                     top = 5.dp,
                     bottom = 5.dp,
                 ),
@@ -602,8 +602,8 @@ internal fun SpeechInputFeedback(
                 state.error != null -> 0
                 isHoldCancel -> 1
                 isHold && state.preview.isNotBlank() -> 2
-                isHold && state.phase == EtaSpeechPhase.RECOGNIZING -> 3
-                isHold && state.phase == EtaSpeechPhase.LISTENING -> 4
+                isHold && state.phase == CnSpeechPhase.RECOGNIZING -> 3
+                isHold && state.phase == CnSpeechPhase.LISTENING -> 4
                 else -> 5
             }
             AnimatedContent(
@@ -654,7 +654,7 @@ internal fun SpeechInputFeedback(
                     primary = true,
                     onClick = controller::finish,
                 )
-            } else if (isHold && state.phase == EtaSpeechPhase.RECOGNIZING) {
+            } else if (isHold && state.phase == CnSpeechPhase.RECOGNIZING) {
                 IconButton(onClick = controller::cancel, minWidth = 28.dp, minHeight = 28.dp) {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),

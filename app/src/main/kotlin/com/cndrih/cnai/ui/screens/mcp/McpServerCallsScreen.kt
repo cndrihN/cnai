@@ -8,7 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cndrih.cnai.R
-import com.cndrih.cnai.agent.mcp.server.EtaMcpServerHost
+import com.cndrih.cnai.agent.mcp.server.CnMcpServerHost
 import com.cndrih.cnai.ui.components.ListEmptyState
 import com.cndrih.cnai.ui.components.ScaffoldPage
 import com.cndrih.cnai.ui.screens.scheduled.ScheduledTaskUiFormatting
@@ -20,7 +20,7 @@ internal const val MCP_CALLS_WINDOW_MS = 24L * 60 * 60 * 1000
 
 @Composable
 internal fun McpServerCallsScreen(onBack: () -> Unit) {
-    val calls by EtaMcpServerHost.recentCalls.collectAsStateWithLifecycle()
+    val calls by CnMcpServerHost.recentCalls.collectAsStateWithLifecycle()
     val now = System.currentTimeMillis()
     val visible = calls.filter { it.atEpochMs >= now - MCP_CALLS_WINDOW_MS }
     val okLabel = stringResource(R.string.mcp_host_call_ok)

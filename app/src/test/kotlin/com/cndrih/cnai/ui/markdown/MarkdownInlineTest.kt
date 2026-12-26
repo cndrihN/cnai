@@ -5,7 +5,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,7 +41,7 @@ class MarkdownInlineTest {
 
         assertFalse(paragraph.text.text.contains('*'))
         assertTrue(paragraph.text.hasSpanCovering("内存管理守护程序") { it.fontWeight == FontWeight.Bold })
-        assertTrue(paragraph.text.hasSpanCovering("mmd") { it.fontFamily == EtaMonospace })
+        assertTrue(paragraph.text.hasSpanCovering("mmd") { it.fontFamily == CnMonospace })
     }
 
     @Test
@@ -109,7 +109,7 @@ class MarkdownInlineTest {
 
         assertFalse(paragraph.text.text.contains('<'))
         assertTrue(paragraph.text.text.contains("Ctrl"))
-        assertTrue(paragraph.text.hasSpanCovering("Ctrl") { it.fontFamily == EtaMonospace })
+        assertTrue(paragraph.text.hasSpanCovering("Ctrl") { it.fontFamily == CnMonospace })
     }
 
     private fun paragraphOf(source: String, isComplete: Boolean = true): MarkdownParagraph =

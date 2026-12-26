@@ -237,7 +237,7 @@ internal object AssistantManager {
             showSessionMethod.invoke(
                 service,
                 Bundle(),
-                DEFAULT_SHOW_FLAGS or if (binding.target == PowerAssistantTarget.ETA) {
+                DEFAULT_SHOW_FLAGS or if (binding.target == PowerAssistantTarget.CN) {
                     AssistantContextFlags.forSdk(Build.VERSION.SDK_INT)
                 } else 0,
                 null,

@@ -1,7 +1,7 @@
 package com.cndrih.cnai.data.repository
 
 import android.content.Context
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.agent.terminal.LinuxDistribution
 import com.cndrih.cnai.agent.terminal.linux.LinuxEnvironmentPaths
 import com.cndrih.cnai.agent.terminal.LinuxExecutionBackend
@@ -18,7 +18,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = EtaApp::class, sdk = [36])
+@Config(application = CnApp::class, sdk = [36])
 class LinuxEnvironmentSettingsRepositoryTest {
     @Test
     fun backendSelectionPersistsWithoutMovingOrDeletingEitherEnvironment() = runBlocking {

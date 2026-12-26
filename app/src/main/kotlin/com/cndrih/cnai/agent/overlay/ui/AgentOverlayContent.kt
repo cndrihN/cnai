@@ -541,7 +541,7 @@ private fun ResultCardActions(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 复制是图标按钮，主次两个文字按钮分别是"完成"（留在当前应用）与"回到 Eta"或"打开画面"。
+        // 复制是图标按钮，主次两个文字按钮分别是"完成"（留在当前应用）与"回到 Cn"或"打开画面"。
         IconButton(
             onClick = {
                 clipboard.setText(AnnotatedString(content))
@@ -563,7 +563,7 @@ private fun ResultCardActions(
         val primaryText = if (hasVirtualDisplayApp && onOpenVirtualApp != null) {
             stringResource(R.string.overlay_result_open_virtual_app)
         } else {
-            stringResource(R.string.overlay_result_open_eta)
+            stringResource(R.string.overlay_result_open_cn)
         }
         val onPrimary = if (hasVirtualDisplayApp && onOpenVirtualApp != null) onOpenVirtualApp else onOpenEta
         TextButton(

@@ -161,7 +161,7 @@ internal object SettingsDataStore {
         dataStore.edit { it[ASSISTANT_OVERLAY_SETTINGS] = speechJson.encodeToString(settings) }
     }
 
-    private const val STORE_NAME = "eta_settings"
+    private const val STORE_NAME = "cn_settings"
 
     private val SELECTED_PROVIDER_ID = stringPreferencesKey("selected_provider_id")
     private val SELECTED_MODEL_ID = stringPreferencesKey("selected_model_id")

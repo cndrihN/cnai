@@ -1,6 +1,6 @@
 package com.cndrih.cnai.agent.skill
 
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.SkillRegistryEntity
 import java.io.File
 import java.io.IOException
@@ -27,8 +27,8 @@ class SkillRecoveryJournalTest {
 
     @Before
     fun setUp() {
-        EtaDatabase.closeForTests()
-        RuntimeEnvironment.getApplication().deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        RuntimeEnvironment.getApplication().deleteDatabase("cn.db")
     }
 
     @Test
@@ -301,7 +301,7 @@ class SkillRecoveryJournalTest {
 
     private fun upsertRegistry(skillId: String, enabled: Boolean) {
         runBlocking {
-            EtaDatabase.get(RuntimeEnvironment.getApplication())
+            CnDatabase.get(RuntimeEnvironment.getApplication())
                 .skillDao()
                 .upsertRegistryEntry(
                     SkillRegistryEntity(
@@ -316,14 +316,14 @@ class SkillRecoveryJournalTest {
 
     private fun deleteRegistry(skillId: String) {
         runBlocking {
-            EtaDatabase.get(RuntimeEnvironment.getApplication())
+            CnDatabase.get(RuntimeEnvironment.getApplication())
                 .skillDao()
                 .deleteRegistryEntry(skillId)
         }
     }
 
     private fun registryEntry(skillId: String): SkillRegistryEntity? = runBlocking {
-        EtaDatabase.get(RuntimeEnvironment.getApplication())
+        CnDatabase.get(RuntimeEnvironment.getApplication())
             .skillDao()
             .registryEntries()
             .firstOrNull { it.skillId == skillId }

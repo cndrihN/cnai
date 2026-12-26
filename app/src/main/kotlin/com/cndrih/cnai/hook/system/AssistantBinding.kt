@@ -75,11 +75,11 @@ internal fun assistantBindingFor(target: PowerAssistantTarget): AssistantBinding
         componentName = ModuleConfig.GOOGLE_ASSISTANT_COMPONENT,
         displayName = "Gemini",
     )
-    PowerAssistantTarget.ETA -> AssistantBinding(
+    PowerAssistantTarget.CN -> AssistantBinding(
         target = target,
-        packageName = ModuleConfig.ETA_PACKAGE,
-        componentName = ModuleConfig.ETA_VOICE_INTERACTION_COMPONENT,
-        displayName = "Eta",
+        packageName = ModuleConfig.CN_PACKAGE,
+        componentName = ModuleConfig.CN_VOICE_INTERACTION_COMPONENT,
+        displayName = "Cn",
     )
 }
 
@@ -113,7 +113,7 @@ internal fun isAssistantConfigurationCurrent(
 
 /**
  * 按用户串行化默认助理切换任务，并在并发触发时合并为最新一次待追平请求（latest-wins），
- * 避免快速连切 Eta / Gemini / 系统默认时丢失最后一次变更。
+ * 避免快速连切 Cn / Gemini / 系统默认时丢失最后一次变更。
  */
 internal class AssistantConfigurationCoordinator {
     private val lock = Any()

@@ -32,7 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -42,8 +42,8 @@ class AgentLocalSkillInstallIntegrationTest {
 
     @Before
     fun setUp() {
-        EtaDatabase.closeForTests()
-        RuntimeEnvironment.getApplication().deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        RuntimeEnvironment.getApplication().deleteDatabase("cn.db")
     }
 
     @Test

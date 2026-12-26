@@ -2,7 +2,7 @@ package com.cndrih.cnai.data.repository
 
 import android.content.Context
 import com.cndrih.cnai.data.datastore.SettingsDataStore
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.model.CustomProviderSetting
 import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.CapabilityEvidence
@@ -33,8 +33,8 @@ class ModelRepositoryTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
         SettingsDataStore.init(context)
         ProviderRepository.init(context)
         runBlocking {
@@ -212,7 +212,7 @@ class ModelRepositoryTest {
             models = listOf(model),
         )
         ProviderRepository.addProvider(provider)
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
         ProviderRepository.init(context)
         ProviderRepository.allProviders()
         val restored = ProviderRepository.providerById(PROVIDER_ID)!!.models.single()

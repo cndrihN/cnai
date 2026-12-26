@@ -112,8 +112,8 @@ internal class RootDmpQueryTransport internal constructor(
             if (cells.size != expectedColumns && !hasInstanceId) return parsedFailure("DMP_OUTPUT_INVALID")
             val row = linkedMapOf<String, String?>()
             query.projection.forEachIndexed { index, projection ->
-                val valuePrefix = "eta_v$index="
-                val truncatePrefix = "eta_t$index="
+                val valuePrefix = "cn_v$index="
+                val truncatePrefix = "cn_t$index="
                 if (!cells[index * 2].startsWith(valuePrefix) || !cells[index * 2 + 1].startsWith(truncatePrefix)) {
                     return parsedFailure("DMP_OUTPUT_INVALID")
                 }
@@ -153,7 +153,7 @@ internal class RootDmpQueryTransport internal constructor(
                 if (flag == "1") truncated += projection.name
             }
             sortColumns.forEachIndexed { index, _ ->
-                val prefix = "eta_sort$index="
+                val prefix = "cn_sort$index="
                 val cell = cells[query.projection.size * 2 + index]
                 if (!cell.startsWith(prefix) || !validRawInteger(cell.removePrefix(prefix))) {
                     return parsedFailure("DMP_OUTPUT_INVALID")
@@ -181,12 +181,12 @@ internal class RootDmpQueryTransport internal constructor(
             val expression = "(${item.expression})"
             val text = "CAST($expression AS TEXT)"
             listOf(
-                "CASE WHEN $expression IS NULL THEN 'N' WHEN instr($text,char(0))>0 THEN 'E' ELSE 'V'||hex(substr($text,1,${item.maxChars})) END AS eta_v$index",
-                "CASE WHEN length($text)>${item.maxChars} THEN 1 ELSE 0 END AS eta_t$index",
+                "CASE WHEN $expression IS NULL THEN 'N' WHEN instr($text,char(0))>0 THEN 'E' ELSE 'V'||hex(substr($text,1,${item.maxChars})) END AS cn_v$index",
+                "CASE WHEN length($text)>${item.maxChars} THEN 1 ELSE 0 END AS cn_t$index",
             )
-        } + sortColumns.mapIndexed { index, column -> "CAST(${column.name} AS INTEGER) AS eta_sort$index" }
+        } + sortColumns.mapIndexed { index, column -> "CAST(${column.name} AS INTEGER) AS cn_sort$index" }
         val sortOrder = if (sortColumns.isEmpty()) query.sortOrder else sortColumns.mapIndexed { index, column ->
-            "eta_sort$index ${column.direction}"
+            "cn_sort$index ${column.direction}"
         }.joinToString(", ")
         return buildString {
             append("content query --user ").append(userId)

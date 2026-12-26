@@ -6,7 +6,7 @@ import com.cndrih.cnai.data.db.ConversationContextCheckpointEntity
 import com.cndrih.cnai.data.db.ConversationEntity
 import com.cndrih.cnai.data.db.ConversationMessageEntity
 import com.cndrih.cnai.data.db.ConversationStateEntity
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.ProjectEntity
 import com.cndrih.cnai.data.db.ProviderEntity
 import com.cndrih.cnai.data.db.ProviderModelEntity
@@ -36,13 +36,13 @@ import com.cndrih.cnai.data.repository.CharacterRepository
 import com.cndrih.cnai.data.repository.ProviderCredentialRepository
 import com.cndrih.cnai.data.repository.ProviderRepository
 
-/** Eta 用户数据备份；旧备份没有角色字段时保留设备上的角色库。 */
+/** Cn 用户数据备份；旧备份没有角色字段时保留设备上的角色库。 */
 @Serializable
-internal data class EtaBackupDocument(
+internal data class CnBackupDocument(
     val format: String = FORMAT,
     val schemaVersion: Int = SCHEMA_VERSION,
     val exportedAt: Long,
-    val providers: List<EtaBackupProvider> = emptyList(),
+    val providers: List<CnBackupProvider> = emptyList(),
     val catalogRevision: Int = 0,
     val selectedProviderId: String? = null,
     val selectedModelId: String? = null,
@@ -56,7 +56,7 @@ internal data class EtaBackupDocument(
 ) {
     companion object {
         const val FORMAT = "cndrih-backup"
-        const val LEGACY_FORMAT = "eta-backup"
+        const val LEGACY_FORMAT = "cn-backup"
         val SUPPORTED_FORMATS = setOf(FORMAT, LEGACY_FORMAT)
         // 旧版会把未知原生 Provider 当作 OpenAI-compatible，必须通过备份版本阻止错误恢复。
         const val SCHEMA_VERSION = 4
@@ -64,12 +64,12 @@ internal data class EtaBackupDocument(
 }
 
 @Serializable
-internal data class EtaBackupProvider(
+internal data class CnBackupProvider(
     val provider: ProviderEntity,
     val models: List<ProviderModelEntity> = emptyList(),
 )
 
-internal data class EtaBackupSummary(
+internal data class CnBackupSummary(
     val providerCount: Int,
     val modelCount: Int,
     val conversationCount: Int,
@@ -79,32 +79,32 @@ internal data class EtaBackupSummary(
     val projectCount: Int = 0,
 )
 
-internal class EtaBackupException(message: String, cause: Throwable? = null) :
+internal class CnBackupException(message: String, cause: Throwable? = null) :
     IllegalArgumentException(message, cause)
 
-internal object EtaBackupRepository {
+internal object CnBackupRepository {
     private const val EXPORT_PAGE_SIZE = 64
 
-    suspend fun export(context: Context, output: OutputStream): EtaBackupSummary = withContext(Dispatchers.IO) {
+    suspend fun export(context: Context, output: OutputStream): CnBackupSummary = withContext(Dispatchers.IO) {
         var phase = "prepare_export"
         try {
             val appContext = context.applicationContext
             CharacterRepository.initialize(appContext)
-            val database = EtaDatabase.get(appContext)
+            val database = CnDatabase.get(appContext)
             val settings = SettingsDataStore.settings()
             val catalogRevision = SettingsDataStore.officialModelCatalogRevision()
-            EtaBackupJsonStreams.export(appContext, output, onPhase = { phase = it }) { writer ->
+            CnBackupJsonStreams.export(appContext, output, onPhase = { phase = it }) { writer ->
                 database.withTransaction {
                     val dao = database.conversationDao()
                     val providers = database.providerDao().providers().map {
-                        EtaBackupProvider(it.provider.withoutOAuthSecrets(), it.models)
+                        CnBackupProvider(it.provider.withoutOAuthSecrets(), it.models)
                     }
                     val memory = AgentMemoryRepository.snapshot().content
                     val projects = database.projectDao().projects()
-                    writer.value("format", String.serializer(), EtaBackupDocument.FORMAT)
-                    writer.value("schemaVersion", Int.serializer(), EtaBackupDocument.SCHEMA_VERSION)
+                    writer.value("format", String.serializer(), CnBackupDocument.FORMAT)
+                    writer.value("schemaVersion", Int.serializer(), CnBackupDocument.SCHEMA_VERSION)
                     writer.value("exportedAt", Long.serializer(), System.currentTimeMillis())
-                    writer.value("providers", ListSerializer(EtaBackupProvider.serializer()), providers)
+                    writer.value("providers", ListSerializer(CnBackupProvider.serializer()), providers)
                     writer.value("catalogRevision", Int.serializer(), catalogRevision)
                     writer.value("selectedProviderId", String.serializer().nullable, settings.selectedProviderId)
                     writer.value("selectedModelId", String.serializer().nullable, settings.selectedModelId)
@@ -115,7 +115,7 @@ internal object EtaBackupRepository {
                     var conversationCount = 0
                     var messageCount = 0
                     phase = "export_conversations"
-                    writer.beginArray(EtaBackupJsonStreams.CONVERSATIONS)
+                    writer.beginArray(CnBackupJsonStreams.CONVERSATIONS)
                     exportRows({ dao.conversationEntityRowsPage(EXPORT_PAGE_SIZE, it) }) { raw ->
                         val row = dao.restoreConversation(raw)
                         writer.record(ConversationEntity.serializer(), row)
@@ -126,14 +126,14 @@ internal object EtaBackupRepository {
                     }
                     writer.endArray()
                     phase = "export_messages"
-                    writer.beginArray(EtaBackupJsonStreams.MESSAGES)
+                    writer.beginArray(CnBackupJsonStreams.MESSAGES)
                     exportRows({ dao.allMessageRowsPage(EXPORT_PAGE_SIZE, it) }) { raw ->
                         writer.record(ConversationMessageEntity.serializer(), dao.restoreMessage(raw))
                         messageCount++
                     }
                     writer.endArray()
                     phase = "export_checkpoints"
-                    writer.beginArray(EtaBackupJsonStreams.CHECKPOINTS)
+                    writer.beginArray(CnBackupJsonStreams.CHECKPOINTS)
                     exportRows({ dao.contextCheckpointRowsPage(EXPORT_PAGE_SIZE, it) }) { raw ->
                         writer.record(ConversationContextCheckpointEntity.serializer(), dao.restoreCheckpoint(raw))
                     }
@@ -141,7 +141,7 @@ internal object EtaBackupRepository {
                     phase = "export_roleplay"
                     val roleplay = CharacterBackupTransfer.snapshot(appContext, boundAvatars)
                     writer.value("roleplay", CharacterBackupData.serializer().nullable, roleplay)
-                    EtaBackupSummary(providers.size, providers.sumOf { it.models.size }, conversationCount,
+                    CnBackupSummary(providers.size, providers.sumOf { it.models.size }, conversationCount,
                         messageCount, memory.toByteArray(Charsets.UTF_8).size, roleplay.characters.size, projects.size)
                 }
             }
@@ -156,15 +156,15 @@ internal object EtaBackupRepository {
         input: InputStream,
         onCommitted: () -> Unit = {},
         forgetCredentials: (String) -> Unit = ProviderCredentialRepository::forget,
-    ): EtaBackupSummary = withContext(Dispatchers.IO) {
+    ): CnBackupSummary = withContext(Dispatchers.IO) {
         var phase = "stage_import"
         try {
             val appContext = context.applicationContext
-            EtaBackupJsonStreams.stage(appContext, input) { phase = it }.use { staged ->
+            CnBackupJsonStreams.stage(appContext, input) { phase = it }.use { staged ->
                 phase = "validate_import"
-                val summary = EtaBackupValidation.validate(staged)
+                val summary = CnBackupValidation.validate(staged)
                 val document = staged.header
-                val database = EtaDatabase.get(appContext)
+                val database = CnDatabase.get(appContext)
                 val previousMemory = AgentMemoryRepository.snapshot().content
                 val previousRoleMemories = document.roleplay?.assets.orEmpty().associate {
                     it.characterId to CharacterMemoryRepository.snapshot(appContext, it.characterId).content
@@ -292,8 +292,8 @@ internal object EtaBackupRepository {
         }
     }
 
-    suspend fun inspect(context: Context, input: InputStream): EtaBackupSummary = withContext(Dispatchers.IO) {
-        EtaBackupJsonStreams.stage(context.applicationContext, input).use { EtaBackupValidation.validate(it) }
+    suspend fun inspect(context: Context, input: InputStream): CnBackupSummary = withContext(Dispatchers.IO) {
+        CnBackupJsonStreams.stage(context.applicationContext, input).use { CnBackupValidation.validate(it) }
     }
 
     private suspend fun <T> exportRows(load: suspend (Int) -> List<T>, write: suspend (T) -> Unit) {

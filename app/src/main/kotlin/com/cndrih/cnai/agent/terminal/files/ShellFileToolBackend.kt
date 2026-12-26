@@ -113,11 +113,11 @@ internal class ShellFileToolBackend(
     private fun statPage(paths: List<String>): List<FileToolStat> {
         if (paths.isEmpty()) return emptyList()
         val script = buildString {
-            append("eta_file_stat() {\n")
+            append("cn_file_stat() {\n")
             append(statScript("\"${'$'}1\""))
             append("\n}\n")
             paths.forEach { path ->
-                append("eta_file_stat ").append(shellQuote(path)).append(" || exit ${'$'}?\n")
+                append("cn_file_stat ").append(shellQuote(path)).append(" || exit ${'$'}?\n")
                 append("printf '\\000'\n")
             }
         }
@@ -153,24 +153,24 @@ internal class ShellFileToolBackend(
             append("set -e; ")
             append("mkdir -p -- $parent || exit 43; ")
             append("if [ -L $quoted ] || { [ -e $quoted ] && [ ! -f $quoted ]; }; then exit 42; fi; ")
-            append("eta_tmp=${'$'}(mktemp -- $parent/.cnai-write.XXXXXX) || exit 46; ")
-            append("trap 'rm -f -- \"${'$'}eta_tmp\"' EXIT; ")
+            append("cn_tmp=${'$'}(mktemp -- $parent/.cnai-write.XXXXXX) || exit 46; ")
+            append("trap 'rm -f -- \"${'$'}cn_tmp\"' EXIT; ")
             append("if [ -f $quoted ]; then ")
-            append("eta_mode=${'$'}(LC_ALL=C stat -c '%a' -- $quoted) || exit 43; ")
-            append("chmod \"${'$'}eta_mode\" \"${'$'}eta_tmp\" || exit 43; ")
-            if (append) append("cat -- $quoted > \"${'$'}eta_tmp\" || exit 46; ")
+            append("cn_mode=${'$'}(LC_ALL=C stat -c '%a' -- $quoted) || exit 43; ")
+            append("chmod \"${'$'}cn_mode\" \"${'$'}cn_tmp\" || exit 43; ")
+            if (append) append("cat -- $quoted > \"${'$'}cn_tmp\" || exit 46; ")
             append("fi; ")
-            append("cat ${if (append) ">>" else ">"} \"${'$'}eta_tmp\" || exit 46; ")
+            append("cat ${if (append) ">>" else ">"} \"${'$'}cn_tmp\" || exit 46; ")
             expectedRevision?.let { revision ->
-                append("eta_meta=${'$'}(LC_ALL=C stat -c '%d:%i:%s:%Y:%Z:%y:%z' -- $quoted) || exit 45; ")
-                append("eta_revision=${'$'}(printf '%s' \"${'$'}eta_meta\" | sha256sum) || exit 45; ")
-                append("[ \"${'$'}{eta_revision%% *}\" = ${shellQuote(revision)} ] || exit 44; ")
+                append("cn_meta=${'$'}(LC_ALL=C stat -c '%d:%i:%s:%Y:%Z:%y:%z' -- $quoted) || exit 45; ")
+                append("cn_revision=${'$'}(printf '%s' \"${'$'}cn_meta\" | sha256sum) || exit 45; ")
+                append("[ \"${'$'}{cn_revision%% *}\" = ${shellQuote(revision)} ] || exit 44; ")
             }
             expectedSha256?.let { hash ->
-                append("eta_hash=${'$'}(sha256sum < $quoted) || exit 45; ")
-                append("[ \"${'$'}{eta_hash%% *}\" = ${shellQuote(hash)} ] || exit 44; ")
+                append("cn_hash=${'$'}(sha256sum < $quoted) || exit 45; ")
+                append("[ \"${'$'}{cn_hash%% *}\" = ${shellQuote(hash)} ] || exit 44; ")
             }
-            append("mv -f -- \"${'$'}eta_tmp\" $quoted || exit 46; ")
+            append("mv -f -- \"${'$'}cn_tmp\" $quoted || exit 46; ")
             append("trap - EXIT")
         }
         // A same-directory temporary file plus rename gives readers an all-or-nothing replacement.

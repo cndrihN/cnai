@@ -25,9 +25,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.cndrih.cnai.agent.mcp.server.EtaMcpServerHost
+import com.cndrih.cnai.agent.mcp.server.CnMcpServerHost
 import com.cndrih.cnai.agent.runtime.AgentRuntimeService
-import com.cndrih.cnai.agent.voice.EtaAssistantOverlayService
+import com.cndrih.cnai.agent.voice.CnAssistantOverlayService
 import com.cndrih.cnai.core.AndroidAgentLogger
 import com.cndrih.cnai.data.repository.AppearanceSettingsRepository
 import com.cndrih.cnai.ui.app.AgentAppRoot
@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
                                 launchRequests = launchRequests.copy(assistantConversationKey = null)
                                 intent?.action = null
                                 if (opened) {
-                                    EtaAssistantOverlayService.notifyHandoffReady(this@MainActivity)
+                                    CnAssistantOverlayService.notifyHandoffReady(this@MainActivity)
                                 }
                             },
                         )
@@ -149,10 +149,10 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         startedInstances.add(this)
         isInForeground = true
-        AgentRuntimeService.onEtaUiVisibilityChanged()
-        // 已启用的 Eta MCP 服务在进程重建后于前台恢复；前台服务不能从后台启动
+        AgentRuntimeService.onCnUiVisibilityChanged()
+        // 已启用的 Cn MCP 服务在进程重建后于前台恢复；前台服务不能从后台启动
         lifecycleScope.launch(Dispatchers.IO) {
-            EtaMcpServerHost.applySettings(applicationContext)
+            CnMcpServerHost.applySettings(applicationContext)
         }
     }
 
@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
         window.clearFlags(FLAG_KEEP_SCREEN_ON)
         startedInstances.remove(this)
         isInForeground = startedInstances.isNotEmpty() || isChangingConfigurations
-        AgentRuntimeService.onEtaUiVisibilityChanged()
+        AgentRuntimeService.onCnUiVisibilityChanged()
         super.onStop()
     }
 

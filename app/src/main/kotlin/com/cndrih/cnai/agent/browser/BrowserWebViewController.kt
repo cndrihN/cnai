@@ -218,7 +218,7 @@ internal object BrowserWebViewController {
 
     /**
      * 判断是否为外部 App 深链或自定义 Scheme（如 intent://、taobao://、zhihu://）。
-     * 拦截此类自动跳转可防止移动端网页把用户从 Eta 强行拉走。
+     * 拦截此类自动跳转可防止移动端网页把用户从 Cn 强行拉走。
      */
     fun isExternalAppScheme(url: String?): Boolean {
         val raw = url?.trim().orEmpty()

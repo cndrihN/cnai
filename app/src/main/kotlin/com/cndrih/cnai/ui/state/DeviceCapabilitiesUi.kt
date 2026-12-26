@@ -11,7 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.libxposed.service.XposedService
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.device.RootAccess
 import com.cndrih.cnai.agent.device.RootAccessState
@@ -33,11 +33,11 @@ internal data class DeviceCapabilitiesUi(
 internal fun rememberDeviceCapabilities(): DeviceCapabilitiesUi {
     val context = LocalContext.current.applicationContext
     val root by RootAccess.state.collectAsStateWithLifecycle()
-    var xposedConnected by remember { mutableStateOf(EtaApp.serviceInstance != null) }
+    var xposedConnected by remember { mutableStateOf(CnApp.serviceInstance != null) }
     var tools by remember { mutableStateOf(AgentToolCapabilities.capture(context)) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, context) {
-        val listener = object : EtaApp.ServiceStateListener {
+        val listener = object : CnApp.ServiceStateListener {
             override fun onServiceStateChanged(service: XposedService?) {
                 xposedConnected = service != null
             }
@@ -48,10 +48,10 @@ internal fun rememberDeviceCapabilities(): DeviceCapabilitiesUi {
                 tools = AgentToolCapabilities.capture(context)
             }
         }
-        EtaApp.addServiceStateListener(listener, notifyImmediately = true)
+        CnApp.addServiceStateListener(listener, notifyImmediately = true)
         owner.lifecycle.addObserver(observer)
         onDispose {
-            EtaApp.removeServiceStateListener(listener)
+            CnApp.removeServiceStateListener(listener)
             owner.lifecycle.removeObserver(observer)
         }
     }

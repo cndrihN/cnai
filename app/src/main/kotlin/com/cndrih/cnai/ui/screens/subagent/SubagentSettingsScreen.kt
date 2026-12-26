@@ -13,7 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.config.Prefs
 import com.cndrih.cnai.data.model.ReasoningEffort
@@ -53,7 +53,7 @@ internal fun SubagentSettingsScreen(
         .collectAsStateWithLifecycle(initialValue = SubagentSettings())
 
     LaunchedEffect(Unit) {
-        RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
+        RuntimeConfigRepository.ensureDefaults(CnApp.serviceInstance)
     }
 
     val pickerState = remember(providers, primaryProviderId, primaryModelId) {
@@ -127,9 +127,9 @@ internal fun SubagentSettingsScreen(
         val targetPrefs = agentPrefs
         if (targetPrefs != null && targetPrefs.edit().putBoolean(Prefs.Keys.AGENT_SUBAGENT_ENABLED, checked).commit()) {
             subagentEnabled = checked
-            Prefs.reconcileAgentPreferences(EtaApp.serviceInstance)
+            Prefs.reconcileAgentPreferences(CnApp.serviceInstance)
             scope.launch {
-                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
             }
         }
     }

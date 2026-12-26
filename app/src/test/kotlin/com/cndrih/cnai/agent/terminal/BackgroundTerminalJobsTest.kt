@@ -151,9 +151,9 @@ class BackgroundTerminalJobsTest {
 
     @Test fun unverifiableRootCommandDoesNotHoldTheForegroundNotification() {
         val orphan = DetachedTask(
-            id = "job_orphan", pid = 4242, token = "token", command = "logcat -f /data/local/tmp/eta/test.log",
-            cwd = "/data/local/tmp/eta", identity = "root", environment = TerminalEnvironment.ANDROID,
-            logPath = "/data/local/tmp/eta/daemon/job_orphan.log", startedAt = 1L, commandTask = true,
+            id = "job_orphan", pid = 4242, token = "token", command = "logcat -f /data/local/tmp/cn/test.log",
+            cwd = "/data/local/tmp/cn", identity = "root", environment = TerminalEnvironment.ANDROID,
+            logPath = "/data/local/tmp/cn/daemon/job_orphan.log", startedAt = 1L, commandTask = true,
         )
         File(temporary.root, "tasks.json").writeText(JSONArray().put(orphan.toRecordJson()).toString())
         val leases = AtomicInteger()

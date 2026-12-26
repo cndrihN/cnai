@@ -1211,7 +1211,7 @@ class AgentAccessibilityService : AccessibilityService() {
 
     /**
      * 截取指定 displayId 的完整画面（用于虚拟屏的无障碍截图回退）。
-     * 虚拟屏本身不挂载 Eta 系统浮层，无需逐窗口排除。
+     * 虚拟屏本身不挂载 Cn 系统浮层，无需逐窗口排除。
      */
     fun captureDisplayScreenshot(displayId: Int): ScreenshotCaptureResult =
         screenshotCapturer.captureDisplayScreenshot(displayId)
@@ -1898,7 +1898,7 @@ class AgentAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        private const val CLIP_LABEL = "eta_agent"
+        private const val CLIP_LABEL = "cn_agent"
         private const val WINDOW_POLL_FALLBACK_MS = 80L
         private const val MAX_UI_TREE_DEPTH = 24
         private const val UI_TREE_VISIT_MULTIPLIER = 8

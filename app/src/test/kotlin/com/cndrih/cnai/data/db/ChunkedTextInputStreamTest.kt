@@ -20,13 +20,13 @@ class ChunkedTextInputStreamTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @Test
     fun streamsUtf8AcrossSurrogateAndChunkBoundaries() = runBlocking(Dispatchers.IO) {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         val text = "前".repeat(16_383) + "😀" + "后".repeat(20_000)
         val stored = dao.storeText("conversations", "test", "roleplay", text)
 
@@ -37,9 +37,9 @@ class ChunkedTextInputStreamTest {
 
     @Test
     fun missingChunksFailInsteadOfReturningAPartialPayload() = runBlocking<Unit>(Dispatchers.IO) {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         val stored = dao.storeText("conversations", "test", "roleplay", "x".repeat(40_000))
-        EtaDatabase.get(context).openHelper.writableDatabase.execSQL(
+        CnDatabase.get(context).openHelper.writableDatabase.execSQL(
             "DELETE FROM agent_text_chunks WHERE owner_id = 'test' AND chunk_index = 1",
         )
 

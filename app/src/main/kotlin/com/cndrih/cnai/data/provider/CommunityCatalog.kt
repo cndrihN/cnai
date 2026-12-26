@@ -57,7 +57,7 @@ internal data class CommunityCatalogModel(
         protocolOverride ?: providerProtocol
 }
 
-/** 社区目录仅负责候选项；Eta 的请求协议与认证地址由本地过滤规则决定。 */
+/** 社区目录仅负责候选项；Cn 的请求协议与认证地址由本地过滤规则决定。 */
 internal object CommunityCatalogParser {
     private val supportedNpms = mapOf(
         "@ai-sdk/openai" to ApiProtocol.OPENAI_RESPONSES,

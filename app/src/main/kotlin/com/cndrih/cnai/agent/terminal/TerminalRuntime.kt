@@ -14,7 +14,7 @@ internal enum class LinuxExecutionBackend(val wireName: String) {
 
 /** App 进程的终端运行条件；读取能力不会触发 su 授权。 */
 internal object TerminalRuntime {
-    const val ROOT_WORKSPACE_PATH = "/data/local/tmp/eta"
+    const val ROOT_WORKSPACE_PATH = "/data/local/tmp/cn"
     const val LINUX_WORKSPACE_PATH = "/workspace"
 
     @Volatile private var appContext: Context? = null
@@ -55,9 +55,9 @@ internal object TerminalRuntime {
     val nativeLibraryDir: File? get() = appContext?.applicationInfo?.nativeLibraryDir?.let(::File)
     val userWorkspacePath: String get() = appContext?.let {
         TerminalPrivateStorage.workspace(it.filesDir).absolutePath
-    } ?: File(System.getProperty("java.io.tmpdir"), "eta-terminal-workspace").absolutePath
+    } ?: File(System.getProperty("java.io.tmpdir"), "cn-terminal-workspace").absolutePath
     val temporaryDirectory: File get() = appContext?.let { File(it.cacheDir, "terminal/proot") }
-        ?: File(System.getProperty("java.io.tmpdir"), "eta-proot")
+        ?: File(System.getProperty("java.io.tmpdir"), "cn-proot")
 
     fun defaultIdentity(environment: TerminalEnvironment, rootfsPath: String? = null): String = when {
         environment.isLinux -> if (LinuxEnvironmentPaths.backendOf(rootfsPath) == LinuxExecutionBackend.PROOT) "user" else "root"

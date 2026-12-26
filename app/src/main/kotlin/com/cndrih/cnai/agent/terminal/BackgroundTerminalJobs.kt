@@ -22,7 +22,7 @@ internal class BackgroundTerminalJobs(
     private val rootAvailable: () -> Boolean = { TerminalRuntime.rootAvailable },
 ) : AutoCloseable {
     private val executor = Executors.newSingleThreadScheduledExecutor { runnable ->
-        Thread(runnable, "eta-background-commands").apply { isDaemon = true }
+        Thread(runnable, "cn-background-commands").apply { isDaemon = true }
     }
     private val waitLock = ReentrantLock()
     private val changed = waitLock.newCondition()
@@ -42,7 +42,7 @@ internal class BackgroundTerminalJobs(
         timeoutMs: Long,
     ): String {
         if (closed) return failure("BACKGROUND_CLOSED", "后台命令宿主已关闭")
-        if (!lease()) return failure("BACKGROUND_START_NOT_ALLOWED", "系统未允许启动后台执行，请返回 Eta 后重试")
+        if (!lease()) return failure("BACKGROUND_START_NOT_ALLOWED", "系统未允许启动后台执行，请返回 Cn 后重试")
         return when (val result = launcher.start(command, cwd, identity, environment,
             commandTask = true, description = description, timeoutMs = timeoutMs.coerceAtLeast(0))) {
             is DaemonStartResult.Failed -> {

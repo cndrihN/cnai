@@ -91,26 +91,26 @@ import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-internal enum class EtaVoicePhase {
+internal enum class CnVoicePhase {
     READY,
     PROCESSING,
     ERROR,
 }
 
-internal data class EtaVoiceUiState(
+internal data class CnVoiceUiState(
     val messages: List<AgentChatMessageUi> = emptyList(),
-    val phase: EtaVoicePhase = EtaVoicePhase.READY,
+    val phase: CnVoicePhase = CnVoicePhase.READY,
 )
 
 private val AssistantEnterEasing = CubicBezierEasing(0.20f, 0f, 0f, 1f)
 private val AssistantExitEasing = CubicBezierEasing(0.30f, 0f, 1f, 1f)
 
 @Composable
-internal fun EtaVoicePanel(
+internal fun CnVoicePanel(
     speechLevel: () -> Float,
-    state: EtaVoiceUiState,
+    state: CnVoiceUiState,
     input: TextFieldState,
-    speech: EtaSpeechState,
+    speech: CnSpeechState,
     recognitionEnabled: Boolean?,
     entranceComplete: Boolean,
     onEntranceFinished: () -> Unit,
@@ -132,7 +132,7 @@ internal fun EtaVoicePanel(
     onClose: () -> Unit,
     onOpenConversation: () -> Unit,
 ) {
-    val colors = rememberEtaVoicePanelColors()
+    val colors = rememberCnVoicePanelColors()
     val keyboard = LocalSoftwareKeyboardController.current
     val density = LocalDensity.current
     val entryProgress = remember { Animatable(0f) }
@@ -262,12 +262,12 @@ internal fun EtaVoicePanel(
                 ),
         )
 
-        EtaAssistantEdgeGlow(
+        CnAssistantEdgeGlow(
             active = (speech.active || !entranceComplete) && !exitRequested,
             onEntranceFinished = onEntranceFinished,
             level = speechLevel,
         )
-        EtaAssistantWave(
+        CnAssistantWave(
             active = (speech.active || !entranceComplete) && !exitRequested,
             level = speechLevel,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -334,9 +334,9 @@ internal fun EtaVoicePanel(
 
 @Composable
 private fun BoxScope.AssistantPanel(
-    state: EtaVoiceUiState,
+    state: CnVoiceUiState,
     input: TextFieldState,
-    speech: EtaSpeechState,
+    speech: CnSpeechState,
     speechLevel: () -> Float,
     recognitionEnabled: Boolean,
     inputFocusRequestKey: Int,
@@ -346,7 +346,7 @@ private fun BoxScope.AssistantPanel(
     onFinishSpeech: () -> Unit,
     onOpenSpeechSettings: () -> Unit,
     onKeyboard: () -> Unit,
-    colors: EtaVoicePanelColors,
+    colors: CnVoicePanelColors,
     canOpenConversation: Boolean,
     handoffRunning: Boolean,
     baseContentHeightPx: Float,
@@ -726,7 +726,7 @@ private fun BoxScope.AssistantPanel(
                         AgentConversationMessages(
                             visibleMessages = state.messages,
                             scrollState = listState,
-                            isStreaming = state.phase == EtaVoicePhase.PROCESSING,
+                            isStreaming = state.phase == CnVoicePhase.PROCESSING,
                             bottomInset = 8.dp,
                             keepBottomAnchored = keepBottomAnchored,
                             onBottomAnchorChanged = { keepBottomAnchored = it },
@@ -737,7 +737,7 @@ private fun BoxScope.AssistantPanel(
                 }
             }
         }
-        EtaAssistantSuggestions(
+        CnAssistantSuggestions(
             onSuggestionClick = onSuggestionClick,
             colors = colors,
             visible = !hasMessages && !speech.hasFeedback,
@@ -866,7 +866,7 @@ private fun LayoutCoordinates?.toRootOffset(localPosition: Offset): Offset {
 
 @Composable
 private fun DragHandle(
-    colors: EtaVoicePanelColors,
+    colors: CnVoicePanelColors,
     handoffReady: Boolean,
     handoffProgress: Float,
     modifier: Modifier = Modifier,
@@ -891,7 +891,7 @@ private fun DragHandle(
         modifier = modifier
             .fillMaxWidth()
             .height(38.dp)
-            .testTag("eta_assistant_drag_handle"),
+            .testTag("cn_assistant_drag_handle"),
     ) {
         Box(
             modifier = Modifier

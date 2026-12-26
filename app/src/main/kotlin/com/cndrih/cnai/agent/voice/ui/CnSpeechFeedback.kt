@@ -34,10 +34,10 @@ import androidx.compose.ui.unit.sp
 import com.cndrih.cnai.R
 import top.yukonga.miuix.kmp.basic.Text
 
-internal enum class EtaSpeechPhase { IDLE, STARTING, LISTENING, RECOGNIZING }
+internal enum class CnSpeechPhase { IDLE, STARTING, LISTENING, RECOGNIZING }
 
-internal data class EtaSpeechState(
-    val phase: EtaSpeechPhase = EtaSpeechPhase.IDLE,
+internal data class CnSpeechState(
+    val phase: CnSpeechPhase = CnSpeechPhase.IDLE,
     val errorRes: Int? = null,
     val message: String? = null,
     val configureAvailable: Boolean = false,
@@ -45,14 +45,14 @@ internal data class EtaSpeechState(
     /** 用户正按住麦克风说话：松手才结束，界面保持输入栏而不切到语音态。 */
     val holdToTalk: Boolean = false,
 ) {
-    val active: Boolean get() = phase != EtaSpeechPhase.IDLE
+    val active: Boolean get() = phase != CnSpeechPhase.IDLE
     val hasFeedback: Boolean get() = !message.isNullOrBlank() || errorRes != null
 }
 
 @Composable
-internal fun EtaSpeechFeedback(
-    speech: EtaSpeechState,
-    colors: EtaVoicePanelColors,
+internal fun CnSpeechFeedback(
+    speech: CnSpeechState,
+    colors: CnVoicePanelColors,
     onOpenSpeechSettings: () -> Unit,
 ) {
     val message = speech.message ?: speech.errorRes?.let { stringResource(it) }

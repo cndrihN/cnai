@@ -1,6 +1,6 @@
 package com.cndrih.cnai.agent.skill
 
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -26,8 +26,8 @@ class SkillRuntimeTest {
 
     @Before
     fun setUp() {
-        EtaDatabase.closeForTests()
-        RuntimeEnvironment.getApplication().deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        RuntimeEnvironment.getApplication().deleteDatabase("cn.db")
     }
 
     @Test
@@ -77,7 +77,7 @@ class SkillRuntimeTest {
         val retiredDir = File(skillsRoot, "self-improving-agent").apply { mkdirs() }
         File(retiredDir, "SKILL.md").writeText("---\nname: self-improving-agent\ndescription: legacy\n---\n")
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
-            EtaDatabase.get(context).skillDao().upsertRegistryEntry(
+            CnDatabase.get(context).skillDao().upsertRegistryEntry(
                 com.cndrih.cnai.data.db.SkillRegistryEntity(
                     skillId = "self-improving-agent",
                     enabled = false,

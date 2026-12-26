@@ -68,7 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.data.model.ProviderSetting
 import com.cndrih.cnai.data.provider.BuiltinProviders
@@ -197,7 +197,7 @@ internal fun ModelProviderListScreen(
     val disabledExpanded = showDisabled || enabledProviders.isEmpty()
 
     LaunchedEffect(Unit) {
-        RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
+        RuntimeConfigRepository.ensureDefaults(CnApp.serviceInstance)
     }
     LaunchedEffect(reordering) {
         if (reordering) {
@@ -354,7 +354,7 @@ internal fun ModelProviderListScreen(
         scope.launch {
             activeDeleteTarget?.let { provider ->
                 ProviderRepository.deleteProvider(provider.id)
-                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
             }
             providerToDelete = null
         }
@@ -362,7 +362,7 @@ internal fun ModelProviderListScreen(
     val onSelectProvider: (ProviderSetting) -> Unit = { provider ->
         scope.launch {
             RuntimeConfigRepository.setSelectedProviderId(provider.id)
-            RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+            RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
         }
     }
 

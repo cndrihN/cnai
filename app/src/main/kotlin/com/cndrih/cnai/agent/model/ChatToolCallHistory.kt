@@ -36,7 +36,7 @@ internal object ChatToolCallHistory {
                 val idRemap = mutableMapOf<String, String>()
                 batch.forEachIndexed { callIndex, pair ->
                     if (pair.id in seenCallIds) {
-                        val base = "call_eta_history_${index}_$callIndex"
+                        val base = "call_cn_history_${index}_$callIndex"
                         var replacement = base
                         var suffix = 1
                         while (!reservedIds.add(replacement)) replacement = "${base}_${suffix++}"

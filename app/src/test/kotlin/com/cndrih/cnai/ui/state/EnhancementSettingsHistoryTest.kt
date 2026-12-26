@@ -20,7 +20,7 @@ class EnhancementSettingsHistoryTest {
 
     @Before
     fun clearHistory() {
-        context.getSharedPreferences("eta_enhancement_ui_history", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("cn_enhancement_ui_history", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     @Test

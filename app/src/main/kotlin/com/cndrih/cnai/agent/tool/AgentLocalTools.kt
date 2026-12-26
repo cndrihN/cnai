@@ -2,7 +2,7 @@ package com.cndrih.cnai.agent.tool
 
 import android.content.Context
 import android.view.Display
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.agent.browser.AgentBrowserSession
 import com.cndrih.cnai.agent.context.PersonalSearchTools
 import com.cndrih.cnai.agent.device.BoundedRootCommandExecutor
@@ -100,7 +100,7 @@ internal class AgentLocalTools(
     private val isToolEnabled: (String) -> Boolean = {
         Prefs.isToolEnabled(it)
     },
-    private val lsposedAvailable: () -> Boolean = { EtaApp.serviceInstance != null },
+    private val lsposedAvailable: () -> Boolean = { CnApp.serviceInstance != null },
     private val guiControl: GuiControlCoordinator.RunControl? = null,
     private val imageBudgetProvider: () -> ModelImageBudget = { ModelImageBudget.DEFAULT },
     browserSession: AgentBrowserSession? = null,

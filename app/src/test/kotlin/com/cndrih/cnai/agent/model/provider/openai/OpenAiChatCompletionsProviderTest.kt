@@ -628,7 +628,7 @@ class OpenAiChatCompletionsProviderTest {
                 .put("index", 0)
                 .put("id", "call_or_1")
                 .put("type", "function")
-                .put("function", JSONObject().put("name", "lookup").put("arguments", "{\"q\":\"eta\"}")),
+                .put("function", JSONObject().put("name", "lookup").put("arguments", "{\"q\":\"cn\"}")),
         )
         val body = buildString {
             append(

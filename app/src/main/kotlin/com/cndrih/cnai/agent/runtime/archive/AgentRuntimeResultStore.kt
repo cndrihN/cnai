@@ -4,7 +4,7 @@ import android.content.Context
 import com.cndrih.cnai.agent.model.AgentContextSnapshot
 import com.cndrih.cnai.agent.model.AgentConversationCodec
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.RuntimeResultEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -28,7 +28,7 @@ internal object AgentRuntimeResultStore {
             pruneAcknowledgements(System.currentTimeMillis())
             if (recentlyAcknowledgedRunIds.containsKey(entity.runId)) return false
             runBlocking(Dispatchers.IO) {
-                val dao = EtaDatabase.get(appContext).runtimeRunDao()
+                val dao = CnDatabase.get(appContext).runtimeRunDao()
                 dao.upsertRuntimeResult(entity)
             }
             return true
@@ -39,14 +39,14 @@ internal object AgentRuntimeResultStore {
         val appContext = context.applicationContext
         return synchronized(deliveryLock) {
             runBlocking(Dispatchers.IO) {
-                EtaDatabase.get(appContext).runtimeRunDao().runtimeResults()
+                CnDatabase.get(appContext).runtimeRunDao().runtimeResults()
                     .map { it.toDomain() }
             }
         }
     }
 
     fun pendingPage(context: Context): List<AgentRuntimeWire.CompletedRun> = runBlocking(Dispatchers.IO) {
-        EtaDatabase.get(context.applicationContext).runtimeRunDao().pendingResultHeaders(8).map { header ->
+        CnDatabase.get(context.applicationContext).runtimeRunDao().pendingResultHeaders(8).map { header ->
             AgentRuntimeWire.CompletedRun(
                 AgentRuntimeWire.EntryHandoff(header.handoffId, header.handoffSource, header.handoffPayload, header.dismissEntrySurface),
                 AgentRuntimeWire.RunResult(header.runId, header.ok, "", contextSnapshotRef = header.runId,
@@ -57,7 +57,7 @@ internal object AgentRuntimeResultStore {
     }
 
     fun readOwned(context: Context, runId: String, owner: String): AgentRuntimeWire.CompletedRun? = runBlocking(Dispatchers.IO) {
-        EtaDatabase.get(context.applicationContext).runtimeRunDao().ownedResult(runId, owner)?.toDomain()
+        CnDatabase.get(context.applicationContext).runtimeRunDao().ownedResult(runId, owner)?.toDomain()
     }
 
     fun remove(context: Context, runId: String) {
@@ -65,7 +65,7 @@ internal object AgentRuntimeResultStore {
         val appContext = context.applicationContext
         synchronized(deliveryLock) {
             runBlocking(Dispatchers.IO) {
-                EtaDatabase.get(appContext)
+                CnDatabase.get(appContext)
                     .runtimeRunDao()
                     .acknowledgeRuntimeResult(runId)
             }

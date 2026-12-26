@@ -110,7 +110,7 @@ private fun rememberBottomCornerRadiiPx(): Pair<Float, Float> {
  * 聆听期间底部流光与两侧圆角余晖随语音音量柔和呼吸，手动切回语音时直接恢复底部光场。
  */
 @Composable
-internal fun EtaAssistantEdgeGlow(
+internal fun CnAssistantEdgeGlow(
     active: Boolean,
     onEntranceFinished: () -> Unit,
     modifier: Modifier = Modifier,

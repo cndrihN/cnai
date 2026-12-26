@@ -47,9 +47,9 @@ private val assistantSuggestionResIds = listOf(
 private val suggestionEnterEasing = CubicBezierEasing(0.20f, 0f, 0f, 1f)
 
 @Composable
-internal fun EtaAssistantSuggestions(
+internal fun CnAssistantSuggestions(
     onSuggestionClick: (String) -> Unit,
-    colors: EtaVoicePanelColors,
+    colors: CnVoicePanelColors,
     modifier: Modifier = Modifier,
     visible: Boolean = true,
 ) {

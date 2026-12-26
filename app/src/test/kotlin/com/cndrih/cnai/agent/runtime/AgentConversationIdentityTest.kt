@@ -50,6 +50,6 @@ class AgentConversationIdentityTest {
     @Test
     fun voiceArchiveKeepsItsPublishedPrefixAndDigest() {
         assertEquals("assistant-fa2945f5951c8f096f360631",
-            AgentConversationIdentity.archiveConversationId(AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE, "voice-conversation"))
+            AgentConversationIdentity.archiveConversationId(AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE, "voice-conversation"))
     }
 }

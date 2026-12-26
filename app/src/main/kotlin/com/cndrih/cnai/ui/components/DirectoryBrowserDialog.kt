@@ -117,7 +117,7 @@ private fun DirectoryBrowserBody(
             label = stringResource(R.string.shared_folders_path_label),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             onKeyboardAction = { navigateTo(pathInput.text.toString()) },
-            textStyle = MiuixTheme.textStyles.main.copy(fontFamily = EtaMonospace),
+            textStyle = MiuixTheme.textStyles.main.copy(fontFamily = CnMonospace),
             modifier = Modifier.fillMaxWidth(),
         )
         if (shortcuts.isNotEmpty() || extraAction != null) {
@@ -208,7 +208,7 @@ private fun DirectoryRow(label: String, onClick: () -> Unit) {
         )
         Text(
             text = label,
-            style = MiuixTheme.textStyles.body2.copy(fontFamily = EtaMonospace),
+            style = MiuixTheme.textStyles.body2.copy(fontFamily = CnMonospace),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

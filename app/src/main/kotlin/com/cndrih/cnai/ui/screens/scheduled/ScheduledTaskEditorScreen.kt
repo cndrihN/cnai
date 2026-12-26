@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.scheduler.ScheduledTaskScheduleCalculator
 import com.cndrih.cnai.data.model.ReasoningEffort
@@ -142,7 +142,7 @@ internal fun ScheduledTaskEditorScreen(
     var saving by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
+        RuntimeConfigRepository.ensureDefaults(CnApp.serviceInstance)
     }
 
     LaunchedEffect(taskId) {

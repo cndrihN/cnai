@@ -470,7 +470,7 @@ private fun AnnotatedString.resolveSpanColor(start: Int, end: Int): Color? =
 private fun Density.exactPlaceholderSp(targetPx: Int): TextUnit =
     (targetPx - 0.02f).coerceAtLeast(0.5f).toSp()
 
-private const val BLOCK_MATH_INLINE_ID = "eta_block_math"
+private const val BLOCK_MATH_INLINE_ID = "cn_block_math"
 private const val INLINE_MATH_FONT_SCALE = 1.06f
 private const val INLINE_OVERHANG_SAFETY_EM = 0.05f
 private const val MIN_INLINE_FIT_SCALE = 0.78f

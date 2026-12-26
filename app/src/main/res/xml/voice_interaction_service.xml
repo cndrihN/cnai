@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:recognitionService="com.cndrih.cnai.agent.voice.EtaRecognitionService"
-    android:sessionService="com.cndrih.cnai.agent.voice.EtaVoiceInteractionSessionService"
+    android:recognitionService="com.cndrih.cnai.agent.voice.CnRecognitionService"
+    android:sessionService="com.cndrih.cnai.agent.voice.CnVoiceInteractionSessionService"
     android:settingsActivity="com.cndrih.cnai.ui.MainActivity"
     android:supportsAssist="true"
     android:usesAssistData="true"

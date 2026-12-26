@@ -6,7 +6,7 @@ import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import com.cndrih.cnai.agent.terminal.TerminalRuntime
 import com.cndrih.cnai.config.Prefs
 import com.cndrih.cnai.data.datastore.SettingsDataStore
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.repository.AgentMemoryRepository
 import com.cndrih.cnai.data.repository.McpServerRepository
 import com.cndrih.cnai.data.repository.ProviderRepository
@@ -35,8 +35,8 @@ class AgentRuntimeRunExecutorCompactionTest {
 
     @Before
     fun setUp() {
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
         Prefs.initLocal(context)
         SettingsDataStore.init(context)
         AgentMemoryRepository.init(context)
@@ -49,7 +49,7 @@ class AgentRuntimeRunExecutorCompactionTest {
     fun tearDown() {
         AgentRunCheckpointStore.remove(context, "run-chat")
         AgentRunCheckpointStore.remove(context, "run-compact")
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
     }
 
     @Test

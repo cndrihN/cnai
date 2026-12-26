@@ -32,13 +32,13 @@ import kotlinx.serialization.json.encodeToStream
 
 /** 沿用 JSON 备份合同，用磁盘暂存大数组，校验与恢复均逐条解码。 */
 @OptIn(ExperimentalSerializationApi::class)
-internal object EtaBackupJsonStreams {
+internal object CnBackupJsonStreams {
     const val MAX_BACKUP_BYTES = 512L * 1024L * 1024L
     const val CONVERSATIONS = "conversations"
     const val MESSAGES = "messages"
     const val CHECKPOINTS = "contextCheckpoints"
     private val recordFields = setOf(CONVERSATIONS, MESSAGES, CHECKPOINTS)
-    private val knownFields = EtaBackupDocument.serializer().descriptor.let { descriptor ->
+    private val knownFields = CnBackupDocument.serializer().descriptor.let { descriptor ->
         (0 until descriptor.elementsCount).mapTo(mutableSetOf(), descriptor::getElementName)
     }
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = true }
@@ -48,8 +48,8 @@ internal object EtaBackupJsonStreams {
         output: OutputStream,
         maxBytes: Long = MAX_BACKUP_BYTES,
         onPhase: (String) -> Unit = {},
-        write: suspend (DocumentWriter) -> EtaBackupSummary,
-    ): EtaBackupSummary {
+        write: suspend (DocumentWriter) -> CnBackupSummary,
+    ): CnBackupSummary {
         onPhase("stage_export")
         val directory = createDirectory(context)
         try {
@@ -86,7 +86,7 @@ internal object EtaBackupJsonStreams {
             val checked = PushbackInputStream(LimitedInput(input, MAX_BACKUP_BYTES, cancellation::ensureActive))
             val first = checked.read()
             if (first < 0) {
-                throw EtaBackupException(
+                throw CnBackupException(
                     AppStrings.get(R.string.backup_err_empty_file, "备份文件为空"),
                 )
             }
@@ -94,7 +94,7 @@ internal object EtaBackupJsonStreams {
             JsonReader(checked.reader(Charsets.UTF_8)).use { reader ->
                 JsonWriter(header.writer(Charsets.UTF_8).buffered()).use { writer ->
                     if (reader.peek() == JsonToken.END_DOCUMENT) {
-                        throw EtaBackupException(
+                        throw CnBackupException(
                             AppStrings.get(R.string.backup_err_empty_file, "备份文件为空"),
                         )
                     }
@@ -105,7 +105,7 @@ internal object EtaBackupJsonStreams {
                         cancellation.ensureActive()
                         val name = reader.nextName()
                         if (!seen.add(name)) {
-                            throw EtaBackupException(
+                            throw CnBackupException(
                                 AppStrings.get(R.string.backup_err_duplicate_field, "备份中存在重复字段"),
                             )
                         }
@@ -113,7 +113,7 @@ internal object EtaBackupJsonStreams {
                         when {
                             name in recordFields -> {
                                 if (reader.peek() != JsonToken.BEGIN_ARRAY) {
-                                    throw EtaBackupException(
+                                    throw CnBackupException(
                                         AppStrings.get(
                                             R.string.backup_err_invalid_record_list,
                                             "备份中的记录列表格式无效",
@@ -134,7 +134,7 @@ internal object EtaBackupJsonStreams {
                     reader.endObject()
                     writer.endObject()
                     if (reader.peek() != JsonToken.END_DOCUMENT) {
-                        throw EtaBackupException(
+                        throw CnBackupException(
                             AppStrings.get(
                                 R.string.backup_err_trailing_content,
                                 "备份文件末尾存在额外内容",
@@ -144,19 +144,19 @@ internal object EtaBackupJsonStreams {
                 }
             }
             onPhase("read_header")
-            val document = header.inputStream().use { json.decodeFromStream<EtaBackupDocument>(it) }
+            val document = header.inputStream().use { json.decodeFromStream<CnBackupDocument>(it) }
             return StagedDocument(directory, document)
         } catch (failure: Throwable) {
             removeDirectory(directory)
-            if (failure is CancellationException || failure is EtaBackupException || failure is Error) throw failure
-            throw EtaBackupException(
+            if (failure is CancellationException || failure is CnBackupException || failure is Error) throw failure
+            throw CnBackupException(
                 AppStrings.get(R.string.backup_err_invalid_format, "备份文件格式无效"),
                 failure,
             )
         }
     }
 
-    class StagedDocument(private val directory: File, val header: EtaBackupDocument) : AutoCloseable {
+    class StagedDocument(private val directory: File, val header: CnBackupDocument) : AutoCloseable {
         suspend fun conversations(action: suspend (ConversationEntity) -> Unit) = records(CONVERSATIONS, action)
         suspend fun messages(action: suspend (ConversationMessageEntity) -> Unit) = records(MESSAGES, action)
         suspend fun checkpoints(action: suspend (ConversationContextCheckpointEntity) -> Unit) = records(CHECKPOINTS, action)
@@ -243,7 +243,7 @@ internal object EtaBackupJsonStreams {
         }
     }
 
-    private fun sizeLimitFailure(limit: Long): EtaBackupException {
+    private fun sizeLimitFailure(limit: Long): CnBackupException {
         val message = if (limit >= 1024 * 1024) {
             AppStrings.get(
                 R.string.backup_err_size_limit_mib,
@@ -257,13 +257,13 @@ internal object EtaBackupJsonStreams {
                 limit,
             )
         }
-        return EtaBackupException(message)
+        return CnBackupException(message)
     }
 
     private fun copyValue(reader: JsonReader, writer: JsonWriter, depth: Int, checkCancelled: () -> Unit) {
         checkCancelled()
         if (depth > 128) {
-            throw EtaBackupException(
+            throw CnBackupException(
                 AppStrings.get(R.string.backup_err_json_too_deep, "备份中的 JSON 嵌套过深"),
             )
         }
@@ -285,14 +285,14 @@ internal object EtaBackupJsonStreams {
             JsonToken.NUMBER -> writer.value(BigDecimal(reader.nextString()))
             JsonToken.BOOLEAN -> writer.value(reader.nextBoolean())
             JsonToken.NULL -> { reader.nextNull(); writer.nullValue() }
-            else -> throw EtaBackupException(
+            else -> throw CnBackupException(
                 AppStrings.get(R.string.backup_err_invalid_format, "备份文件格式无效"),
             )
         }
     }
 
     private fun createDirectory(context: Context): File =
-        File(context.cacheDir, "eta_backup_${UUID.randomUUID()}").apply {
+        File(context.cacheDir, "cn_backup_${UUID.randomUUID()}").apply {
             if (!mkdirs()) throw IOException("Unable to create backup staging directory")
         }
 

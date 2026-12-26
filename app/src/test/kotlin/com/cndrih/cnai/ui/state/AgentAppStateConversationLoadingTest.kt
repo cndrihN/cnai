@@ -7,7 +7,7 @@ import com.cndrih.cnai.agent.runtime.ipc.AgentEvent
 import com.cndrih.cnai.agent.runtime.ipc.AgentRuntimeWire
 import com.cndrih.cnai.agent.subagent.SubagentActivitySnapshot
 import com.cndrih.cnai.agent.subagent.SubagentUsageSnapshot
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.ConversationMessageEntity
 import com.cndrih.cnai.ui.model.AgentChatHomeUiState
 import com.cndrih.cnai.ui.model.ConversationHistoryLoadState
@@ -50,15 +50,15 @@ class AgentAppStateConversationLoadingTest {
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
         shadowOf(RuntimeEnvironment.getApplication()).declareActionUnbindable(AgentRuntimeWire.ACTION_BIND)
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @After
     fun tearDown() {
         scope.cancel()
         awaitCondition { job.isCompleted }
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
     }
 
     @Test
@@ -78,7 +78,7 @@ class AgentAppStateConversationLoadingTest {
         awaitLoaded(state, "first")
         assertEquals(listOf("first-0", "first-1", "first-2"), state.homeState.messages.map { it.id })
         assertEquals(9, runBlocking {
-            val dao = EtaDatabase.get(context).conversationDao()
+            val dao = CnDatabase.get(context).conversationDao()
             listOf("first", "second", "third").sumOf { dao.messageCount(it) }
         })
     }
@@ -92,8 +92,8 @@ class AgentAppStateConversationLoadingTest {
 
         awaitLoaded(state, "second")
         assertEquals(listOf("second-0", "second-1", "second-2"), state.homeState.messages.map { it.id })
-        awaitCondition { runBlocking { EtaDatabase.get(context).conversationDao().messageCount("first") == 0 } }
-        assertEquals(3, runBlocking { EtaDatabase.get(context).conversationDao().messageCount("second") })
+        awaitCondition { runBlocking { CnDatabase.get(context).conversationDao().messageCount("first") == 0 } }
+        assertEquals(3, runBlocking { CnDatabase.get(context).conversationDao().messageCount("second") })
     }
 
     @Test
@@ -102,13 +102,13 @@ class AgentAppStateConversationLoadingTest {
         val state = AgentAppState(context, scope)
 
         state.deleteConversation("second")
-        awaitCondition { runBlocking { EtaDatabase.get(context).conversationDao().messageCount("second") == 0 } }
+        awaitCondition { runBlocking { CnDatabase.get(context).conversationDao().messageCount("second") == 0 } }
         state.selectConversation("third")
 
         awaitLoaded(state, "third")
         assertEquals("third", state.conversationPaneState.selectedConversationId)
         assertEquals(3, state.homeState.messages.size)
-        assertEquals(3, runBlocking { EtaDatabase.get(context).conversationDao().messageCount("first") })
+        assertEquals(3, runBlocking { CnDatabase.get(context).conversationDao().messageCount("first") })
         assertEquals(setOf("first", "third"), state.conversationPaneState.conversations.map { it.id }.toSet())
     }
 
@@ -123,7 +123,7 @@ class AgentAppStateConversationLoadingTest {
         awaitCondition { !state.isLoadingEarlierMessages && !state.homeState.hasEarlierMessages }
         assertEquals((0 until 150).map { "first-$it" }, state.homeState.messages.map { it.id })
         state.deleteMessageTurn("first-149")
-        awaitCondition { runBlocking { EtaDatabase.get(context).conversationDao().messageCount("first") == 149 } }
+        awaitCondition { runBlocking { CnDatabase.get(context).conversationDao().messageCount("first") == 149 } }
 
         val messages = runBlocking { AgentConversationStore.loadAllMessages(context, "first") }
         assertEquals((0 until 149).map { "first-$it" }, messages.map { it.id })
@@ -168,7 +168,7 @@ class AgentAppStateConversationLoadingTest {
 
         assertEquals(ConversationHistoryLoadState.Idle, state.historyLoadState)
         assertEquals(listOf("second-0", "second-1", "second-2"), state.homeState.messages.map { it.id })
-        assertEquals(600, runBlocking { EtaDatabase.get(context).conversationDao().messageCount("first") })
+        assertEquals(600, runBlocking { CnDatabase.get(context).conversationDao().messageCount("first") })
     }
 
     @Test
@@ -177,7 +177,7 @@ class AgentAppStateConversationLoadingTest {
         val longMessage = UserMessageUi("first-100", "历史正文".repeat(6_000))
         seed("first" to original.copy(messages = original.messages.map { if (it.id == longMessage.id) longMessage else it }))
         val state = AgentAppState(context, scope)
-        EtaDatabase.get(context).openHelper.writableDatabase.execSQL(
+        CnDatabase.get(context).openHelper.writableDatabase.execSQL(
             "DELETE FROM agent_text_chunks WHERE owner_table = 'conversation_messages' AND owner_id = 'first-100'",
         )
 
@@ -187,7 +187,7 @@ class AgentAppStateConversationLoadingTest {
         assertEquals("first-172", state.homeState.messages.first().id)
 
         runBlocking {
-            EtaDatabase.get(context).conversationDao().insertMessages(listOf(
+            CnDatabase.get(context).conversationDao().insertMessages(listOf(
                 ConversationMessageEntity(longMessage.id, "first", 100, "user", longMessage.content),
             ))
         }
@@ -195,7 +195,7 @@ class AgentAppStateConversationLoadingTest {
         awaitCondition { !state.isLoadingEarlierMessages }
         assertEquals(ConversationHistoryLoadState.Idle, state.historyLoadState)
         assertEquals(longMessage, state.homeState.messages.first { it.id == longMessage.id })
-        assertEquals(300, runBlocking { EtaDatabase.get(context).conversationDao().messageCount("first") })
+        assertEquals(300, runBlocking { CnDatabase.get(context).conversationDao().messageCount("first") })
     }
 
     @Test
@@ -212,7 +212,7 @@ class AgentAppStateConversationLoadingTest {
         awaitCondition { !state.isLoadingEarlierMessages }
         assertEquals(128, state.homeState.messages.size)
         assertEquals("first-472", state.homeState.messages.first().id)
-        assertEquals(600, runBlocking { EtaDatabase.get(context).conversationDao().messageCount("first") })
+        assertEquals(600, runBlocking { CnDatabase.get(context).conversationDao().messageCount("first") })
 
         state.loadEarlierMessages()
         awaitCondition { !state.isLoadingEarlierMessages }
@@ -382,7 +382,7 @@ class AgentAppStateConversationLoadingTest {
         state.selectConversation(child.id)
         awaitLoaded(state, child.id)
         assertEquals(4, state.homeState.messages.size)
-        assertEquals(4, runBlocking { EtaDatabase.get(context).conversationDao().messageCount(child.id) })
+        assertEquals(4, runBlocking { CnDatabase.get(context).conversationDao().messageCount(child.id) })
     }
 
     @Test
@@ -405,7 +405,7 @@ class AgentAppStateConversationLoadingTest {
     @Test
     fun branchWriteFailureKeepsSourceSelectedAndRetryCreatesOnlyOneChild() {
         seed("source" to branchSource())
-        val database = EtaDatabase.get(context)
+        val database = CnDatabase.get(context)
         database.openHelper.writableDatabase.execSQL("CREATE TRIGGER reject_new_conversation BEFORE INSERT ON conversations " +
             "WHEN NEW.id != 'source' BEGIN SELECT RAISE(ABORT, 'branch_test_failure'); END")
         val state = AgentAppState(context, scope)
@@ -530,7 +530,7 @@ class AgentAppStateConversationLoadingTest {
             thinkingEnabled = false,
         ))
         // 模拟老版本数据库记录：把早期 subagent 行的数值列清空，验证旧数据 JSON 回退同样精准。
-        EtaDatabase.get(context).openHelper.writableDatabase.execSQL(
+        CnDatabase.get(context).openHelper.writableDatabase.execSQL(
             "UPDATE conversation_messages SET input_tokens = NULL, cached_tokens = NULL, output_tokens = NULL WHERE id = 'm-2'",
         )
 
@@ -638,7 +638,7 @@ class AgentAppStateConversationLoadingTest {
         assertEquals(SystemNoticeCode.Stopped, stoppedNotice.code)
         assertEquals(45_000, stoppedNotice.usage?.inputTokens)
         assertEquals(48_000, stoppedNotice.usage?.contextTokens)
-        assertEquals(322, runBlocking { EtaDatabase.get(context).conversationDao().messageCount("stream") })
+        assertEquals(322, runBlocking { CnDatabase.get(context).conversationDao().messageCount("stream") })
 
         // 重新打开会话（再次分页回最近 128 条），验证统计与持久化完全无损。
         val reloaded = requireNotNull(runBlocking { AgentConversationStore.loadConversation(context, "stream") })

@@ -54,7 +54,7 @@ import com.cndrih.cnai.data.repository.ProjectRepository
 import com.cndrih.cnai.ui.components.ChoiceChip
 import com.cndrih.cnai.ui.components.DirectoryBrowserDialog
 import com.cndrih.cnai.ui.components.DirectoryShortcut
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
@@ -404,7 +404,7 @@ private fun PathField(
             label = placeholder,
             useLabelAsPlaceholder = true,
             lineLimits = TextFieldLineLimits.SingleLine,
-            textStyle = MiuixTheme.textStyles.body2.copy(fontFamily = EtaMonospace),
+            textStyle = MiuixTheme.textStyles.body2.copy(fontFamily = CnMonospace),
             modifier = Modifier.weight(1f),
         )
         Box(
@@ -431,7 +431,7 @@ private fun PreviewText(text: String, highlighted: Boolean = false, warning: Boo
     Text(
         text = text,
         style = MiuixTheme.textStyles.footnote1.copy(
-            fontFamily = if (highlighted) EtaMonospace else null,
+            fontFamily = if (highlighted) CnMonospace else null,
             fontSize = 12.sp,
             lineHeight = 17.sp,
         ),

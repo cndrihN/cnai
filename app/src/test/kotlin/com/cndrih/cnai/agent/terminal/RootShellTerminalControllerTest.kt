@@ -31,7 +31,7 @@ class RootShellTerminalControllerTest {
 
             val export = JSONObject(
                 controller.executeTool("terminal", JSONObject().put("action", "exec")
-                    .put("command", "export ETA_TEST_VALUE=streaming")
+                    .put("command", "export CN_TEST_VALUE=streaming")
                     .put("timeout_ms", 5_000)
                     .put("identity", "user")
                     .put("merge_stderr", false)
@@ -40,7 +40,7 @@ class RootShellTerminalControllerTest {
             )
             val echo = JSONObject(
                 controller.executeTool("terminal", JSONObject().put("action", "exec")
-                    .put("command", "printf %s \"\$ETA_TEST_VALUE\"")
+                    .put("command", "printf %s \"\$CN_TEST_VALUE\"")
                     .put("timeout_ms", 5_000)
                     .put("identity", "user")
                     .put("merge_stderr", false)
@@ -237,7 +237,7 @@ class RootShellTerminalControllerTest {
                 .put("cwd", temporaryFolder.root.absolutePath)))
             assertTrue(result.toString(), result.getBoolean("ok"))
             assertTrue(result.toString(), result.getBoolean("stdout_truncated"))
-            assertFalse(result.getString("stdout").contains("__ETA_RUNTIME_"))
+            assertFalse(result.getString("stdout").contains("__CN_RUNTIME_"))
         } finally {
             controller.closeAll()
         }

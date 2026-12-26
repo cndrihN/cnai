@@ -73,7 +73,7 @@ internal object SpeechSettingsRepository {
     }
 
     suspend fun credentials(context: Context): SpeechCredentials = withContext(Dispatchers.IO) {
-        val encoded = context.getSharedPreferences("eta_speech_secrets", Context.MODE_PRIVATE)
+        val encoded = context.getSharedPreferences("cn_speech_secrets", Context.MODE_PRIVATE)
             .getString("credentials", null) ?: return@withContext SpeechCredentials()
         try {
             val bytes = Base64.getDecoder().decode(encoded)
@@ -92,7 +92,7 @@ internal object SpeechSettingsRepository {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.iv + cipher.doFinal(json.encodeToString(credentials).toByteArray(Charsets.UTF_8))
-        check(context.getSharedPreferences("eta_speech_secrets", Context.MODE_PRIVATE).edit()
+        check(context.getSharedPreferences("cn_speech_secrets", Context.MODE_PRIVATE).edit()
             .putString("credentials", Base64.getEncoder().encodeToString(encrypted)).commit()) {
             AppStrings.get(
                 R.string.repo_err_speech_credentials_save_failed,
@@ -104,9 +104,9 @@ internal object SpeechSettingsRepository {
     @Synchronized
     private fun secretKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey("eta_speech_credentials_v1", null) as? SecretKey)?.let { return it }
+        (store.getKey("cn_speech_credentials_v1", null) as? SecretKey)?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
-            init(KeyGenParameterSpec.Builder("eta_speech_credentials_v1",
+            init(KeyGenParameterSpec.Builder("cn_speech_credentials_v1",
                 KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())

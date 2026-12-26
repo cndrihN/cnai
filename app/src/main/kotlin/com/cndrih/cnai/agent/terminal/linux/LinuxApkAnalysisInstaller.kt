@@ -52,8 +52,8 @@ internal fun linuxApkAnalysisReady(rootfs: File): Boolean {
 
 internal fun linuxApkJavaInstallCommand(distribution: LinuxDistribution): String =
     when (distribution) {
-        LinuxDistribution.ALPINE -> "/usr/local/bin/eta-apk install openjdk25-jdk"
-        LinuxDistribution.DEBIAN, LinuxDistribution.UBUNTU -> "/usr/local/bin/eta-apt install openjdk-25-jdk-headless"
+        LinuxDistribution.ALPINE -> "/usr/local/bin/cn-apk install openjdk25-jdk"
+        LinuxDistribution.DEBIAN, LinuxDistribution.UBUNTU -> "/usr/local/bin/cn-apt install openjdk-25-jdk-headless"
     }
 
 /** 为当前 Linux 发行版安装 Java 分析工具；APK 资源回编译仍需 ARM64 AAPT2 支持。 */
@@ -234,55 +234,55 @@ internal class LinuxApkAnalysisInstaller(
         if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
             return activateRootless(rootfs, staging)
         }
-        val profileRoot = File(rootfs, "opt/eta/apk-analysis")
+        val profileRoot = File(rootfs, "opt/cn/apk-analysis")
         val current = File(profileRoot, "current")
         val installing = File(profileRoot, "current.installing")
         val previous = File(profileRoot, "previous")
         val command = """
             ${AndroidBusyBox.discoveryScript()}
-            [ -n "${'$'}eta_busybox" ] || exit 127
-            "${'$'}eta_busybox" mkdir -p ${shellQuote(profileRoot.absolutePath)} || exit 70
-            "${'$'}eta_busybox" rm -rf ${shellQuote(installing.absolutePath)} ${shellQuote(previous.absolutePath)}
-            "${'$'}eta_busybox" mv ${shellQuote(staging.absolutePath)} ${shellQuote(installing.absolutePath)} || exit 71
-            "${'$'}eta_busybox" chmod 0755 \
+            [ -n "${'$'}cn_busybox" ] || exit 127
+            "${'$'}cn_busybox" mkdir -p ${shellQuote(profileRoot.absolutePath)} || exit 70
+            "${'$'}cn_busybox" rm -rf ${shellQuote(installing.absolutePath)} ${shellQuote(previous.absolutePath)}
+            "${'$'}cn_busybox" mv ${shellQuote(staging.absolutePath)} ${shellQuote(installing.absolutePath)} || exit 71
+            "${'$'}cn_busybox" chmod 0755 \
               ${shellQuote(File(installing, "jadx/bin/jadx").absolutePath)} \
               ${shellQuote(File(installing, "bin/java").absolutePath)} \
               ${shellQuote(File(installing, "bin/apktool").absolutePath)} \
               ${shellQuote(File(installing, "bin/smali").absolutePath)} \
               ${shellQuote(File(installing, "bin/baksmali").absolutePath)} || exit 72
-            eta_link_commands() {
-              "${'$'}eta_busybox" mkdir -p ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)} || return 1
-              for eta_command in java jadx apktool smali baksmali; do
-                "${'$'}eta_busybox" rm -f ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)}/"${'$'}eta_command"
+            cn_link_commands() {
+              "${'$'}cn_busybox" mkdir -p ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)} || return 1
+              for cn_command in java jadx apktool smali baksmali; do
+                "${'$'}cn_busybox" rm -f ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)}/"${'$'}cn_command"
               done
-              "${'$'}eta_busybox" ln -s ../../../opt/eta/apk-analysis/current/bin/java \
+              "${'$'}cn_busybox" ln -s ../../../opt/cn/apk-analysis/current/bin/java \
                 ${shellQuote(File(rootfs, "usr/local/bin/java").absolutePath)} || return 1
-              "${'$'}eta_busybox" ln -s ../../../opt/eta/apk-analysis/current/jadx/bin/jadx \
+              "${'$'}cn_busybox" ln -s ../../../opt/cn/apk-analysis/current/jadx/bin/jadx \
                 ${shellQuote(File(rootfs, "usr/local/bin/jadx").absolutePath)} || return 1
-              for eta_command in apktool smali baksmali; do
-                "${'$'}eta_busybox" ln -s ../../../opt/eta/apk-analysis/current/bin/"${'$'}eta_command" \
-                  ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)}/"${'$'}eta_command" || return 1
+              for cn_command in apktool smali baksmali; do
+                "${'$'}cn_busybox" ln -s ../../../opt/cn/apk-analysis/current/bin/"${'$'}cn_command" \
+                  ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)}/"${'$'}cn_command" || return 1
               done
             }
-            eta_restore_previous() {
-              "${'$'}eta_busybox" rm -rf ${shellQuote(current.absolutePath)}
+            cn_restore_previous() {
+              "${'$'}cn_busybox" rm -rf ${shellQuote(current.absolutePath)}
               if [ -d ${shellQuote(previous.absolutePath)} ]; then
-                "${'$'}eta_busybox" mv ${shellQuote(previous.absolutePath)} ${shellQuote(current.absolutePath)}
-                eta_link_commands || true
+                "${'$'}cn_busybox" mv ${shellQuote(previous.absolutePath)} ${shellQuote(current.absolutePath)}
+                cn_link_commands || true
               fi
             }
             if [ -d ${shellQuote(current.absolutePath)} ]; then
-              "${'$'}eta_busybox" mv ${shellQuote(current.absolutePath)} ${shellQuote(previous.absolutePath)} || exit 73
+              "${'$'}cn_busybox" mv ${shellQuote(current.absolutePath)} ${shellQuote(previous.absolutePath)} || exit 73
             fi
-            "${'$'}eta_busybox" mv ${shellQuote(installing.absolutePath)} ${shellQuote(current.absolutePath)} || {
-              eta_restore_previous
+            "${'$'}cn_busybox" mv ${shellQuote(installing.absolutePath)} ${shellQuote(current.absolutePath)} || {
+              cn_restore_previous
               exit 74
             }
-            eta_link_commands || {
-              eta_restore_previous
+            cn_link_commands || {
+              cn_restore_previous
               exit 76
             }
-            "${'$'}eta_busybox" rm -f ${shellQuote(File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER).absolutePath)}
+            "${'$'}cn_busybox" rm -f ${shellQuote(File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER).absolutePath)}
         """.trimIndent()
         val result = InstallerShellRunner.run(
             command = command,
@@ -304,12 +304,12 @@ internal class LinuxApkAnalysisInstaller(
             apktool --version >/dev/null 2>&1 || exit 83
             smali --version >/dev/null 2>&1 || exit 84
             baksmali --version >/dev/null 2>&1 || exit 85
-            cat > /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} <<'ETA_APK_ANALYSIS_EOF'
+            cat > /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} <<'CN_APK_ANALYSIS_EOF'
             profile=${AlpineEnvironmentPaths.APK_ANALYSIS_REVISION}
             jadx=$JADX_VERSION
             apktool=$APKTOOL_VERSION
             smali=$SMALI_VERSION
-            ETA_APK_ANALYSIS_EOF
+            CN_APK_ANALYSIS_EOF
             chmod 0644 /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} || exit 86
         """.trimIndent()
         val result = InstallerShellRunner.run(
@@ -327,7 +327,7 @@ internal class LinuxApkAnalysisInstaller(
     }
 
     private suspend fun rollback(rootfs: File) {
-        val profileRoot = File(rootfs, "opt/eta/apk-analysis")
+        val profileRoot = File(rootfs, "opt/cn/apk-analysis")
         val current = File(profileRoot, "current")
         val previous = File(profileRoot, "previous")
         if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
@@ -338,11 +338,11 @@ internal class LinuxApkAnalysisInstaller(
         }
         val command = """
             ${AndroidBusyBox.discoveryScript()}
-            [ -n "${'$'}eta_busybox" ] || exit 127
-            "${'$'}eta_busybox" rm -rf ${shellQuote(current.absolutePath)}
-            "${'$'}eta_busybox" rm -f ${shellQuote(File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER).absolutePath)}
+            [ -n "${'$'}cn_busybox" ] || exit 127
+            "${'$'}cn_busybox" rm -rf ${shellQuote(current.absolutePath)}
+            "${'$'}cn_busybox" rm -f ${shellQuote(File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER).absolutePath)}
             if [ -d ${shellQuote(previous.absolutePath)} ]; then
-              "${'$'}eta_busybox" mv ${shellQuote(previous.absolutePath)} ${shellQuote(current.absolutePath)}
+              "${'$'}cn_busybox" mv ${shellQuote(previous.absolutePath)} ${shellQuote(current.absolutePath)}
             fi
         """.trimIndent()
         InstallerShellRunner.run(command, 30, TerminalEnvironment.ANDROID)
@@ -350,21 +350,21 @@ internal class LinuxApkAnalysisInstaller(
 
     private suspend fun cleanupAfterSuccess(rootfs: File, artifacts: Collection<File>) {
         artifacts.forEach(File::delete)
-        val previous = File(rootfs, "opt/eta/apk-analysis/previous")
+        val previous = File(rootfs, "opt/cn/apk-analysis/previous")
         if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
             previous.deleteRecursively()
             return
         }
         val command = """
             ${AndroidBusyBox.discoveryScript()}
-            [ -n "${'$'}eta_busybox" ] || exit 127
-            "${'$'}eta_busybox" rm -rf ${shellQuote(previous.absolutePath)}
+            [ -n "${'$'}cn_busybox" ] || exit 127
+            "${'$'}cn_busybox" rm -rf ${shellQuote(previous.absolutePath)}
         """.trimIndent()
         InstallerShellRunner.run(command, 30, TerminalEnvironment.ANDROID)
     }
 
     private fun activateRootless(rootfs: File, staging: File): Boolean {
-        val profileRoot = File(rootfs, "opt/eta/apk-analysis").apply { mkdirs() }
+        val profileRoot = File(rootfs, "opt/cn/apk-analysis").apply { mkdirs() }
         val current = File(profileRoot, "current")
         val previous = File(profileRoot, "previous")
         if (previous.exists() && !previous.deleteRecursively()) return false
@@ -379,7 +379,7 @@ internal class LinuxApkAnalysisInstaller(
                 val path = File(localBin, name).toPath()
                 java.nio.file.Files.deleteIfExists(path)
                 val relative = if (name == "jadx") "jadx/bin/jadx" else "bin/$name"
-                java.nio.file.Files.createSymbolicLink(path, java.nio.file.Paths.get("../../../opt/eta/apk-analysis/current/$relative"))
+                java.nio.file.Files.createSymbolicLink(path, java.nio.file.Paths.get("../../../opt/cn/apk-analysis/current/$relative"))
             }
             File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER).delete()
             return true
@@ -471,11 +471,11 @@ internal class LinuxApkAnalysisInstaller(
             #!/bin/sh
             case "${'$'}{1:-}" in
               b|build)
-                echo "APKTOOL_BUILD_UNAVAILABLE: Eta APK 分析档案暂不包含 ARM64 AAPT2，仅支持解码与检查。" >&2
+                echo "APKTOOL_BUILD_UNAVAILABLE: Cn APK 分析档案暂不包含 ARM64 AAPT2，仅支持解码与检查。" >&2
                 exit 64
                 ;;
             esac
-            exec java -jar /opt/eta/apk-analysis/current/lib/apktool.jar "${'$'}@"
+            exec java -jar /opt/cn/apk-analysis/current/lib/apktool.jar "${'$'}@"
         """.trimIndent() + "\n"
 
         internal val JAVA_WRAPPER = """
@@ -484,6 +484,6 @@ internal class LinuxApkAnalysisInstaller(
         """.trimIndent() + "\n"
 
         private fun javaJarWrapper(fileName: String): String =
-            "#!/bin/sh\nexec java -jar /opt/eta/apk-analysis/current/lib/$fileName \"${'$'}@\"\n"
+            "#!/bin/sh\nexec java -jar /opt/cn/apk-analysis/current/lib/$fileName \"${'$'}@\"\n"
     }
 }

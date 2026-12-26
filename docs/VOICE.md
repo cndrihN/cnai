@@ -72,7 +72,7 @@ CNAI 上传 WAV 后生成有效期 15 分钟的读取签名 URL，向百炼提�
 
 ## 实现边界
 
-- `SpeechInputController` 统一管理 start、finish、cancel 和一次性结果交付。独立进程 `EtaRecognitionService` 仅保留 Android 数字助理角色所需的系统兼容桥接，不向其他应用开放云端凭据。
+- `SpeechInputController` 统一管理 start、finish、cancel 和一次性结果交付。独立进程 `CnRecognitionService` 仅保留 Android 数字助理角色所需的系统兼容桥接，不向其他应用开放云端凭据。
 - `SpeechRecorder` 采集 16 kHz、单声道 PCM16。录音只暂存在内存中，文件接口封装 WAV；实时发送队列和响应解析均有限额，背压失败明确返回，不静默丢帧。
 - 千问实时协议通过 `text + stash` 替换当前 item 预览，以 completed 为最终文字，等待 session.finished 后结束。自动发送的停顿时长同时作为千问 `silence_duration_ms` 与豆包 `end_window_size`，由服务端判定说完。不自动发送时沿用 800 ms 断句，只影响预览分段。豆包使用专用二进制 codec，支持 Gzip、头扩展和最终包标记，不能套用 JSON WebSocket。
 - MiMo 通过 Chat Completions 接口提交单条 `input_audio` Data URL，使用非流式文本响应；只提交音频和所选语言，不附带聊天历史、Prompt 或工具。官方限制 Base64 编码后不超过 10 MB，CNAI 的录音上限满足该限制。只交付正常完成且非空的转写，截断、内容过滤和畸形响应均返回失败；取消会终止 HTTP 请求，不交付旧结果。

@@ -58,7 +58,7 @@
     </queries>
 
     <application
-        android:name=".EtaApp"
+        android:name=".CnApp"
         android:allowBackup="false"
         android:description="@string/xposed_description"
         android:enableOnBackInvokedCallback="true"
@@ -109,7 +109,7 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".agent.voice.EtaVoiceAssistActivity"
+            android:name=".agent.voice.CnVoiceAssistActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:noHistory="true"
@@ -123,7 +123,7 @@
         </activity>
 
         <service
-            android:name=".agent.voice.EtaVoiceInteractionService"
+            android:name=".agent.voice.CnVoiceInteractionService"
             android:exported="true"
             android:label="@string/voice_interaction_service_label"
             android:permission="android.permission.BIND_VOICE_INTERACTION"
@@ -137,12 +137,12 @@
         </service>
 
         <service
-            android:name=".agent.voice.EtaVoiceInteractionSessionService"
+            android:name=".agent.voice.CnVoiceInteractionSessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
 
         <service
-            android:name=".agent.voice.EtaRecognitionService"
+            android:name=".agent.voice.CnRecognitionService"
             android:exported="true"
             android:label="@string/recognition_service_label"
             android:permission="android.permission.BIND_SPEECH_RECOGNITION_SERVICE"
@@ -156,7 +156,7 @@
         </service>
 
         <service
-            android:name=".agent.voice.EtaAssistantOverlayService"
+            android:name=".agent.voice.CnAssistantOverlayService"
             android:foregroundServiceType="microphone|mediaPlayback"
             android:exported="false" />
 
@@ -238,7 +238,7 @@
         </receiver>
 
         <provider
-            android:name=".agent.imagegen.EtaFileProvider"
+            android:name=".agent.imagegen.CnFileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">

@@ -19,7 +19,7 @@ import com.cndrih.cnai.R
 import com.cndrih.cnai.core.AndroidAgentLogger
 import com.cndrih.cnai.core.safeLogType
 import com.cndrih.cnai.core.safeStackTrace
-import com.cndrih.cnai.data.repository.backup.EtaBackupSummary
+import com.cndrih.cnai.data.repository.backup.CnBackupSummary
 import com.cndrih.cnai.ui.components.DialogActions
 import com.cndrih.cnai.ui.components.ScaffoldPage
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
@@ -41,8 +41,8 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 internal fun DataBackupScreen(
     context: Context,
     onBack: () -> Unit,
-    onExport: suspend (OutputStream) -> EtaBackupSummary,
-    onImport: suspend (InputStream) -> EtaBackupSummary,
+    onExport: suspend (OutputStream) -> CnBackupSummary,
+    onImport: suspend (InputStream) -> CnBackupSummary,
 ) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }

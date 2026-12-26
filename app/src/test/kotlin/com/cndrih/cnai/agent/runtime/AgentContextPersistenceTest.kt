@@ -4,7 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.cndrih.cnai.agent.model.AgentContextSnapshot
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -20,21 +20,21 @@ import com.cndrih.cnai.agent.runtime.ipc.AgentEvent
 import com.cndrih.cnai.agent.runtime.ipc.AgentRuntimeWire
 
 @RunWith(RobolectricTestRunner::class)
-// 数据库由用例管理，避免 EtaApp 的后台预热与关闭、重开数据库竞争。
+// 数据库由用例管理，避免 CnApp 的后台预热与关闭、重开数据库竞争。
 @Config(sdk = [36], application = Application::class)
 class AgentContextPersistenceTest {
     private lateinit var context: Context
 
     @Before fun setup() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @After fun close() {
         AgentRunArchiveStore.remove(context, "context-persist")
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @Test
@@ -53,7 +53,7 @@ class AgentContextPersistenceTest {
         AgentRunCheckpointStore.saveContext(context, request.runId, snapshot)
         val event = AgentEvent.ContextCompaction("op", "completed", 30_000, 2_000)
         AgentRunCheckpointStore.append(context, request.runId, 0, event)
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
         val checkpoint = AgentRunCheckpointStore.list(context).single()
         assertEquals(snapshot, checkpoint.contextSnapshot)
         assertEquals(AgentRuntimeWire.OP_COMPACT, checkpoint.operation)
@@ -63,7 +63,7 @@ class AgentContextPersistenceTest {
         val completed = AgentRuntimeWire.CompletedRun(request.handoff!!, result, System.currentTimeMillis())
         assertTrue(AgentRuntimeResultStore.add(context, completed))
         AgentRunArchiveStore.add(context, AgentRunArchiveStore.ArchivedRun(completed.handoff, listOf(event), result, completed.createdAt))
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
         assertEquals(result, AgentRuntimeResultStore.list(context).single().result)
         assertEquals(result, AgentRunArchiveStore.list(context).single().result)
         AgentRuntimeResultStore.remove(context, request.runId)

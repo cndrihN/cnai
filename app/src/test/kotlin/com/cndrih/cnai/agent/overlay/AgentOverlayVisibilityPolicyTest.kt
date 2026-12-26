@@ -56,30 +56,30 @@ class AgentOverlayVisibilityPolicyTest {
     }
 
     @Test
-    fun etaUiRunsSuppressOverlayAndResultCardOnlyWhileEtaIsInForeground() {
+    fun cnUiRunsSuppressOverlayAndResultCardOnlyWhileCnIsInForeground() {
         assertTrue(
-            AgentOverlayVisibilityPolicy.shouldSuppressOverlayInEtaUi(
+            AgentOverlayVisibilityPolicy.shouldSuppressOverlayInCnUi(
                 handoffSource = AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
-                etaUiInForeground = true,
+                cnUiInForeground = true,
             ),
         )
         assertFalse(
-            AgentOverlayVisibilityPolicy.shouldSuppressOverlayInEtaUi(
+            AgentOverlayVisibilityPolicy.shouldSuppressOverlayInCnUi(
                 handoffSource = AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
-                etaUiInForeground = true,
+                cnUiInForeground = true,
                 virtualDisplayActive = true,
             ),
         )
         assertFalse(
-            AgentOverlayVisibilityPolicy.shouldSuppressOverlayInEtaUi(
+            AgentOverlayVisibilityPolicy.shouldSuppressOverlayInCnUi(
                 handoffSource = AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
-                etaUiInForeground = false,
+                cnUiInForeground = false,
             ),
         )
         assertFalse(
-            AgentOverlayVisibilityPolicy.shouldSuppressOverlayInEtaUi(
-                handoffSource = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
-                etaUiInForeground = true,
+            AgentOverlayVisibilityPolicy.shouldSuppressOverlayInCnUi(
+                handoffSource = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
+                cnUiInForeground = true,
             ),
         )
 
@@ -87,28 +87,28 @@ class AgentOverlayVisibilityPolicyTest {
             AgentOverlayVisibilityPolicy.shouldShowResultCard(
                 hasExecutedForegroundTool = true,
                 handoffSource = AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
-                etaUiInForeground = true,
+                cnUiInForeground = true,
             ),
         )
         assertTrue(
             AgentOverlayVisibilityPolicy.shouldShowResultCard(
                 hasExecutedForegroundTool = true,
                 handoffSource = AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
-                etaUiInForeground = false,
+                cnUiInForeground = false,
             ),
         )
         assertTrue(
             AgentOverlayVisibilityPolicy.shouldShowResultCard(
                 hasExecutedForegroundTool = true,
-                handoffSource = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
-                etaUiInForeground = true,
+                handoffSource = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
+                cnUiInForeground = true,
             ),
         )
         assertFalse(
             AgentOverlayVisibilityPolicy.shouldShowResultCard(
                 hasExecutedForegroundTool = false,
-                handoffSource = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
-                etaUiInForeground = false,
+                handoffSource = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
+                cnUiInForeground = false,
             ),
         )
     }

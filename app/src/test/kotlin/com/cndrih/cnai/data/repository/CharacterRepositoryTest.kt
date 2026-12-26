@@ -3,7 +3,7 @@ package com.cndrih.cnai.data.repository
 import com.cndrih.cnai.agent.roleplay.CharacterCardCodec
 import com.cndrih.cnai.agent.roleplay.UserPersona
 import com.cndrih.cnai.data.db.ConversationEntity
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,9 +22,9 @@ class CharacterRepositoryTest {
 
     @Before
     fun setUp() {
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
-        context.getSharedPreferences("eta_roleplay", 0).edit().clear().commit()
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
+        context.getSharedPreferences("cn_roleplay", 0).edit().clear().commit()
         context.getSharedPreferences("cn_roleplay", 0).edit().clear().commit()
         CharacterRepository.initialize(context)
     }
@@ -36,17 +36,17 @@ class CharacterRepositoryTest {
         CharacterRepository.savePersona(UserPersona("旅人", description))
         assertEquals(description, CharacterRepository.get(profile.id)?.card?.description)
         assertEquals(description, CharacterRepository.binding(profile.id).userDescription)
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         val row = ConversationEntity("session", "角色会话", false, roleplayJson = description,
             revisionsJson = description, createdAt = 1, updatedAt = 2)
         dao.insertConversations(listOf(row))
         assertEquals(description, dao.roleplayJson(row.id))
         assertEquals(description, dao.conversationEntities().single().revisionsJson)
-        EtaDatabase.get(context).openHelper.readableDatabase.query(
+        CnDatabase.get(context).openHelper.readableDatabase.query(
             "SELECT card_json FROM roleplay_characters WHERE id = ?", arrayOf(profile.id),
         ).use { cursor ->
             assertTrue(cursor.moveToFirst())
-            assertTrue(cursor.getString(0).startsWith("@eta:chunks:v1:"))
+            assertTrue(cursor.getString(0).startsWith("@cn:chunks:v1:"))
         }
         val copy = CharacterRepository.duplicate(profile.id)
         assertEquals(description, copy.card.description)

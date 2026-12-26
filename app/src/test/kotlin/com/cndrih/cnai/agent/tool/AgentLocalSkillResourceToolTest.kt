@@ -1,6 +1,6 @@
 package com.cndrih.cnai.agent.tool
 
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import android.content.Context
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import com.cndrih.cnai.agent.skill.SkillIndexService
@@ -28,8 +28,8 @@ class AgentLocalSkillResourceToolTest {
 
     @Before
     fun setUp() {
-        EtaDatabase.closeForTests()
-        RuntimeEnvironment.getApplication().deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        RuntimeEnvironment.getApplication().deleteDatabase("cn.db")
     }
 
     @Test

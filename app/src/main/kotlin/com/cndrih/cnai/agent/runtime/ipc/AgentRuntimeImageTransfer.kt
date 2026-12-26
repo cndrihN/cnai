@@ -313,7 +313,7 @@ internal object AgentRuntimeImageTransfer {
             }
         }
 
-        val tempFile = File.createTempFile("eta-materialize-", ".img")
+        val tempFile = File.createTempFile("cn-materialize-", ".img")
         try {
             val copied = tempFile.outputStream().use { output ->
                 BoundedFileCopy.copyWithStorageReserve(

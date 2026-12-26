@@ -33,7 +33,7 @@ import androidx.room.migration.Migration
     version = 38,
     exportSchema = false,
 )
-internal abstract class EtaDatabase : RoomDatabase() {
+internal abstract class CnDatabase : RoomDatabase() {
     abstract fun conversationDao(): ConversationDao
     abstract fun providerDao(): ProviderDao
     abstract fun runtimeRunDao(): RuntimeRunDao
@@ -46,14 +46,14 @@ internal abstract class EtaDatabase : RoomDatabase() {
 
     companion object {
         @Volatile
-        private var instance: EtaDatabase? = null
+        private var instance: CnDatabase? = null
 
-        fun get(context: Context): EtaDatabase =
+        fun get(context: Context): CnDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
-                    EtaDatabase::class.java,
-                    "eta.db",
+                    CnDatabase::class.java,
+                    "cn.db",
                 )
                     .addMigrations(
                         MIGRATION_6_7,

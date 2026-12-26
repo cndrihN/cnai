@@ -47,10 +47,10 @@ class AgentPromptBuilderTest {
             skillContext = SkillContext.EMPTY,
             memoryContext = AgentMemoryContext.DISABLED,
             rootAvailable = false,
-            executionContext = TerminalExecutionContext(TerminalEnvironment.DEBIAN, null, "/eta/custom workspace"),
+            executionContext = TerminalExecutionContext(TerminalEnvironment.DEBIAN, null, "/cn/custom workspace"),
         )
         val terminal = messages.systemContents().single { it.contains("<terminal_and_files>") }
-        assertTrue(terminal.contains("/eta/custom workspace"))
+        assertTrue(terminal.contains("/cn/custom workspace"))
         assertTrue(terminal.contains("debian"))
         assertTrue(terminal.contains("identity=user"))
         assertTrue(terminal.contains("common_tools="))

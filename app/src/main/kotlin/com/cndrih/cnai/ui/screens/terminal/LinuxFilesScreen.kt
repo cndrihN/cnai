@@ -28,7 +28,7 @@ import com.cndrih.cnai.agent.terminal.LinuxDistribution
 import com.cndrih.cnai.agent.terminal.linux.LinuxEnvironmentPaths
 import com.cndrih.cnai.agent.terminal.linux.LinuxFileExplorer
 import com.cndrih.cnai.agent.terminal.ShellProcessSupervisor
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.components.ListEmptyState
 import com.cndrih.cnai.ui.components.PreferenceGroupItem
 import com.cndrih.cnai.ui.components.ScaffoldPage
@@ -151,7 +151,7 @@ internal fun LinuxFilesScreen(
                                     Text(
                                         text = result.content,
                                         style = MiuixTheme.textStyles.footnote1
-                                            .copy(fontFamily = EtaMonospace),
+                                            .copy(fontFamily = CnMonospace),
                                     )
                                 }
                             }
@@ -246,7 +246,7 @@ internal fun LinuxFilesScreen(
 private fun PathBar(path: String) {
     Text(
         text = path,
-        style = MiuixTheme.textStyles.body2.copy(fontFamily = EtaMonospace),
+        style = MiuixTheme.textStyles.body2.copy(fontFamily = CnMonospace),
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         modifier = Modifier
             .padding(horizontal = 28.dp)

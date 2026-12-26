@@ -23,7 +23,7 @@ internal class GuiControlCoordinator {
     data class State(val ownerRunId: String? = null, val userPaused: Boolean = false)
 
     companion object {
-        /** 进程内唯一的手机操作权；Runtime 会话与 Eta MCP 服务的外部调用共用同一把锁。 */
+        /** 进程内唯一的手机操作权；Runtime 会话与 Cn MCP 服务的外部调用共用同一把锁。 */
         val shared = GuiControlCoordinator()
     }
 

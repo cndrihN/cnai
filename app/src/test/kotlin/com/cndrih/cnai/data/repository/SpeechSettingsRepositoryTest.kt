@@ -33,7 +33,7 @@ class SpeechSettingsRepositoryTest {
 
     @Test fun unreadableCredentialsRequireReconfiguration() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
-        val prefs = context.getSharedPreferences("eta_speech_secrets", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("cn_speech_secrets", Context.MODE_PRIVATE)
         prefs.edit().putString("credentials", "invalid ciphertext").commit()
         try {
             SpeechSettingsRepository.credentials(context)

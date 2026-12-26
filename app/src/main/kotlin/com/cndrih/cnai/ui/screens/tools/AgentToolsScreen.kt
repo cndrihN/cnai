@@ -41,7 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.config.Prefs
 import com.cndrih.cnai.ui.state.rememberDeviceCapabilities
@@ -100,12 +100,12 @@ fun AgentToolsScreen(
 
     val setToolEnabled: (String, Boolean) -> Unit = { toolId, enabled ->
         disabledTools = Prefs.applyToolToggle(disabledTools, listOf(toolId), enabled)
-        Prefs.setToolEnabled(toolId, enabled, EtaApp.serviceInstance)
+        Prefs.setToolEnabled(toolId, enabled, CnApp.serviceInstance)
     }
 
     val setGroupEnabled: (Collection<String>, Boolean) -> Unit = { toolIds, enabled ->
         disabledTools = Prefs.applyToolToggle(disabledTools, toolIds, enabled)
-        Prefs.setToolsEnabled(toolIds, enabled, EtaApp.serviceInstance)
+        Prefs.setToolsEnabled(toolIds, enabled, CnApp.serviceInstance)
     }
 
     val capabilities = rememberDeviceCapabilities()

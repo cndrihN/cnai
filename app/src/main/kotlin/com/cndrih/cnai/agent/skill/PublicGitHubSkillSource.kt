@@ -568,7 +568,7 @@ internal class PublicGitHubSkillSource(
     private fun downloadArchiveFile(repository: GitHubSkillRepository, commitSha: String): File {
         ensureSafeCacheDirectory()
         cleanupStaleArchives()
-        val target = File.createTempFile("eta-skill-github-", ".zip", cacheDirectory)
+        val target = File.createTempFile("cn-skill-github-", ".zip", cacheDirectory)
         return try {
             downloadTo(codeloadUrl(repository, commitSha), target, MAX_ARCHIVE_BYTES)
             target
@@ -838,7 +838,7 @@ internal class PublicGitHubSkillSource(
             .asSequence()
             .filter { file ->
                 file.isFile &&
-                    file.name.startsWith("eta-skill-github-") &&
+                    file.name.startsWith("cn-skill-github-") &&
                     file.name.endsWith(".zip") &&
                     nowMillis - file.lastModified() > STALE_ARCHIVE_AGE_MILLIS
             }
@@ -891,7 +891,7 @@ internal class PublicGitHubSkillSource(
         const val API_HOST = "api.github.com"
         const val GITHUB_HOST = "github.com"
         const val CODELOAD_HOST = "codeload.github.com"
-        private const val USER_AGENT = "Eta-Skill-Installer"
+        private const val USER_AGENT = "Cn-Skill-Installer"
         private const val GITHUB_API_VERSION = "2022-11-28"
         private const val MAX_CANDIDATES = 200
         private const val MAX_METADATA_RESPONSE_BYTES = 1L * 1024 * 1024

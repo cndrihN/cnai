@@ -5,7 +5,7 @@ import com.cndrih.cnai.data.datastore.SettingsDataStore
 import com.cndrih.cnai.data.db.ConversationEntity
 import com.cndrih.cnai.data.db.ConversationContextCheckpointEntity
 import com.cndrih.cnai.data.db.ConversationMessageEntity
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -32,14 +32,14 @@ import com.cndrih.cnai.data.repository.ProviderRepository
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class EtaBackupStreamingTest {
+class CnBackupStreamingTest {
     private lateinit var context: Context
 
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
         SettingsDataStore.init(context)
         ProviderRepository.init(context)
         AgentMemoryRepository.init(context)
@@ -52,7 +52,7 @@ class EtaBackupStreamingTest {
 
     @Test
     fun aBackupAboveTheOld64MiBLimitRoundTripsWithoutCollectingAllMessages() = runBlocking {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(conversation("large")))
         val text = "首行😀\n\"\\\t" + "x".repeat(512 * 1024)
         repeat(132) { index ->
@@ -60,13 +60,13 @@ class EtaBackupStreamingTest {
         }
         val file = File(context.cacheDir, "large-backup-test.json")
         try {
-            val exported = file.outputStream().use { EtaBackupRepository.export(context, it) }
+            val exported = file.outputStream().use { CnBackupRepository.export(context, it) }
             assertTrue(file.length() > 64L * 1024L * 1024L)
             assertEquals(132, exported.messageCount)
-            assertEquals(exported, file.inputStream().use { EtaBackupRepository.inspect(context, it) })
+            assertEquals(exported, file.inputStream().use { CnBackupRepository.inspect(context, it) })
             dao.deleteConversations()
 
-            val imported = file.inputStream().use { EtaBackupRepository.import(context, it) }
+            val imported = file.inputStream().use { CnBackupRepository.import(context, it) }
 
             assertEquals(exported, imported)
             assertEquals(132, dao.messageCount("large"))
@@ -84,19 +84,19 @@ class EtaBackupStreamingTest {
             "messages":[{"id":"m","conversationId":"c","sortIndex":0,"type":"user","content":"你好😀"}],
             "unknown":{"nested":[1,true,null,{"text":"忽略"}]},
             "conversations":[{"id":"c","title":"旧备份","thinkingEnabled":false,"createdAt":1,"updatedAt":2}],
-            "exportedAt":0,"schemaVersion":1,"format":"eta-backup"
+            "exportedAt":0,"schemaVersion":1,"format":"cn-backup"
         }""".toByteArray()
 
-        val summary = EtaBackupRepository.import(context, ByteArrayInputStream(bytes))
+        val summary = CnBackupRepository.import(context, ByteArrayInputStream(bytes))
 
         assertEquals(1, summary.conversationCount)
-        assertEquals("你好😀", EtaDatabase.get(context).conversationDao().messages().single().content)
+        assertEquals("你好😀", CnDatabase.get(context).conversationDao().messages().single().content)
         assertCleanStaging()
     }
 
     @Test
     fun veryLargeMessageAndCheckpointFieldsArePreserved() = runBlocking {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         val text = "😀\n\"\\" + "x".repeat(17 * 1024 * 1024)
         val history = "[{\"role\":\"assistant\",\"content\":${Json.encodeToString(text)}}]"
         dao.insertConversations(listOf(conversation("large-field")))
@@ -104,10 +104,10 @@ class EtaBackupStreamingTest {
         dao.insertContextCheckpoints(listOf(ConversationContextCheckpointEntity("large-field", history, history)))
         val file = File(context.cacheDir, "large-field-backup-test.json")
         try {
-            file.outputStream().use { EtaBackupRepository.export(context, it) }
+            file.outputStream().use { CnBackupRepository.export(context, it) }
             dao.deleteConversations()
 
-            file.inputStream().use { EtaBackupRepository.import(context, it) }
+            file.inputStream().use { CnBackupRepository.import(context, it) }
 
             assertTrue(dao.messagesPage("large-field", 1, 0).single().content == text)
             val checkpoint = dao.contextCheckpoint("large-field")!!
@@ -121,10 +121,10 @@ class EtaBackupStreamingTest {
 
     @Test
     fun malformedOrLateInvalidRecordsNeverReplaceExistingData() = runBlocking {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(conversation("original")))
         AgentMemoryRepository.replaceAll("原记忆")
-        val document = EtaBackupDocument(exportedAt = 0, memoryMd = "新记忆",
+        val document = CnBackupDocument(exportedAt = 0, memoryMd = "新记忆",
             conversations = listOf(conversation("new")),
             messages = listOf(
                 ConversationMessageEntity("valid", "new", 0, "user", "有效"),
@@ -133,12 +133,12 @@ class EtaBackupStreamingTest {
         )
         val encoded = Json.encodeToString(document)
         val invalid = listOf(encoded, encoded.dropLast(2), "$encoded {}",
-            """{"format":"eta-backup","format":"other","exportedAt":0}""")
+            """{"format":"cn-backup","format":"other","exportedAt":0}""")
         for (source in invalid) {
             var rejected = false
             try {
-                EtaBackupRepository.import(context, ByteArrayInputStream(source.toByteArray()))
-            } catch (_: EtaBackupException) { rejected = true }
+                CnBackupRepository.import(context, ByteArrayInputStream(source.toByteArray()))
+            } catch (_: CnBackupException) { rejected = true }
             assertTrue(rejected)
             assertEquals(listOf("original"), dao.conversationEntities().map { it.id })
             assertEquals("原记忆", AgentMemoryRepository.snapshot().content)
@@ -159,7 +159,7 @@ class EtaBackupStreamingTest {
             override fun close() { closed = true; super.close() }
         }
         var cancelled = false
-        try { withContext(job) { EtaBackupJsonStreams.stage(context, input).close() } }
+        try { withContext(job) { CnBackupJsonStreams.stage(context, input).close() } }
         catch (_: CancellationException) { cancelled = true }
 
         assertTrue(cancelled)
@@ -169,15 +169,15 @@ class EtaBackupStreamingTest {
 
     @Test
     fun aLateExportReadFailureLeavesTheDestinationUntouchedAndRemovesStaging() = runBlocking {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(conversation("broken")))
         dao.insertMessages(listOf(ConversationMessageEntity("broken-message", "broken", 0, "user", "x".repeat(40_000))))
-        EtaDatabase.get(context).openHelper.writableDatabase.execSQL(
+        CnDatabase.get(context).openHelper.writableDatabase.execSQL(
             "DELETE FROM agent_text_chunks WHERE owner_table = 'conversation_messages' AND chunk_index = 0",
         )
         val output = ByteArrayOutputStream()
         var failed = false
-        try { EtaBackupRepository.export(context, output) } catch (_: IllegalStateException) { failed = true }
+        try { CnBackupRepository.export(context, output) } catch (_: IllegalStateException) { failed = true }
         assertTrue(failed)
         assertEquals(0, output.size())
         assertCleanStaging()
@@ -185,13 +185,13 @@ class EtaBackupStreamingTest {
 
     @Test
     fun outputIoFailuresCleanStagingAndKeepDatabaseContents() = runBlocking {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(conversation("existing")))
         val output = object : OutputStream() {
             override fun write(value: Int) { throw IOException("private-output-path") }
         }
         var failed = false
-        try { EtaBackupRepository.export(context, output) } catch (_: IOException) { failed = true }
+        try { CnBackupRepository.export(context, output) } catch (_: IOException) { failed = true }
         assertTrue(failed)
         assertEquals(listOf("existing"), dao.conversationEntities().map { it.id })
         assertCleanStaging()
@@ -200,11 +200,11 @@ class EtaBackupStreamingTest {
     @Test
     fun byteLimitStopsBothSingleByteAndBufferedReads() {
         for (buffered in listOf(false, true)) {
-            val input = EtaBackupJsonStreams.LimitedInput(ByteArrayInputStream(ByteArray(65)), 64)
+            val input = CnBackupJsonStreams.LimitedInput(ByteArrayInputStream(ByteArray(65)), 64)
             var rejected = false
             try {
                 if (buffered) input.readBytes().size else while (input.read() >= 0) { }
-            } catch (_: EtaBackupException) { rejected = true }
+            } catch (_: CnBackupException) { rejected = true }
             assertTrue(rejected)
         }
     }
@@ -214,11 +214,11 @@ class EtaBackupStreamingTest {
         val output = ByteArrayOutputStream()
         var rejected = false
         try {
-            EtaBackupJsonStreams.export(context, output, maxBytes = 64) { writer ->
+            CnBackupJsonStreams.export(context, output, maxBytes = 64) { writer ->
                 writer.value("memoryMd", String.serializer(), "x".repeat(128))
-                EtaBackupSummary(0, 0, 0, 0, 128)
+                CnBackupSummary(0, 0, 0, 0, 128)
             }
-        } catch (_: EtaBackupException) { rejected = true }
+        } catch (_: CnBackupException) { rejected = true }
         assertTrue(rejected)
         assertEquals(0, output.size())
         assertCleanStaging()
@@ -227,10 +227,10 @@ class EtaBackupStreamingTest {
         var cancelled = false
         try {
             withContext(job) {
-                EtaBackupJsonStreams.export(context, output) { writer ->
+                CnBackupJsonStreams.export(context, output) { writer ->
                     writer.value("memoryMd", String.serializer(), "内容")
                     job.cancel()
-                    EtaBackupSummary(0, 0, 0, 0, 6)
+                    CnBackupSummary(0, 0, 0, 0, 6)
                 }
             }
         } catch (_: CancellationException) { cancelled = true }
@@ -242,6 +242,6 @@ class EtaBackupStreamingTest {
     private fun conversation(id: String) = ConversationEntity(id, id, false, createdAt = 1, updatedAt = 2)
 
     private fun assertCleanStaging() {
-        assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("eta_backup_") })
+        assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("cn_backup_") })
     }
 }

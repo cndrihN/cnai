@@ -65,7 +65,7 @@ import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.components.LocalAgentBrowserSession
 import com.cndrih.cnai.ui.components.StatusError
 import com.cndrih.cnai.ui.components.StatusRunning
@@ -247,7 +247,7 @@ internal fun ToolActivityRow(
                     Text(
                         text = subtitle,
                         style = if (isTerminal && browserLine == null) {
-                            MiuixTheme.textStyles.footnote2.copy(fontFamily = EtaMonospace)
+                            MiuixTheme.textStyles.footnote2.copy(fontFamily = CnMonospace)
                         } else {
                             MiuixTheme.textStyles.footnote2
                         },
@@ -462,7 +462,7 @@ private fun ToolActivityDetail(
                 Text(
                     text = result,
                     style = if (message.isTerminalTool()) {
-                        MiuixTheme.textStyles.footnote2.copy(fontFamily = EtaMonospace)
+                        MiuixTheme.textStyles.footnote2.copy(fontFamily = CnMonospace)
                     } else {
                         MiuixTheme.textStyles.footnote2
                     },
@@ -708,7 +708,7 @@ private fun ToolCommandBlock(
         SelectionContainer {
             Text(
                 text = command,
-                style = MiuixTheme.textStyles.footnote2.copy(fontFamily = EtaMonospace),
+                style = MiuixTheme.textStyles.footnote2.copy(fontFamily = CnMonospace),
                 color = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .fillMaxWidth()

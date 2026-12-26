@@ -23,8 +23,8 @@ class ProjectRunContextTest {
 
     @Test
     fun normalizeWorkspaceRelativePathAcceptsCleanPathsAndRejectsTraversal() {
-        assertEquals("eta-demo", ProjectRepository.normalizeWorkspaceRelativePath("eta-demo"))
-        assertEquals("apps/eta", ProjectRepository.normalizeWorkspaceRelativePath("/workspace/apps/eta/"))
+        assertEquals("cn-demo", ProjectRepository.normalizeWorkspaceRelativePath("cn-demo"))
+        assertEquals("apps/cn", ProjectRepository.normalizeWorkspaceRelativePath("/workspace/apps/cn/"))
         assertEquals(".", ProjectRepository.normalizeWorkspaceRelativePath("/workspace"))
         assertEquals(".", ProjectRepository.normalizeWorkspaceRelativePath("."))
         assertNull(ProjectRepository.normalizeWorkspaceRelativePath("../etc"))
@@ -38,7 +38,7 @@ class ProjectRunContextTest {
         val workspaceRoot = tempFolder.newFolder("workspace")
         val subProjectDir = File(workspaceRoot, "my-app").apply { mkdirs() }
         val androidDir = tempFolder.newFolder("android-projects")
-        val nestedAndroid = File(androidDir, "mobile/eta").apply { mkdirs() }
+        val nestedAndroid = File(androidDir, "mobile/cn").apply { mkdirs() }
 
         val baseContext = TerminalExecutionContext(
             linuxEnvironment = TerminalEnvironment.ALPINE,
@@ -68,7 +68,7 @@ class ProjectRunContextTest {
         val resolvedMount = ProjectWorkingDirResolver.resolve(mountedAndroidProject, baseContext)
         assertNotNull(resolvedMount)
         assertEquals(nestedAndroid.absolutePath, resolvedMount!!.androidCwd)
-        assertEquals("/workspace/mounts/code/mobile/eta", resolvedMount.linuxCwd)
+        assertEquals("/workspace/mounts/code/mobile/cn", resolvedMount.linuxCwd)
         assertEquals(nestedAndroid, resolvedMount.readableHostDir)
 
         val unmountedAndroidProject = Project(
@@ -82,7 +82,7 @@ class ProjectRunContextTest {
         assertEquals("/data/local/custom/app", resolvedUnmounted!!.androidCwd)
         assertNull(resolvedUnmounted.linuxCwd)
 
-        // Root + Chroot 模式下：/data/local/tmp/eta/<dir> 映射到 /workspace/<dir>，其他 /data/local/tmp 同路径映射。
+        // Root + Chroot 模式下：/data/local/tmp/cn/<dir> 映射到 /workspace/<dir>，其他 /data/local/tmp 同路径映射。
         val chrootRootfs = tempFolder.newFolder("chroot-rootfs")
         val chrootContext = TerminalExecutionContext(
             linuxEnvironment = TerminalEnvironment.ALPINE,
@@ -98,17 +98,17 @@ class ProjectRunContextTest {
         val resolvedChrootWs = ProjectWorkingDirResolver.resolve(chrootWorkspaceProject, chrootContext)
         assertNotNull(resolvedChrootWs)
         assertEquals("/workspace/daily-chat", resolvedChrootWs!!.linuxCwd)
-        assertEquals("/data/local/tmp/eta/daily-chat", resolvedChrootWs.androidCwd)
+        assertEquals("/data/local/tmp/cn/daily-chat", resolvedChrootWs.androidCwd)
 
         val chrootLocalProject = Project(
             id = "p-chroot-local",
             name = "Daily Chat Local",
             workingDirKind = ProjectWorkingDirKind.ANDROID,
-            workingDirPath = "/data/local/tmp/eta/daily-chat/",
+            workingDirPath = "/data/local/tmp/cn/daily-chat/",
         )
         val resolvedChrootLocal = ProjectWorkingDirResolver.resolve(chrootLocalProject, chrootContext)
         assertNotNull(resolvedChrootLocal)
-        assertEquals("/data/local/tmp/eta/daily-chat", resolvedChrootLocal!!.androidCwd)
+        assertEquals("/data/local/tmp/cn/daily-chat", resolvedChrootLocal!!.androidCwd)
         assertEquals("/workspace/daily-chat", resolvedChrootLocal.linuxCwd)
 
         val chrootTmpProject = Project(
@@ -125,12 +125,12 @@ class ProjectRunContextTest {
             id = "p-storage",
             name = "Shared Storage",
             workingDirKind = ProjectWorkingDirKind.ANDROID,
-            workingDirPath = "/storage/emulated/0/Projects/eta",
+            workingDirPath = "/storage/emulated/0/Projects/cn",
         )
         val resolvedStorage = ProjectWorkingDirResolver.resolve(storageProject, baseContext)
         assertNotNull(resolvedStorage)
-        assertEquals("/storage/emulated/0/Projects/eta", resolvedStorage!!.androidCwd)
-        assertEquals("/storage/emulated/0/Projects/eta", resolvedStorage.linuxCwd)
+        assertEquals("/storage/emulated/0/Projects/cn", resolvedStorage!!.androidCwd)
+        assertEquals("/storage/emulated/0/Projects/cn", resolvedStorage.linuxCwd)
     }
 
     @Test
@@ -152,7 +152,7 @@ class ProjectRunContextTest {
         )
         val resolvedWorkspace = ProjectWorkingDirResolver.resolve(workspaceProject, context)!!
         assertEquals("/workspace/app", resolvedWorkspace.linuxCwd)
-        assertEquals("/data/local/tmp/eta/app", resolvedWorkspace.androidCwd)
+        assertEquals("/data/local/tmp/cn/app", resolvedWorkspace.androidCwd)
         assertFalse(resolvedWorkspace.linuxPrivate)
 
         val mountProject = workspaceProject.copy(workingDirPath = "/workspace/mounts/code/repo")
@@ -166,7 +166,7 @@ class ProjectRunContextTest {
         assertTrue(resolvedHome.linuxPrivate)
         // rootfs 内部目录不作为 Android 默认 cwd，但会在项目说明中给出对应路径。
         val runContext = ProjectRunContext(homeProject, resolvedHome, guide = null)
-        assertEquals("/data/local/tmp/eta", runContext.applyTo(context).androidCwdFor("root"))
+        assertEquals("/data/local/tmp/cn", runContext.applyTo(context).androidCwdFor("root"))
         assertTrue(runContext.buildSystemGuidance().contains("Linux rootfs"))
 
         assertNull(ProjectRepository.normalizeLinuxPath("relative/path"))

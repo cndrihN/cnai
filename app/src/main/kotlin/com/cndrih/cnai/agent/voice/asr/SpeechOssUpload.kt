@@ -25,7 +25,7 @@ internal class SpeechOssUpload(
     context: Context,
     private val send: suspend (okhttp3.Request) -> Unit = { request -> SpeechHttp.read(request) { Unit } },
 ) {
-    private val preferences = context.applicationContext.getSharedPreferences("eta_speech_oss_cleanup", Context.MODE_PRIVATE)
+    private val preferences = context.applicationContext.getSharedPreferences("cn_speech_oss_cleanup", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     @Serializable
@@ -75,7 +75,7 @@ internal class SpeechOssUpload(
             }
         } catch (error: Exception) {
             if (error is CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) throw error
-            AndroidAgentLogger.warn("Eta speech OSS cleanup pending: type=${error.javaClass.simpleName}")
+            AndroidAgentLogger.warn("Cn speech OSS cleanup pending: type=${error.javaClass.simpleName}")
         }
     }
 
@@ -86,7 +86,7 @@ internal class SpeechOssUpload(
                 SpeechErrorCode.STORAGE,
                 AppStrings.get(
                     R.string.voice_i18n_oss_pending_cleanup_limit,
-                    "待清理录音较多，请检查 OSS 删除权限后重启 Eta",
+                    "待清理录音较多，请检查 OSS 删除权限后重启 Cn",
                 ),
             )
         }

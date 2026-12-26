@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-OLD_PACKAGE="io.github.mangi.eta"
+OLD_PACKAGE="io.github.mangi.cn"
 NEW_PACKAGE="com.cndrih.cnai"
 
 if [[ "${GITHUB_REF:-refs/heads/main}" != "refs/heads/main" ]]; then
@@ -14,7 +14,7 @@ git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
 # Move both Kotlin source roots before rewriting package declarations/imports.
 for source_root in app/src/main/kotlin app/src/test/kotlin app/src/androidTest/kotlin; do
-  old_root="${source_root}/io/github/mangi/eta"
+  old_root="${source_root}/io/github/mangi/cn"
   new_root="${source_root}/com/cndrih/cnai"
   if [[ -d "$old_root" ]]; then
     mkdir -p "$(dirname "$new_root")"

@@ -53,9 +53,9 @@ internal data class LinkedImageProviderOption(
 )
 
 internal object ImageGenSettingsRepository {
-    private const val PREFS_NAME = "eta_image_gen_secrets"
+    private const val PREFS_NAME = "cn_image_gen_secrets"
     private const val KEY_CREDENTIALS = "credentials"
-    private const val KEYSTORE_ALIAS = "eta_image_gen_credentials_v1"
+    private const val KEYSTORE_ALIAS = "cn_image_gen_credentials_v1"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun settingsFlow(): Flow<ImageGenSettings> = SettingsDataStore.imageGenSettingsFlow()

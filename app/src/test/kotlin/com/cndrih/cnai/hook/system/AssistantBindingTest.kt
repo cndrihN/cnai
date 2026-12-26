@@ -21,28 +21,28 @@ class AssistantBindingTest {
     }
 
     @Test
-    fun `Gemini and Eta use their own packages and components`() {
+    fun `Gemini and Cn use their own packages and components`() {
         val gemini = requireNotNull(assistantBindingFor(PowerAssistantTarget.GEMINI))
-        val eta = requireNotNull(assistantBindingFor(PowerAssistantTarget.ETA))
+        val cn = requireNotNull(assistantBindingFor(PowerAssistantTarget.CN))
 
         assertEquals(ModuleConfig.GOOGLE_PACKAGE, gemini.packageName)
         assertEquals(ModuleConfig.GOOGLE_ASSISTANT_COMPONENT, gemini.componentName)
-        assertEquals(ModuleConfig.ETA_PACKAGE, eta.packageName)
-        assertEquals(ModuleConfig.ETA_VOICE_INTERACTION_COMPONENT, eta.componentName)
+        assertEquals(ModuleConfig.CN_PACKAGE, cn.packageName)
+        assertEquals(ModuleConfig.CN_VOICE_INTERACTION_COMPONENT, cn.componentName)
         assertEquals(
-            "com.cndrih.cnai/.agent.voice.EtaVoiceInteractionService",
-            eta.shortComponentName,
+            "com.cndrih.cnai/.agent.voice.CnVoiceInteractionService",
+            cn.shortComponentName,
         )
         assertEquals(ModuleConfig.GOOGLE_ASSISTANT_COMPONENT, gemini.shortComponentName)
         assertTrue(
             isSameComponentName(
-                eta.componentName,
-                "com.cndrih.cnai/.agent.voice.EtaVoiceInteractionService",
+                cn.componentName,
+                "com.cndrih.cnai/.agent.voice.CnVoiceInteractionService",
             ),
         )
         assertFalse(
             isSameComponentName(
-                eta.componentName,
+                cn.componentName,
                 gemini.componentName,
             ),
         )
@@ -68,7 +68,7 @@ class AssistantBindingTest {
             isAssistantConfigurationCurrent(
                 autoConfigEnabled = true,
                 expectedTarget = PowerAssistantTarget.GEMINI,
-                currentTarget = PowerAssistantTarget.ETA,
+                currentTarget = PowerAssistantTarget.CN,
             ),
         )
     }
@@ -81,7 +81,7 @@ class AssistantBindingTest {
         )
         assertEquals(
             AssistantSelectionAction.CONFIGURE_MANAGED,
-            assistantSelectionAction(true, PowerAssistantTarget.ETA),
+            assistantSelectionAction(true, PowerAssistantTarget.CN),
         )
         assertEquals(
             AssistantSelectionAction.NONE,
@@ -113,10 +113,10 @@ class AssistantBindingTest {
     @Test
     fun `assistant setting guard rewrites only xiaoai overwrites while auto config is enabled`() {
         assertEquals(
-            "com.cndrih.cnai/.agent.voice.EtaVoiceInteractionService",
+            "com.cndrih.cnai/.agent.voice.CnVoiceInteractionService",
             rewriteManagedAssistantSettingIfOverwritten(
                 autoConfigEnabled = true,
-                target = PowerAssistantTarget.ETA,
+                target = PowerAssistantTarget.CN,
                 key = ModuleConfig.SECURE_VOICE_INTERACTION_SERVICE,
                 value = "com.miui.voiceassist/com.xiaomi.voiceassistant.AssistInteractionService",
             ),
@@ -124,7 +124,7 @@ class AssistantBindingTest {
         assertNull(
             rewriteManagedAssistantSettingIfOverwritten(
                 autoConfigEnabled = false,
-                target = PowerAssistantTarget.ETA,
+                target = PowerAssistantTarget.CN,
                 key = ModuleConfig.SECURE_VOICE_INTERACTION_SERVICE,
                 value = "com.miui.voiceassist/com.xiaomi.voiceassistant.AssistInteractionService",
             ),
@@ -140,7 +140,7 @@ class AssistantBindingTest {
         assertNull(
             rewriteManagedAssistantSettingIfOverwritten(
                 autoConfigEnabled = true,
-                target = PowerAssistantTarget.ETA,
+                target = PowerAssistantTarget.CN,
                 key = ModuleConfig.SECURE_VOICE_INTERACTION_SERVICE,
                 value = "com.google.android.googlequicksearchbox/com.google.android.voiceinteraction.GsaVoiceInteractionService",
             ),
@@ -148,9 +148,9 @@ class AssistantBindingTest {
         assertNull(
             rewriteManagedAssistantSettingIfOverwritten(
                 autoConfigEnabled = true,
-                target = PowerAssistantTarget.ETA,
+                target = PowerAssistantTarget.CN,
                 key = ModuleConfig.SECURE_VOICE_INTERACTION_SERVICE,
-                value = "com.cndrih.cnai/.agent.voice.EtaVoiceInteractionService",
+                value = "com.cndrih.cnai/.agent.voice.CnVoiceInteractionService",
             ),
         )
     }

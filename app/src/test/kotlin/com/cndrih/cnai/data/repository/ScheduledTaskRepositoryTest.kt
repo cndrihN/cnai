@@ -1,7 +1,7 @@
 package com.cndrih.cnai.data.repository
 
 import android.content.Context
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.model.ScheduledTask
 import com.cndrih.cnai.data.model.ScheduledTaskDeliveryMode
 import com.cndrih.cnai.data.model.ScheduledTaskRun
@@ -34,14 +34,14 @@ class ScheduledTaskRepositoryTest {
 
     @Before
     fun setUp() {
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
         context = RuntimeEnvironment.getApplication()
         ScheduledTaskRepository.init(context)
     }
 
     @After
     fun tearDown() {
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
     }
 
     @Test

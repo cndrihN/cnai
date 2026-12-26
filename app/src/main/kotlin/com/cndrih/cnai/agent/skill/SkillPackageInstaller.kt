@@ -44,7 +44,7 @@ class SkillPackageInstaller internal constructor(
                 "Skills 目录必须有父目录",
             )
         },
-        ".eta-skill-installer",
+        ".cn-skill-installer",
     )
 
     fun installLocalZip(

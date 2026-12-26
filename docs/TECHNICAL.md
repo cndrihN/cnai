@@ -39,7 +39,7 @@ Release 裁剪以 `app/proguard-rules.pro` 为唯一可执行事实来源，规�
 
 Manifest 注册 `VoiceInteractionService`、与浮窗同进程的 `VoiceInteractionSessionService`、全屏 `TYPE_APPLICATION_OVERLAY` 助理浮窗以及 Android 助理角色资格要求的 `RecognitionService`。设置页单行展示当前默认数字助理（`CNAI`、其他默认助理应用或未设置），点击直接打开系统数字助理选择页供用户切换；浮窗使用已授予的麦克风权限；未授权时提供应用权限设置入口并保留键盘输入。
 
-`VoiceInteractionSession` 承接系统入口及系统提供的 Assist 数据，关闭自身 UI；`EtaAssistantOverlayService` 持有全屏窗口、语音序列动画、语音输入和键盘输入。窗口通过 `setFitInsetsTypes(0)` 绘制到状态栏、导航栏与显示开孔后方，可交互内容再通过状态栏、导航栏与 IME Insets 保持可触达，避免给根容器增加 Insets 后截断 edge-to-edge 背景。用户提交的文本交给 `AgentRuntimeClient`；请求、流式结果、前台工具收起、取消与归档沿用既有 Runtime 协议。前台工具执行前，CNAI 自有入口在主线程定向移除窗口并通知系统会话 `hide()`，Runtime 等待该 View 真正 detach 后才继续；外部助手入口仍使用返回动作和目标包窗口确认。唤醒时已获麦克风权限且启用语音识别就启动一次云端语音识别，最终识别结果直接提交；流式预览只显示在输入区。失败时按凭据、网络、服务或麦克风原因提示并提供语音设置入口与键盘输入。切换键盘、关闭、再次唤醒和前台工具收起都会终止录音并隔离迟到结果。
+`VoiceInteractionSession` 承接系统入口及系统提供的 Assist 数据，关闭自身 UI；`CnAssistantOverlayService` 持有全屏窗口、语音序列动画、语音输入和键盘输入。窗口通过 `setFitInsetsTypes(0)` 绘制到状态栏、导航栏与显示开孔后方，可交互内容再通过状态栏、导航栏与 IME Insets 保持可触达，避免给根容器增加 Insets 后截断 edge-to-edge 背景。用户提交的文本交给 `AgentRuntimeClient`；请求、流式结果、前台工具收起、取消与归档沿用既有 Runtime 协议。前台工具执行前，CNAI 自有入口在主线程定向移除窗口并通知系统会话 `hide()`，Runtime 等待该 View 真正 detach 后才继续；外部助手入口仍使用返回动作和目标包窗口确认。唤醒时已获麦克风权限且启用语音识别就启动一次云端语音识别，最终识别结果直接提交；流式预览只显示在输入区。失败时按凭据、网络、服务或麦克风原因提示并提供语音设置入口与键盘输入。切换键盘、关闭、再次唤醒和前台工具收起都会终止录音并隔离迟到结果。
 
 `:voice` 与 `:recognition` 进程只初始化本地偏好，不预热数据库、Skills 或 Xposed UI 服务。`RecognitionService` 仅保留 Android 数字助理角色资格所需声明，不由当前浮窗调用；HyperOS 按键适配不在当前实现范围内。
 
@@ -54,7 +54,7 @@ GUI、Root、数字助理与内置浏览器的模型截图保持原尺寸与像�
 - **电源键接管**：Hook `PhoneWindowManagerExtImpl$OplusSpeechHandler.handleMessage()` 处理系统分发给系统默认助理的唤醒消息（`what == 0x3F3`）。目标为系统默认助理时直接执行原方法；目标为 Gemini 或 CNAI 时才拦截并分发到对应入口。
 - **兼容配置**：三态目标写入字符串键；键不存在或值非法时读取旧 `POWER_KEY_TAKEOVER` 布尔协议，`true` 继续表示 Gemini，`false` 表示系统默认助理。新安装默认保持系统默认，旧用户不会因新增 CNAI 被改写目标。
 - **数字助理配置修复**：独立自动设置开关开启后，开机、解锁、切用户、设置页切换目标及启动失败恢复时，通过 `AssistantManager` 串行校正当前 Gemini/CNAI 目标的 `android.app.role.ASSISTANT` 与 secure settings。切换托管目标时会先直接写入目标组件的 secure settings 让系统 `SettingsObserver` 立即完成服务切换（不再先置空或双重强制重建），再异步补齐 `RoleManager`；并发切换通过 `AssistantConfigurationCoordinator` 合并为 latest-wins，避免快速连切丢失最后一次变更。系统默认模式清空托管绑定，开关关闭时不写系统配置；校验缓存及异步回调同时核对用户与目标，旧目标任务不会继续覆盖新选择。
-- **唤起逻辑优化**：Gemini 恢复原有 `VoiceInteractionManagerService`、`ACTION_ASSIST`、`ACTION_VOICE_COMMAND` 顺序；CNAI 优先使用活动 `voiceinteraction` 会话，再在已经配置为默认助理时尝试同包 `ACTION_ASSIST` 桥（服务绑定窗口期由 `EtaVoiceAssistActivity` 回退直接拉起浮窗）。所有路径失败后立即执行系统原逻辑，不阻塞系统回调。
+- **唤起逻辑优化**：Gemini 恢复原有 `VoiceInteractionManagerService`、`ACTION_ASSIST`、`ACTION_VOICE_COMMAND` 顺序；CNAI 优先使用活动 `voiceinteraction` 会话，再在已经配置为默认助理时尝试同包 `ACTION_ASSIST` 桥（服务绑定窗口期由 `CnVoiceAssistActivity` 回退直接拉起浮窗）。所有路径失败后立即执行系统原逻辑，不阻塞系统回调。
 - **一圈即搜支持**：强制启用 `ContextualSearchManagerService`，将包名指向 Google App，并放行 `SystemUI` 与 ColorDirectService 的调用权限。作为一圈即搜的底层依赖始终执行，不可关闭。
 - **无障碍保护**：复用已验证的 `SystemServer.startOtherServices(TimingsTraceAndSlog)` 生命周期点，在系统服务启动完成后接入事件驱动保护。后台工作复用 Android `BackgroundThread`，不开模块线程、不轮询；开关默认关闭，开启请求需同时通过 signature 权限、真实发送 UID、服务声明与 APK signer 钉扎校验。保护只维护 owner 用户中的 CNAI 组件和总开关，保留其他服务；断连时通过仅允许 `system` UID 调用的健康 Provider 确认，并对 CNAI 做带次数上限和冷却的定向重绑。
 
@@ -71,13 +71,13 @@ GUI 工具执行前仍会确认真实服务连接。保护未开启、system 作
 若 App 控制入口不可用，可用 ADB 停止保护后再从系统设置关闭服务：
 
 ```bash
-adb shell settings put global eta_accessibility_protection_enabled 0
+adb shell settings put global cn_accessibility_protection_enabled 0
 ```
 
 删除该设置会恢复默认关闭状态。开发阶段主动更换签名且确认 APK 来源可信时，还需清除旧 signer 钉扎值：
 
 ```bash
-adb shell settings delete global eta_app_signer_sha256
+adb shell settings delete global cn_app_signer_sha256
 ```
 
 ## SystemUI
@@ -118,10 +118,10 @@ Linux 环境页按当前环境、环境配置、文件与目录、扩展工具�
 
 设置与管理页面统一使用 `ScaffoldPage` / `PageScaffold`、`GlassTopAppBar`、Miuix `miuix-preference` 与 `miuix-glass` 弹层及组件。具体组件选择、分组规则和插槽合同见 [设置与管理组件](UI_COMPONENTS.md)。
 
-外观配置保存在现有 `eta_settings` DataStore。主题根解析跟随系统、浅色和深色，并同步系统栏和 Markdown 颜色，支持 Monet 色彩风格（含 `CMF`）、强调色与纯黑背景。顶栏在设备支持 `RuntimeShader` 时直接使用 OS4 `GlassTopAppBar` 渐进模糊（`progressiveBlur = true`），不支持时回落为纯色底；聊天输入胶囊以 `glassPanel` 配合底部连续垂直渐隐悬浮于消息流上方。聊天顶栏高度固定，聊天内容不接入壳层的折叠顶栏滚动连接，双向滚动由消息列表处理。页面滚动使用 Miuix 越界回弹和边界触感反馈，横屏安全区由 display cutout 与导航栏 Insets 共同约束。
+外观配置保存在现有 `cn_settings` DataStore。主题根解析跟随系统、浅色和深色，并同步系统栏和 Markdown 颜色，支持 Monet 色彩风格（含 `CMF`）、强调色与纯黑背景。顶栏在设备支持 `RuntimeShader` 时直接使用 OS4 `GlassTopAppBar` 渐进模糊（`progressiveBlur = true`），不支持时回落为纯色底；聊天输入胶囊以 `glassPanel` 配合底部连续垂直渐隐悬浮于消息流上方。聊天顶栏高度固定，聊天内容不接入壳层的折叠顶栏滚动连接，双向滚动由消息列表处理。页面滚动使用 Miuix 越界回弹和边界触感反馈，横屏安全区由 display cutout 与导航栏 Insets 共同约束。
 
 - **CNAI Runtime 配置**：默认思考、网页浏览、设备直达、敏感信息读取、敏感设备操作和终端/文件工具保存在 App 私有配置中，不依赖 LSPosed。Runtime 在请求开始和每次工具执行前读取当前值；升级时会兼容迁移已有 RemotePreferences 值。
-- **Hook 配置**：`EtaApp` 在 `Application.onCreate` 注册 `XposedServiceHelper`，框架通过 `XposedProvider` 推送 binder 后拿到 `XposedService`。系统助手接管和一圈即搜等 Hook 开关通过 `XposedService.getRemotePreferences()` 写入 LSPosed 数据库；服务未连接时这些开关保持不可修改。
+- **Hook 配置**：`CnApp` 在 `Application.onCreate` 注册 `XposedServiceHelper`，框架通过 `XposedProvider` 推送 binder 后拿到 `XposedService`。系统助手接管和一圈即搜等 Hook 开关通过 `XposedService.getRemotePreferences()` 写入 LSPosed 数据库；服务未连接时这些开关保持不可修改。
 - **Hook 进程**：`ModuleMain.onModuleLoaded` 调用 `XposedInterface.getRemotePreferences()` 缓存只读 `SharedPreferences` 到 `Prefs`。各 Hook 拦截回调入口直接读 `Prefs.isEnabled(key)`，关闭则走原逻辑；因此正常使用时，配置切换后的下一次相关触发表现为实时生效。这里的实时生效来自 Hook 入口读取当前配置，不是 libxposed API 102 的 hot reload 特性。
 - **延迟任务复查**：已排队的后台默认助理修复任务会在执行前再次检查对应开关与目标，避免用户在任务排队期间关闭开关或切换目标后被旧任务绕过。
 
@@ -165,11 +165,11 @@ CNAI 不对浏览器请求执行额外的 URL、DNS、IP、主机数量、请求
 
 终端按用途分为三个环境：
 
-- `android` 是原生 Android Shell，负责系统、应用、日志、Magisk 和设备文件操作。Root 会话会自动发现 Magisk、KernelSU 或 APatch 提供的 BusyBox，并以 standalone `ash` 补齐不在系统 PATH 中的 applet。交互式控制台例外：BusyBox 1.35–1.36 的 ash 在提示符处收到窗口尺寸变化信号会另起一行新提示符，命中这些版本时控制台改用系统 `sh`，并把 BusyBox applet 链接（`/data/local/tmp/eta/.busybox`）追加到 PATH 末尾。
+- `android` 是原生 Android Shell，负责系统、应用、日志、Magisk 和设备文件操作。Root 会话会自动发现 Magisk、KernelSU 或 APatch 提供的 BusyBox，并以 standalone `ash` 补齐不在系统 PATH 中的 applet。交互式控制台例外：BusyBox 1.35–1.36 的 ash 在提示符处收到窗口尺寸变化信号会另起一行新提示符，命中这些版本时控制台改用系统 `sh`，并把 BusyBox applet 链接（`/data/local/tmp/cn/.busybox`）追加到 PATH 末尾。
 - Linux 用户态在 Alpine musl 与 Debian Trixie glibc 中二选一，选择持久化后由模型工具、块式终端和控制台共同使用；模型可见协议统一为 `environment=linux`。基础 rootfs 与基础工具分步安装，基础工具集不包含 Python 或 Node.js；Python profile 只安装 uv，再由 uv 全局安装最新正式版 Python，Node.js profile 安装当前可用的最新正式版。SSH 使用发行版最新稳定包，APK 分析在两个发行版中均可单独安装。App 侧只读取安装器写入的完成标记，不再从非 Root 进程重复检查 rootfs 内的符号链接、二进制或执行权限。CNAI 通过独立 mount namespace + Root chroot 运行所选环境；Linux 默认在映射到 CNAI Android 工作目录的 `/workspace` 中执行，共享存储位于 `/sdcard`。它不是安全沙箱，也不会取代 Android 环境。
 - 中国大陆网络下，Alpine APK 只尝试阿里云与官方 CDN；Debian 主仓库只尝试清华 TUNA 与 Debian 官方源，安全更新固定使用 Debian 官方源。成功的源会写回 rootfs 供后续 profile 和工具安装复用；APT 同时关闭易触发连接重置的 HTTP pipelining 并启用重试。GitHub 制品只尝试一个固定 HTTPS 下载入口，再回到官方地址，所有 rootfs/制品仍必须通过固定大小和 SHA-256 校验。
 
-首页溢出菜单的「打开终端」是供用户手动操作的终端。随包 PTY 组件可执行时默认进入控制台模式，否则使用块式终端，状态栏可在两者间切换。控制台由 `libeta_pty.so` 为 shell 分配伪终端，Root 与普通身份共用同一组件，TERM 宣告为 xterm-256color；stdin 按帧区分终端字节与窗口尺寸，网格随横竖屏和软键盘变化停稳后同步尺寸，程序收到 SIGWINCH 后重绘。输出字节流由 VT 子集屏幕缓冲区维护成字符网格：支持 SGR 颜色与样式（含反显）、光标定位、行/屏擦除、滚动区、REP、备用屏幕、DEC 线框字符集、宽字符与组合字符占格，跨块到达的 UTF-8 与转义序列会续接，OSC/DCS 等字符串不显示；光标位置、设备属性、模式状态、窗口尺寸与默认前景/背景色（OSC 10/11，取当前主题色）查询由缓冲区应答并回写 stdin，滚动历史有界保留。屏幕缓冲区向界面发布按版本缓存的不可变行快照，程序原地重写的行也会重绘；会话启动期间的尺寸变化只记录、就绪后同步一次，不会另起会话。网格使用随包的 JetBrains Mono 并按单元格绘制，字形固定落在所在列，CJK 等回退字形按占格居中或横向压缩，不会导致错位。网格区域直接与输入法建立连接，组字内容在光标处预览、上屏后才发送，空编辑器的退格与硬件键盘按键按 xterm 编码；方向键随程序的光标键模式切换 CSI/SS3，粘贴在程序开启括号粘贴时自动包裹。键条提供 Esc、Tab、Ctrl/Alt（轻点作用一次、长按锁定）、可长按连发的方向键、回车、Home/End、翻页、常用符号、粘贴与键盘显隐。两种模式各自支持多会话并存（上限各 6 个），状态栏的会话列表统一提供新建、切换、重启与关闭；切换环境与离开页面都不回收存活会话，会话由 ViewModel 持有到手动关闭或进程死亡。两种模式的会话启动时都显式加载 `/etc/profile` 与 `~/.profile`，安装器写入 PATH 的用户 CLI 可直接运行。
+首页溢出菜单的「打开终端」是供用户手动操作的终端。随包 PTY 组件可执行时默认进入控制台模式，否则使用块式终端，状态栏可在两者间切换。控制台由 `libcn_pty.so` 为 shell 分配伪终端，Root 与普通身份共用同一组件，TERM 宣告为 xterm-256color；stdin 按帧区分终端字节与窗口尺寸，网格随横竖屏和软键盘变化停稳后同步尺寸，程序收到 SIGWINCH 后重绘。输出字节流由 VT 子集屏幕缓冲区维护成字符网格：支持 SGR 颜色与样式（含反显）、光标定位、行/屏擦除、滚动区、REP、备用屏幕、DEC 线框字符集、宽字符与组合字符占格，跨块到达的 UTF-8 与转义序列会续接，OSC/DCS 等字符串不显示；光标位置、设备属性、模式状态、窗口尺寸与默认前景/背景色（OSC 10/11，取当前主题色）查询由缓冲区应答并回写 stdin，滚动历史有界保留。屏幕缓冲区向界面发布按版本缓存的不可变行快照，程序原地重写的行也会重绘；会话启动期间的尺寸变化只记录、就绪后同步一次，不会另起会话。网格使用随包的 JetBrains Mono 并按单元格绘制，字形固定落在所在列，CJK 等回退字形按占格居中或横向压缩，不会导致错位。网格区域直接与输入法建立连接，组字内容在光标处预览、上屏后才发送，空编辑器的退格与硬件键盘按键按 xterm 编码；方向键随程序的光标键模式切换 CSI/SS3，粘贴在程序开启括号粘贴时自动包裹。键条提供 Esc、Tab、Ctrl/Alt（轻点作用一次、长按锁定）、可长按连发的方向键、回车、Home/End、翻页、常用符号、粘贴与键盘显隐。两种模式各自支持多会话并存（上限各 6 个），状态栏的会话列表统一提供新建、切换、重启与关闭；切换环境与离开页面都不回收存活会话，会话由 ViewModel 持有到手动关闭或进程死亡。两种模式的会话启动时都显式加载 `/etc/profile` 与 `~/.profile`，安装器写入 PATH 的用户 CLI 可直接运行。
 
 块式终端按命令、输出和退出码组织，只在 Android 与当前选中的 Linux 发行版之间切换。它使用独立的常驻 shell 会话，与 Agent 工具调用的会话互不共享；离开页面后运行中的命令继续在后台执行，回到页面可接着查看输出，后台会话的输出继续累积、切回即可看到。输出中的 ANSI SGR 序列渲染为颜色与字重/斜体/下划线，`\r` 按行覆盖处理（进度条只保留最终状态），其余控制序列丢弃；复制与日志场景使用剥离转义后的纯文本。命令运行期间输入框保持可用，内容写入会话 stdin——状态行协议把退出码标记与命令合并在同一逻辑行内由 shell 自己输出，交互式命令（REPL、`read` 等）读取 stdin 时不会吃掉标记。
 

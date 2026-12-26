@@ -19,13 +19,13 @@ class NotificationHistoryRepositoryTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        context.deleteDatabase("eta_notification_history.db")
+        context.deleteDatabase("cn_notification_history.db")
         repository = NotificationHistoryRepository(context)
     }
 
     @After
     fun tearDown() {
-        context.deleteDatabase("eta_notification_history.db")
+        context.deleteDatabase("cn_notification_history.db")
     }
 
     @Test

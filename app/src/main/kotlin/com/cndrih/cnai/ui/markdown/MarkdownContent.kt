@@ -59,7 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cndrih.cnai.R
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.components.StatusSuccess
 import com.cndrih.cnai.ui.components.StatusWarning
 import kotlinx.coroutines.delay
@@ -304,7 +304,7 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
             Text(
                 text = block.language ?: stringResource(R.string.markdown_code_block),
                 style = MiuixTheme.textStyles.footnote2.copy(
-                    fontFamily = if (block.language != null) EtaMonospace else null,
+                    fontFamily = if (block.language != null) CnMonospace else null,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                 ),

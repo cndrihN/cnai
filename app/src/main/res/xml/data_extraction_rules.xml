@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="eta_speech_secrets.xml" />
-        <exclude domain="sharedpref" path="eta_speech_oss_cleanup.xml" />
+        <exclude domain="sharedpref" path="cn_speech_secrets.xml" />
+        <exclude domain="sharedpref" path="cn_speech_oss_cleanup.xml" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="eta_speech_secrets.xml" />
-        <exclude domain="sharedpref" path="eta_speech_oss_cleanup.xml" />
+        <exclude domain="sharedpref" path="cn_speech_secrets.xml" />
+        <exclude domain="sharedpref" path="cn_speech_oss_cleanup.xml" />
     </device-transfer>
 </data-extraction-rules>

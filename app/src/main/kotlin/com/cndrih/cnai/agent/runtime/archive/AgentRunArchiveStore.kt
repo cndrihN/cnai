@@ -4,7 +4,7 @@ import android.content.Context
 import com.cndrih.cnai.agent.model.AgentContextSnapshot
 import com.cndrih.cnai.agent.model.AgentConversationCodec
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.RuntimeArchiveEventEntity
 import com.cndrih.cnai.data.db.RuntimeArchiveRunEntity
 import com.cndrih.cnai.data.db.RuntimeArchiveRunWithEvents
@@ -42,7 +42,7 @@ internal object AgentRunArchiveStore {
     fun add(context: Context, run: ArchivedRun) {
         val appContext = context.applicationContext
         runBlocking(Dispatchers.IO) {
-            val dao = EtaDatabase.get(appContext).runtimeRunDao()
+            val dao = CnDatabase.get(appContext).runtimeRunDao()
             val compacted = run.copy(events = compactEvents(run.events))
             val archiveRunId = compacted.archiveRunId
             dao.replaceArchivedRun(
@@ -55,7 +55,7 @@ internal object AgentRunArchiveStore {
     fun list(context: Context): List<ArchivedRun> {
         val appContext = context.applicationContext
         return runBlocking(Dispatchers.IO) {
-            EtaDatabase.get(appContext).runtimeRunDao().archivedRuns()
+            CnDatabase.get(appContext).runtimeRunDao().archivedRuns()
                 .mapNotNull { it.toDomain() }
         }
     }
@@ -64,7 +64,7 @@ internal object AgentRunArchiveStore {
         if (runId.isBlank()) return
         val appContext = context.applicationContext
         runBlocking(Dispatchers.IO) {
-            EtaDatabase.get(appContext)
+            CnDatabase.get(appContext)
                 .runtimeRunDao()
                 .deleteArchivedRun(runId)
         }

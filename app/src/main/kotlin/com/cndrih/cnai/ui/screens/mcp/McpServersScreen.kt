@@ -37,7 +37,7 @@ import com.cndrih.cnai.agent.mcp.McpOAuthClientOverrides
 import com.cndrih.cnai.agent.mcp.McpOAuthManager
 import com.cndrih.cnai.agent.mcp.McpRunSnapshot
 import com.cndrih.cnai.agent.mcp.McpServerManager
-import com.cndrih.cnai.agent.mcp.server.EtaMcpServerHost
+import com.cndrih.cnai.agent.mcp.server.CnMcpServerHost
 import com.cndrih.cnai.agent.mcp.validateMcpEndpoint
 import com.cndrih.cnai.agent.runtime.AgentRunCancelledException
 import com.cndrih.cnai.agent.runtime.AgentRunController
@@ -387,7 +387,7 @@ internal fun McpServersScreen(
         },
     ) {
         item(key = "host") {
-            val hostStatus by EtaMcpServerHost.status.collectAsStateWithLifecycle()
+            val hostStatus by CnMcpServerHost.status.collectAsStateWithLifecycle()
             SmallTitle(stringResource(R.string.mcp_group_local_service))
             Card(
                 modifier = Modifier

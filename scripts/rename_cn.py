@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Migrate project-owned legacy Eta identifiers to the CN naming scheme."""
+"""Migrate project-owned legacy Cn identifiers to the CN naming scheme."""
 
 from __future__ import annotations
 

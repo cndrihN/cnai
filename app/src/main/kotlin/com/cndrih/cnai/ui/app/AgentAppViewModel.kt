@@ -61,7 +61,7 @@ internal class AgentAppViewModel(
     }
 
     companion object {
-        internal const val KEY_SESSION_STATE = "eta_conversation_session_state"
+        internal const val KEY_SESSION_STATE = "cn_conversation_session_state"
         internal const val KEY_SELECTED_CONVERSATION_ID = "selected_conversation_id"
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {

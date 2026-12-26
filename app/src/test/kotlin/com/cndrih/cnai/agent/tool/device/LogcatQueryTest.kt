@@ -11,15 +11,15 @@ class LogcatQueryTest {
     @Test
     fun filtersWithinSampleAndReportsOmittedMatches() {
         val logText = listOf(
-            "1791187200.000 42 43 I EtaTag: before boundary",
-            "1791187201.000 42 43 W EtaTag: matching one",
-            "1791187202.000 42 43 E EtaTag: matching two",
-            "1791187203.000 99 99 E EtaTag: other pid",
+            "1791187200.000 42 43 I CnTag: before boundary",
+            "1791187201.000 42 43 W CnTag: matching one",
+            "1791187202.000 42 43 E CnTag: matching two",
+            "1791187203.000 99 99 E CnTag: other pid",
             "1791187204.000 42 43 E Other: other tag",
         ).joinToString("\n")
         var command = ""
         val result = LogcatQuery { command = it; output(logText) }.execute(JSONObject()
-            .put("pid", 42).put("tag", "EtaTag").put("level", "W")
+            .put("pid", 42).put("tag", "CnTag").put("level", "W")
             .put("since", "2026-10-05T08:00:01Z").put("max_lines", 1).put("scan_lines", 5))
         assertTrue(result.getBoolean("ok"))
         assertEquals(2, result.getInt("matched_lines"))
@@ -29,13 +29,13 @@ class LogcatQueryTest {
         assertFalse(result.getBoolean("complete_within_scan"))
         assertFalse(result.getBoolean("history_complete"))
         assertTrue(command.contains("--pid=42"))
-        assertTrue(command.contains("'EtaTag:W' '*:S'"))
+        assertTrue(command.contains("'CnTag:W' '*:S'"))
         assertEquals("device", result.getString("scope"))
     }
 
     @Test
     fun noMatchesNeverClaimsCompleteDeviceHistory() {
-        val result = LogcatQuery { output("1791187200.000 42 43 I EtaTag: unrelated") }
+        val result = LogcatQuery { output("1791187200.000 42 43 I CnTag: unrelated") }
             .execute(JSONObject().put("query", "absent").put("scan_lines", 1))
         assertEquals(0, result.getInt("count"))
         assertTrue(result.getBoolean("scan_limited"))
@@ -45,7 +45,7 @@ class LogcatQueryTest {
 
     @Test
     fun malformedOutputAndClippedTextAreVisibleInCompleteness() {
-        val result = LogcatQuery { output("unparsed record\n1791187200.000 42 43 I EtaTag: ${"x".repeat(6000)}") }
+        val result = LogcatQuery { output("unparsed record\n1791187200.000 42 43 I CnTag: ${"x".repeat(6000)}") }
             .execute(JSONObject())
         assertEquals(1, result.getInt("unparsed_lines"))
         assertEquals(1, result.getInt("clipped_lines"))

@@ -21,7 +21,7 @@ internal object McpServerConfirmation {
 
     private enum class Decision { ALLOW, DENY, ALLOW_TIER }
 
-    private const val CHANNEL = "eta_mcp_confirm"
+    private const val CHANNEL = "cn_mcp_confirm"
     private const val TIMEOUT_SECONDS = 30L
     private const val TIER_GRANT_MS = 10 * 60 * 1000L
     private const val NOTIFICATION_ID_BASE = 21_000
@@ -126,7 +126,7 @@ internal class McpServerActionReceiver : BroadcastReceiver() {
                 intent.getIntExtra(McpServerConfirmation.EXTRA_REQUEST_ID, -1),
                 intent.getStringExtra(McpServerConfirmation.EXTRA_DECISION),
             )
-            EtaMcpServerHost.ACTION_STOP -> EtaMcpServerHost.disable(context)
+            CnMcpServerHost.ACTION_STOP -> CnMcpServerHost.disable(context)
         }
     }
 }

@@ -52,7 +52,7 @@ internal object RaTeXMathLayoutEngine : MathLayoutEngine {
         } catch (error: LinkageError) {
             if (nativeUnavailable.compareAndSet(false, true)) {
                 AndroidAgentLogger.warn(
-                    "Eta markdown math native engine unavailable: type=${error.safeLogType()}"
+                    "Cn markdown math native engine unavailable: type=${error.safeLogType()}"
                 )
             }
             null

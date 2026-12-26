@@ -61,10 +61,10 @@ class AgentRuntimeRequestConfigResolverTest {
     }
 
     @Test
-    fun etaVoiceRequestUsesRuntimeConfigAndUpdatesArchiveMetadata() {
+    fun cnVoiceRequestUsesRuntimeConfigAndUpdatesArchiveMetadata() {
         val runtimeConfig = modelConfig("runtime-key", ReasoningEffort.HIGH)
         val request = request(
-            source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
+            source = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
             config = modelConfig("entry-key", ReasoningEffort.OFF),
         )
 
@@ -79,14 +79,14 @@ class AgentRuntimeRequestConfigResolverTest {
     }
 
     @Test
-    fun etaVoiceRequestKeepsEntryToolSwitchesWhileTakingRuntimeModel() {
+    fun cnVoiceRequestKeepsEntryToolSwitchesWhileTakingRuntimeModel() {
         val entry = modelConfig("entry-key", ReasoningEffort.OFF).copy(
             terminalTools = true,
             deviceSensitiveReadTools = true,
             deviceSensitiveActionTools = true,
             browserTools = false,
         )
-        val request = request(source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE, config = entry)
+        val request = request(source = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE, config = entry)
 
         val resolved = AgentRuntimeRequestConfigResolver.applyRuntimeConfig(
             request,

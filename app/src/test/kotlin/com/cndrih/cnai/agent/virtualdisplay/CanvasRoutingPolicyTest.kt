@@ -36,7 +36,7 @@ class CanvasRoutingPolicyTest {
     }
 
     @Test
-    fun systemUiAndEtaOwnPackageAlwaysStayOnMainDisplay() {
+    fun systemUiAndCnOwnPackageAlwaysStayOnMainDisplay() {
         listOf(
             "com.cndrih.cnai",
             "com.android.systemui",

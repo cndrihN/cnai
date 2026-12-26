@@ -10,7 +10,7 @@ import com.cndrih.cnai.agent.terminal.TerminalPrivateStorage
 /** 两个 Linux rootfs 共用的磁盘布局和就绪判定。 */
 internal object LinuxEnvironmentPaths {
     const val READY_MARKER = ".cnai-environment-ready"
-    const val LEGACY_READY_MARKER = ".eta-environment-ready"
+    const val LEGACY_READY_MARKER = ".cn-environment-ready"
     val READY_MARKERS: List<String> = listOf(
         READY_MARKER,
         LEGACY_READY_MARKER,

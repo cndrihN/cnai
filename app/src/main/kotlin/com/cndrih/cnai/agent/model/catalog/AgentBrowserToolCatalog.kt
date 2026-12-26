@@ -8,7 +8,7 @@ internal object AgentBrowserToolCatalog {
         tools.put(
             AgentToolSchema.function(
                 name = "browser_use",
-                description = "操作 Eta 共享的内置 Agent 浏览器，不会切换到外部浏览器。默认使用桌面视口（1280×800）；一次调用只执行一个 action；通常先 navigate，再用 snapshot 获取紧凑交互语义树与短 ref（e1/f1:e1）进行 click/fill/select_option/set_checked，或用 get_readable 提取正文；遇到复杂视觉界面可调用 screenshot(annotate=true) 叠加编号标注，需要手机端排版时可用 set_viewport_mode(mode=\"mobile\") 切换。需要把 URI 显式交给外部应用时使用 open_uri。",
+                description = "操作 Cn 共享的内置 Agent 浏览器，不会切换到外部浏览器。默认使用桌面视口（1280×800）；一次调用只执行一个 action；通常先 navigate，再用 snapshot 获取紧凑交互语义树与短 ref（e1/f1:e1）进行 click/fill/select_option/set_checked，或用 get_readable 提取正文；遇到复杂视觉界面可调用 screenshot(annotate=true) 叠加编号标注，需要手机端排版时可用 set_viewport_mode(mode=\"mobile\") 切换。需要把 URI 显式交给外部应用时使用 open_uri。",
                 parameters = JSONObject()
                     .put("type", "object")
                     .put(

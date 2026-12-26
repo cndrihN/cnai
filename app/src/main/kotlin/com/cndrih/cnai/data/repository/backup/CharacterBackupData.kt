@@ -9,7 +9,7 @@ import com.cndrih.cnai.agent.roleplay.RoleplayMessageState
 import com.cndrih.cnai.core.AppStrings
 import com.cndrih.cnai.data.db.CharacterEntity
 import com.cndrih.cnai.data.db.ConversationEntity
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.UserPersonaEntity
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -40,7 +40,7 @@ internal object CharacterBackupTransfer {
 
     suspend fun snapshot(context: Context, boundAvatars: Map<String, String?>): CharacterBackupData {
         CharacterRepository.initialize(context)
-        val dao = EtaDatabase.get(context).characterDao()
+        val dao = CnDatabase.get(context).characterDao()
         val characters = dao.characters()
         val ids = characters.map { it.id }.toSet() + boundAvatars.keys
         return CharacterBackupData(

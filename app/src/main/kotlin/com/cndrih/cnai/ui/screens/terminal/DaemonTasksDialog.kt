@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.ui.state.DaemonTaskUi
 import com.cndrih.cnai.ui.state.displayName
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.components.StatusSuccess
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
 import kotlinx.coroutines.launch
@@ -98,7 +98,7 @@ private fun DaemonTaskRow(
             ) {
                 Text(
                     text = task.description.ifBlank { task.command },
-                    style = MiuixTheme.textStyles.body2.copy(fontFamily = EtaMonospace),
+                    style = MiuixTheme.textStyles.body2.copy(fontFamily = CnMonospace),
                     color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -147,7 +147,7 @@ private fun DaemonTaskRow(
                 } else {
                     Text(
                         text = logs.orEmpty(),
-                        style = MiuixTheme.textStyles.footnote2.copy(fontFamily = EtaMonospace),
+                        style = MiuixTheme.textStyles.footnote2.copy(fontFamily = CnMonospace),
                         color = colors.onSurface.copy(alpha = 0.86f),
                     )
                 }

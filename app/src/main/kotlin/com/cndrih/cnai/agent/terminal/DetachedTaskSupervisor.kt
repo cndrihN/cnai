@@ -37,7 +37,7 @@ internal class DetachedTaskSupervisor(
     private val releaseUserLease: (String) -> Unit = TerminalRuntime::releaseUserTask,
 ) {
     companion object {
-        const val DEFAULT_DAEMON_DIR = "/data/local/tmp/eta/daemon"
+        const val DEFAULT_DAEMON_DIR = "/data/local/tmp/cn/daemon"
         const val LINUX_DAEMON_DIR = "/workspace/daemon"
         const val MAX_TASKS = 8
         const val MAX_RETAINED_RECORDS = 32
@@ -83,7 +83,7 @@ internal class DetachedTaskSupervisor(
         val wireLogFile = "$wireDir/$id.log"
         // 内层 sh 先落 pidfile 再 exec 目标命令，PID 在 exec 前后不变。
         val innerScript = "echo \$\$ > ${shellQuote(wirePidFile)}; " +
-            "export $ETA_PROCESS_OWNER_ENV=${shellQuote(token)}; " +
+            "export $CN_PROCESS_OWNER_ENV=${shellQuote(token)}; " +
             "exec sh -c ${shellQuote(command)} >> ${shellQuote(wireLogFile)} 2>&1"
         val launcherScript = buildString {
             appendLine("mkdir -p ${shellQuote(wireDir)} || exit 1")
@@ -149,7 +149,7 @@ internal class DetachedTaskSupervisor(
         tasks.filter { it.completedAt == null }.groupBy { it.identity }.forEach { (identity, group) ->
             if (identity == "root" && !rootAvailable()) return@forEach
             val probeScript = aliveCheckFunction() + "\n" + group.joinToString("\n") { task ->
-                "if eta_alive ${task.pid} ${shellQuote(ownerProof(task))}; " +
+                "if cn_alive ${task.pid} ${shellQuote(ownerProof(task))}; " +
                     "then echo '${task.id} 1'; else echo '${task.id} 0'; fi"
             }
             val result = runOneShotShell(
@@ -243,10 +243,10 @@ internal class DetachedTaskSupervisor(
         val running = CommandProcess(process, oneShotSupervisor)
         COMMAND_PROCESSES[id] = running
         process.outputStream.close()
-        val reader = thread(name = "eta-command-output", isDaemon = true) {
+        val reader = thread(name = "cn-command-output", isDaemon = true) {
             process.inputStream.use { ByteArrayOutputCollector().readFrom(it, 8_192) }
         }
-        thread(name = "eta-command-completion", isDaemon = true) {
+        thread(name = "cn-command-completion", isDaemon = true) {
             try {
                 val exitCode = process.waitFor()
                 reader.join(500)
@@ -300,11 +300,11 @@ internal class DetachedTaskSupervisor(
     }
 
     private fun commandPayload(command: String, exitPath: String): String {
-        val payload = "$command\neta_command_status=${'$'}?\nwait\nexit ${'$'}eta_command_status"
+        val payload = "$command\neta_command_status=${'$'}?\nwait\nexit ${'$'}cn_command_status"
         // 命令自身可调用 exit；在子壳执行后由宿主壳原子记录退出码，App 重启后仍可确认结果。
-        return "{ sh -c ${shellQuote(payload)}; eta_status=$?; " +
-            "printf '%s\\n' \"${'$'}eta_status\" > ${shellQuote("$exitPath.tmp")} && " +
-            "mv ${shellQuote("$exitPath.tmp")} ${shellQuote(exitPath)}; exit \"${'$'}eta_status\"; }"
+        return "{ sh -c ${shellQuote(payload)}; cn_status=$?; " +
+            "printf '%s\\n' \"${'$'}cn_status\" > ${shellQuote("$exitPath.tmp")} && " +
+            "mv ${shellQuote("$exitPath.tmp")} ${shellQuote(exitPath)}; exit \"${'$'}cn_status\"; }"
     }
 
     /** 停止并删除记录与日志；进程已退出时等价于清理记录。 */
@@ -332,19 +332,19 @@ internal class DetachedTaskSupervisor(
         }
         val stopScript = buildString {
             appendLine(aliveCheckFunction())
-            appendLine("if eta_alive ${task.pid} ${shellQuote(ownerProof(task))}; then")
+            appendLine("if cn_alive ${task.pid} ${shellQuote(ownerProof(task))}; then")
             // setsid 路径下 pgid==pid，按组一次收整棵树；无 setsid 的退化环境只杀主进程。
             if (task.isolatedGroup != null) {
                 appendLine("  kill -TERM ${if (task.isolatedGroup) "-" else ""}${task.pid} 2>/dev/null")
             } else appendLine("  if [ -d /proc ]; then kill -TERM -${task.pid} 2>/dev/null; else kill -TERM ${task.pid} 2>/dev/null; fi")
             appendLine("  sleep 1")
-            appendLine("  if eta_alive ${task.pid} ${shellQuote(ownerProof(task))}; then")
+            appendLine("  if cn_alive ${task.pid} ${shellQuote(ownerProof(task))}; then")
             if (task.isolatedGroup != null) {
                 appendLine("    kill -9 ${if (task.isolatedGroup) "-" else ""}${task.pid} 2>/dev/null")
             } else appendLine("    if [ -d /proc ]; then kill -9 -${task.pid} 2>/dev/null; else kill -9 ${task.pid} 2>/dev/null; fi")
             appendLine("  fi")
             appendLine("  sleep 0.1")
-            appendLine("  eta_alive ${task.pid} ${shellQuote(ownerProof(task))} && exit 81")
+            appendLine("  cn_alive ${task.pid} ${shellQuote(ownerProof(task))} && exit 81")
             appendLine("fi")
             if (removeFiles) append("rm -f ${shellQuote(hostDaemonPath(task, task.logPath))} ${shellQuote(hostDaemonPath(task, task.logPath.removeSuffix(".log") + ".pid"))} ${shellQuote(hostDaemonPath(task, task.logPath.removeSuffix(".log") + ".exit"))}")
         }
@@ -359,14 +359,14 @@ internal class DetachedTaskSupervisor(
 
     /** 存活判定校验 ownership token：PID 被系统复用时不会把无关进程当作本任务。无 /proc 的环境退化为存在性探测。 */
     private fun aliveCheckFunction(): String =
-        "eta_alive() { " +
+        "cn_alive() { " +
             "if [ -d /proc ]; then " +
                 "[ -d /proc/\$1 ] && " +
                 "tr '\\000' '\\n' < /proc/\$1/environ 2>/dev/null | grep -Fqx \"\$2\"; " +
             "else kill -0 \"\$1\" 2>/dev/null; fi; " +
             "}"
 
-    private fun ownerProof(task: DetachedTask): String = "$ETA_PROCESS_OWNER_ENV=${task.token}"
+    private fun ownerProof(task: DetachedTask): String = "$CN_PROCESS_OWNER_ENV=${task.token}"
 
     /** 普通守护任务保留完整宿主壳和 tracer；guest 内不能再次脱离 PRoot 的生命周期。 */
     private fun startUserDaemon(id: String, token: String, command: String, cwd: String, environment: TerminalEnvironment): DaemonStartResult {
@@ -390,7 +390,7 @@ internal class DetachedTaskSupervisor(
             if (!acquireUserLease(lease) {
                     stopped.set(true)
                     synchronized(launchLock) { stop(id) }
-                }) return@synchronized DaemonStartResult.Failed("BACKGROUND_START_NOT_ALLOWED", "请返回 Eta 后重新启动后台任务")
+                }) return@synchronized DaemonStartResult.Failed("BACKGROUND_START_NOT_ALLOWED", "请返回 Cn 后重新启动后台任务")
             if (stopped.get()) {
                 releaseUserLease(lease)
                 return@synchronized DaemonStartResult.Failed("TASK_CANCELLED", "后台任务已取消")
@@ -399,7 +399,7 @@ internal class DetachedTaskSupervisor(
             val launcher = "if command -v setsid >/dev/null 2>&1; then exec setsid -w sh -c ${shellQuote(script)}; else exec sh -c ${shellQuote(script)}; fi"
             val process = try {
                 ProcessBuilder("sh", "-c", launcher).apply {
-                    environment()[ETA_PROCESS_OWNER_ENV] = token
+                    environment()[CN_PROCESS_OWNER_ENV] = token
                     if (environment == TerminalEnvironment.ANDROID) environment()["HOME"] = workspace
                     redirectInput(File("/dev/null"))
                     redirectOutput(logFile)
@@ -428,7 +428,7 @@ internal class DetachedTaskSupervisor(
                 releaseUserLease(lease)
                 return@synchronized DaemonStartResult.Failed("RECORDS_WRITE_FAILED", "无法保存后台任务，请检查内部存储")
             }
-            thread(name = "eta-daemon-wait", isDaemon = true) {
+            thread(name = "cn-daemon-wait", isDaemon = true) {
                 try { process.waitFor() } finally {
                     USER_WAITERS.remove(id)
                     releaseUserLease(lease)
@@ -450,12 +450,12 @@ internal class DetachedTaskSupervisor(
             USER_WAITERS.remove(task.id)
             return !stop(task.id)
         }
-        thread(name = "eta-daemon-adopt", isDaemon = true) {
+        thread(name = "cn-daemon-adopt", isDaemon = true) {
             try {
                 while (!stopped.get()) {
                     val result = runOneShotShell(
                         processSupervisor = oneShotSupervisor, identity = "user",
-                        command = aliveCheckFunction() + "\nif eta_alive ${task.pid} ${shellQuote(ownerProof(task))}; then echo alive; else echo exited; fi",
+                        command = aliveCheckFunction() + "\nif cn_alive ${task.pid} ${shellQuote(ownerProof(task))}; then echo alive; else echo exited; fi",
                         timeoutSeconds = 5,
                     )
                     if (result.exitCode == 0 && result.output.decodeToString().trim() == "exited") break

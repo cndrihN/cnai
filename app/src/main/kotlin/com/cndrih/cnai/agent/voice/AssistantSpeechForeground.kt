@@ -16,11 +16,11 @@ import com.cndrih.cnai.agent.voice.audio.SpeechFailure
 internal class AssistantSpeechForeground(private val service: Service) {
     fun recording() = start(
         ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
-        AppStrings.get(R.string.voice_i18n_fg_listening, "Eta 正在聆听"),
+        AppStrings.get(R.string.voice_i18n_fg_listening, "Cn 正在聆听"),
     )
     fun playback() = start(
         ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
-        AppStrings.get(R.string.voice_i18n_fg_speaking, "Eta 正在朗读"),
+        AppStrings.get(R.string.voice_i18n_fg_speaking, "Cn 正在朗读"),
     )
 
     private fun start(type: Int, title: String) {
@@ -32,7 +32,7 @@ internal class AssistantSpeechForeground(private val service: Service) {
             ),
         )
         val stop = PendingIntent.getService(service, 0,
-            Intent(service, EtaAssistantOverlayService::class.java).setAction(ACTION_STOP),
+            Intent(service, CnAssistantOverlayService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(service, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
@@ -66,7 +66,7 @@ internal class AssistantSpeechForeground(private val service: Service) {
 
     companion object {
         const val ACTION_STOP = "com.cndrih.cnai.STOP_ASSISTANT_SPEECH"
-        private const val CHANNEL = "eta_assistant_speech"
+        private const val CHANNEL = "cn_assistant_speech"
         private const val NOTIFICATION_ID = 4203
     }
 }

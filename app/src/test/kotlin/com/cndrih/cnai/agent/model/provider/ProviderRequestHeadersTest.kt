@@ -11,12 +11,12 @@ import org.junit.Test
 
 class ProviderRequestHeadersTest {
     @Test
-    fun codexUsesEtaOriginatorAndTheRuntimeSession() {
+    fun codexUsesCnOriginatorAndTheRuntimeSession() {
         val builder = Headers.Builder()
         ProviderRequestHeaders.mergeInto(builder, "https://chatgpt.com/backend-api/codex", emptyList(),
             sessionId = "conversation-fixture", authMode = ProviderAuthModes.OPENAI_CHATGPT)
         val headers = builder.build()
-        assertEquals("eta", headers["originator"])
+        assertEquals("cn", headers["originator"])
         assertEquals("conversation-fixture", headers["session-id"])
         assertEquals("responses=experimental", headers["OpenAI-Beta"])
     }
@@ -31,7 +31,7 @@ class ProviderRequestHeadersTest {
         val headers = builder.build()
         assertEquals("xai-grok-cli", headers["X-XAI-Token-Auth"])
         assertEquals("grok-fixture", headers["x-grok-model-override"])
-        assertEquals("Eta", headers["User-Agent"])
+        assertEquals("Cn", headers["User-Agent"])
         assertEquals("1.0.77", headers["x-grok-client-version"])
     }
 
@@ -81,7 +81,7 @@ class ProviderRequestHeadersTest {
         val next = headers("https://opencode.ai/zen/go/v1", "conversation-2")
         assertEquals(first["x-opencode-session"], retry["x-opencode-session"])
         assertNotEquals(first["x-opencode-session"], next["x-opencode-session"])
-        assertEquals("Eta", first["User-Agent"])
+        assertEquals("Cn", first["User-Agent"])
     }
 
     @Test

@@ -5,7 +5,7 @@ import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.scheduler.ScheduledTaskAlarmScheduler
 import com.cndrih.cnai.agent.scheduler.ScheduledTaskScheduleCalculator
 import com.cndrih.cnai.core.AppStrings
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.ScheduledTaskDao
 import com.cndrih.cnai.data.db.ScheduledTaskEntity
 import com.cndrih.cnai.data.db.ScheduledTaskRunEntity
@@ -43,7 +43,7 @@ internal object ScheduledTaskRepository {
     private fun dao(context: Context? = null): ScheduledTaskDao {
         val ctx = context?.applicationContext ?: appContext
             ?: error("ScheduledTaskRepository 未初始化")
-        return EtaDatabase.get(ctx).scheduledTaskDao()
+        return CnDatabase.get(ctx).scheduledTaskDao()
     }
 
     fun observeTasks(context: Context? = null): Flow<List<ScheduledTask>> =

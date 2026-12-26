@@ -126,9 +126,9 @@ internal class McpSecretStore(context: Context) {
     private fun oauthKey(serverId: String): String = "oauth_$serverId"
 
     private companion object {
-        const val PREFERENCES_NAME = "eta_mcp_secrets"
+        const val PREFERENCES_NAME = "cn_mcp_secrets"
         const val KEYSTORE_PROVIDER = "AndroidKeyStore"
-        const val KEY_ALIAS = "eta_mcp_credentials_v1"
+        const val KEY_ALIAS = "cn_mcp_credentials_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val GCM_IV_BYTES = 12
         const val GCM_TAG_BITS = 128

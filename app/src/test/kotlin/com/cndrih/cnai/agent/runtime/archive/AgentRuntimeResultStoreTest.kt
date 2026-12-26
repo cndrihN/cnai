@@ -1,6 +1,6 @@
 package com.cndrih.cnai.agent.runtime.archive
 
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import android.content.Context
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import org.junit.Assert.assertEquals
@@ -33,7 +33,7 @@ class AgentRuntimeResultStoreTest {
         assertTrue(AgentRunCheckpointStore.start(context, request))
         AgentRunArchiveStore.add(context, AgentRunArchiveStore.ArchivedRun(handoff, emptyList(), result, 1L))
         AgentRuntimeResultStore.add(context, AgentRuntimeWire.CompletedRun(handoff, result, 1L))
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
 
         assertEquals(target, AgentRuntimeResultStore.pendingPage(context).single().result.rewriteTargetMessageId)
         assertEquals(target, AgentRuntimeResultStore.readOwned(context, runId, handoff.payload)!!.result.rewriteTargetMessageId)
@@ -71,8 +71,8 @@ class AgentRuntimeResultStoreTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @Test
@@ -81,7 +81,7 @@ class AgentRuntimeResultStoreTest {
         val completedRun = AgentRuntimeWire.CompletedRun(
             handoff = AgentRuntimeWire.EntryHandoff(
                 id = runId,
-                source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
+                source = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
                 payload = "{}",
             ),
             result = AgentRuntimeWire.RunResult(
@@ -116,7 +116,7 @@ class AgentRuntimeResultStoreTest {
         val completedRun = AgentRuntimeWire.CompletedRun(
             handoff = AgentRuntimeWire.EntryHandoff(
                 id = runId,
-                source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
+                source = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
                 payload = "{}",
             ),
             result = AgentRuntimeWire.RunResult(

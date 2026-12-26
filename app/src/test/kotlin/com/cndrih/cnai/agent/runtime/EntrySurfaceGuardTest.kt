@@ -15,7 +15,7 @@ class EntrySurfaceGuardTest {
     @Test
     fun disabledHandoffDoesNotCreateGuard() {
         val guard = EntrySurfaceGuard.from(
-            handoff = handoff(source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE, dismiss = false),
+            handoff = handoff(source = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE, dismiss = false),
             logger = NoOpLogger,
         )
 
@@ -23,15 +23,15 @@ class EntrySurfaceGuardTest {
     }
 
     @Test
-    fun etaVoiceGuardExcludesEtaUntilTheVoiceWindowIsDismissed() {
+    fun cnVoiceGuardExcludesCnUntilTheVoiceWindowIsDismissed() {
         val dismissCalls = AtomicInteger()
         val guard = EntrySurfaceGuard.from(
             handoff = handoff(
-                source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
+                source = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
                 dismiss = true,
             ),
             logger = NoOpLogger,
-            etaVoiceSurfaceDismissal = {
+            cnVoiceSurfaceDismissal = {
                 dismissCalls.incrementAndGet()
                 true
             },
@@ -46,15 +46,15 @@ class EntrySurfaceGuardTest {
     }
 
     @Test
-    fun etaVoiceOwnedDismissalCanRetryWithoutSendingBackToTheUnderlyingApp() {
+    fun cnVoiceOwnedDismissalCanRetryWithoutSendingBackToTheUnderlyingApp() {
         val dismissCalls = AtomicInteger()
         val guard = EntrySurfaceGuard.from(
             handoff = handoff(
-                source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
+                source = AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE,
                 dismiss = true,
             ),
             logger = NoOpLogger,
-            etaVoiceSurfaceDismissal = {
+            cnVoiceSurfaceDismissal = {
                 dismissCalls.incrementAndGet() >= 2
             },
         )

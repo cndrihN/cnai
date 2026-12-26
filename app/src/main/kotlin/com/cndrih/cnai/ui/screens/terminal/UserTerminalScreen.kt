@@ -69,7 +69,7 @@ import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.terminal.isLinux
 import com.cndrih.cnai.ui.state.TerminalBlockUi
 import com.cndrih.cnai.ui.state.UserTerminalStore
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.components.TopLayer
 import com.cndrih.cnai.ui.components.ansiPlainText
 import com.cndrih.cnai.ui.components.ansiToAnnotatedString
@@ -320,7 +320,7 @@ private fun CommandBlock(
             if (block.cwdAtStart.isNotEmpty()) {
                 Text(
                     text = block.cwdAtStart,
-                    style = MiuixTheme.textStyles.footnote2.copy(fontFamily = EtaMonospace),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontFamily = CnMonospace),
                     color = colors.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -328,7 +328,7 @@ private fun CommandBlock(
             }
             Text(
                 text = blockHeader(block.command, promptColor = if (failed) colors.error else colors.primary),
-                style = MiuixTheme.textStyles.body2.copy(fontFamily = EtaMonospace),
+                style = MiuixTheme.textStyles.body2.copy(fontFamily = CnMonospace),
                 color = colors.onSurface,
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -336,7 +336,7 @@ private fun CommandBlock(
                 val parsedOutput = remember(block.output) { ansiToAnnotatedString(block.output) }
                 Text(
                     text = parsedOutput,
-                    style = MiuixTheme.textStyles.footnote1.copy(fontFamily = EtaMonospace),
+                    style = MiuixTheme.textStyles.footnote1.copy(fontFamily = CnMonospace),
                     color = colors.onSurface.copy(alpha = 0.86f),
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -479,7 +479,7 @@ private fun InputPanel(
         if (cwd.isNotEmpty()) {
             Text(
                 text = cwd,
-                style = MiuixTheme.textStyles.footnote2.copy(fontFamily = EtaMonospace),
+                style = MiuixTheme.textStyles.footnote2.copy(fontFamily = CnMonospace),
                 color = colors.onSurfaceVariantSummary,
                 maxLines = 1,
                 overflow = TextOverflow.StartEllipsis,
@@ -499,7 +499,7 @@ private fun InputPanel(
                 autoCorrectEnabled = false,
             ),
             onKeyboardAction = { onSubmit() },
-            textStyle = MiuixTheme.textStyles.body2.copy(fontFamily = EtaMonospace),
+            textStyle = MiuixTheme.textStyles.body2.copy(fontFamily = CnMonospace),
             trailingIcon = {
                 val stopMode = running && !canSend
                 IconButton(

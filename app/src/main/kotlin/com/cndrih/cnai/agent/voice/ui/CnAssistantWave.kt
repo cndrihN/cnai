@@ -41,7 +41,7 @@ import org.json.JSONObject
 import androidx.compose.runtime.setValue
 
 @Composable
-internal fun EtaAssistantWave(
+internal fun CnAssistantWave(
     active: Boolean,
     level: () -> Float,
     modifier: Modifier = Modifier,
@@ -49,16 +49,16 @@ internal fun EtaAssistantWave(
     val context = LocalContext.current
     val currentLevel by rememberUpdatedState(level)
     val supportsRuntimeShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    val effect by produceState<EtaWaveEffect?>(null, supportsRuntimeShader) {
+    val effect by produceState<CnWaveEffect?>(null, supportsRuntimeShader) {
         if (!supportsRuntimeShader) {
             value = null
         } else {
             value = withContext(Dispatchers.IO) {
             try {
-                EtaWaveEffect(context)
+                CnWaveEffect(context)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                AndroidAgentLogger.warn("Eta assistant wave unavailable: type=${error.javaClass.simpleName}")
+                AndroidAgentLogger.warn("Cn assistant wave unavailable: type=${error.javaClass.simpleName}")
                 null
             }
             }
@@ -134,7 +134,7 @@ internal fun EtaAssistantWave(
                 drawRect(currentEffect.brush)
             } catch (error: RuntimeException) {
                 unavailable = true
-                AndroidAgentLogger.warn("Eta assistant wave draw failed: type=${error.javaClass.simpleName}")
+                AndroidAgentLogger.warn("Cn assistant wave draw failed: type=${error.javaClass.simpleName}")
             }
         }
     }
@@ -142,7 +142,7 @@ internal fun EtaAssistantWave(
 
 /** 只播放打包资源中的数值轨道，不执行资源里的脚本。 */
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
-internal class EtaWaveEffect(context: Context) {
+internal class CnWaveEffect(context: Context) {
     private val data = context.assets.open("assistant/wave.json").bufferedReader().use { JSONObject(it.readText()) }
     private val shader = RuntimeShader(context.assets.open("assistant/wave.agsl").bufferedReader().use { it.readText() })
     val brush = ShaderBrush(shader)

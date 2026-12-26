@@ -8,13 +8,13 @@ import java.util.Locale
  *
  * 核心原则：
  * 1. 原地延续走物理主屏：目标应用已经处于物理主屏前台（用户正在注视）时，直接在主屏操作，避免抽走 Task 导致闪退回桌面。
- * 2. 系统全局界面走物理主屏：桌面、SystemUI、Eta 自身留在主屏。
- * 3. 跨应用委托默认走后台虚拟屏：从 Eta 聊天页发起，或在 A 应用唤醒但需打开后台 B 应用时，在虚拟屏静默执行。
+ * 2. 系统全局界面走物理主屏：桌面、SystemUI、Cn 自身留在主屏。
+ * 3. 跨应用委托默认走后台虚拟屏：从 Cn 聊天页发起，或在 A 应用唤醒但需打开后台 B 应用时，在虚拟屏静默执行。
  * 4. 临门一脚台前呈现：遇到收银台、安全窗口（FLAG_SECURE）或模型调用 present_to_user 时，原位迁移回物理主屏。
  */
 internal object CanvasRoutingPolicy {
 
-    const val VIRTUAL_DISPLAY_NAME = "EtaAgentVirtualDisplay"
+    const val VIRTUAL_DISPLAY_NAME = "CnAgentVirtualDisplay"
 
     // DisplayManager 公开与内部受信任虚拟屏标志位（AOSP DisplayManager.java）
     const val FLAG_PUBLIC = 1 shl 0

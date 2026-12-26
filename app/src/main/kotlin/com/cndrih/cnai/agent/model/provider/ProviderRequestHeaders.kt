@@ -9,7 +9,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal object ProviderRequestHeaders {
-    // 订阅代理以此校验协议兼容版本，不能使用 Eta 的应用版本；客户端身份仍由 User-Agent 表达。
+    // 订阅代理以此校验协议兼容版本，不能使用 Cn 的应用版本；客户端身份仍由 User-Agent 表达。
     private const val GROK_PROTOCOL_VERSION = "1.0.77"
 
     fun mergeInto(
@@ -23,10 +23,10 @@ internal object ProviderRequestHeaders {
         val profile = ProviderConnectionProfile.forAuthMode(authMode)
         if (profile != null) {
             require(customHeaders.none { isSubscriptionManagedHeader(it.name) }) {
-                "订阅连接的认证、Cookie 与路由请求头由 Eta 管理，不能自定义覆盖"
+                "订阅连接的认证、Cookie 与路由请求头由 Cn 管理，不能自定义覆盖"
             }
         }
-        builder.set("User-Agent", "Eta")
+        builder.set("User-Agent", "Cn")
         CustomHeaderFilter.mergeInto(builder, customHeaders)
         if (profile == ProviderConnectionProfile.XAI_GROK) {
             builder.set("X-XAI-Token-Auth", "xai-grok-cli")

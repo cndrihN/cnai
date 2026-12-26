@@ -51,7 +51,7 @@ internal class McpServerForegroundService : Service() {
     override fun onDestroy() {
         if (instance === this) instance = null
         foregroundActive = false
-        EtaMcpServerHost.onForegroundDestroyed(applicationContext)
+        CnMcpServerHost.onForegroundDestroyed(applicationContext)
         super.onDestroy()
     }
 
@@ -60,19 +60,19 @@ internal class McpServerForegroundService : Service() {
         try {
             startForeground(
                 NOTIFICATION_ID,
-                buildNotification(this, EtaMcpServerHost.status.value),
+                buildNotification(this, CnMcpServerHost.status.value),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
             foregroundActive = true
         } catch (failure: RuntimeException) {
             AndroidAgentLogger.warn("MCP foreground service start failed: type=${failure.safeLogType()}")
-            EtaMcpServerHost.onForegroundRejected(applicationContext)
+            CnMcpServerHost.onForegroundRejected(applicationContext)
             stopSelf()
         }
     }
 
     private fun refreshOrStop() {
-        val status = EtaMcpServerHost.status.value
+        val status = CnMcpServerHost.status.value
         if (!status.running) {
             if (foregroundActive) {
                 foregroundActive = false
@@ -88,7 +88,7 @@ internal class McpServerForegroundService : Service() {
     }
 
     companion object {
-        internal const val CHANNEL_ID = "eta_mcp_server_foreground"
+        internal const val CHANNEL_ID = "cn_mcp_server_foreground"
         internal const val NOTIFICATION_ID = 21_989
         private const val BRAND_COLOR = 0xFF4285F4.toInt()
         private val mainHandler = Handler(Looper.getMainLooper())
@@ -108,7 +108,7 @@ internal class McpServerForegroundService : Service() {
             mainHandler.post { instance?.refreshOrStop() }
         }
 
-        internal fun buildNotification(context: Context, status: EtaMcpServerHost.Status): Notification {
+        internal fun buildNotification(context: Context, status: CnMcpServerHost.Status): Notification {
             val port = status.port ?: McpServerHostSettingsRepository.settings.value.port
             val endpointUrl = status.lanAddresses.firstOrNull()
                 ?.let { "http://$it:$port/mcp" }
@@ -129,7 +129,7 @@ internal class McpServerForegroundService : Service() {
             val stopPending = PendingIntent.getBroadcast(
                 context,
                 NOTIFICATION_ID,
-                Intent(context, McpServerActionReceiver::class.java).setAction(EtaMcpServerHost.ACTION_STOP),
+                Intent(context, McpServerActionReceiver::class.java).setAction(CnMcpServerHost.ACTION_STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             return Notification.Builder(context, CHANNEL_ID)

@@ -13,7 +13,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class EtaWaveShaderTest {
+class CnWaveShaderTest {
     @Test fun effectCompilesWithAndroidShaderCompiler() {
         try {
             RuntimeShader("uniform shader child; half4 main(float2 p) { return child.eval(p); }")

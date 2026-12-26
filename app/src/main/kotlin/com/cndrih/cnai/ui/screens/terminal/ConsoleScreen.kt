@@ -51,7 +51,7 @@ import com.cndrih.cnai.agent.terminal.TerminalModifiers
 import com.cndrih.cnai.ui.state.ConsoleStore
 import com.cndrih.cnai.ui.state.ConsoleUiState
 import com.cndrih.cnai.ui.state.UserTerminalStore
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.components.captureGlassBackdrop
 import com.cndrih.cnai.ui.components.rememberGlassBackdrop
 import com.cndrih.cnai.ui.layout.horizontalCutoutPadding
@@ -253,7 +253,7 @@ private fun ConsoleGrid(
 ) {
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
-    val cellStyle = MiuixTheme.textStyles.footnote1.copy(fontFamily = EtaMonospace)
+    val cellStyle = MiuixTheme.textStyles.footnote1.copy(fontFamily = CnMonospace)
     val glyphs = remember(textMeasurer, cellStyle) { ConsoleGlyphCache(textMeasurer, cellStyle) }
     val metrics = remember(glyphs) { glyphs.metrics() }
     val colors = MiuixTheme.colorScheme

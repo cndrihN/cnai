@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Parcel
-import com.cndrih.cnai.agent.voice.EtaAssistantOverlayService
+import com.cndrih.cnai.agent.voice.CnAssistantOverlayService
 import com.cndrih.cnai.ui.state.ArchivedConversationRequest
 import com.cndrih.cnai.ui.components.ACTION_SPEECH_SETTINGS
 import org.junit.Assert.assertEquals
@@ -19,8 +19,8 @@ import org.robolectric.annotation.Config
 class MainActivityLaunchRequestsTest {
     @Test
     fun `重建不重新执行已消费的启动会话`() {
-        val originalIntent = Intent(EtaAssistantOverlayService.ACTION_OPEN_CONVERSATION)
-            .putExtra(EtaAssistantOverlayService.EXTRA_CONVERSATION_KEY, "old-conversation")
+        val originalIntent = Intent(CnAssistantOverlayService.ACTION_OPEN_CONVERSATION)
+            .putExtra(CnAssistantOverlayService.EXTRA_CONVERSATION_KEY, "old-conversation")
         val pending = MainActivityLaunchRequests.restore(null, originalIntent)
         assertEquals("old-conversation", pending.assistantConversationKey)
         val consumed = pending.copy(assistantConversationKey = null)

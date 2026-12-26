@@ -6,7 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.core.content.IntentCompat
-import com.cndrih.cnai.agent.voice.EtaAssistantOverlayService
+import com.cndrih.cnai.agent.voice.CnAssistantOverlayService
 import com.cndrih.cnai.ui.state.ArchivedConversationRequest
 import com.cndrih.cnai.ui.components.ACTION_SPEECH_SETTINGS
 internal fun conversationHandoffStartMode(): Int =
@@ -53,8 +53,8 @@ internal data class MainActivityLaunchRequests(
                 } else null,
             )
         }
-        EtaAssistantOverlayService.ACTION_OPEN_CONVERSATION -> copy(
-            assistantConversationKey = intent.nonBlankExtra(EtaAssistantOverlayService.EXTRA_CONVERSATION_KEY),
+        CnAssistantOverlayService.ACTION_OPEN_CONVERSATION -> copy(
+            assistantConversationKey = intent.nonBlankExtra(CnAssistantOverlayService.EXTRA_CONVERSATION_KEY),
         )
         Intent.ACTION_SEND,
         Intent.ACTION_SEND_MULTIPLE,
@@ -83,7 +83,7 @@ internal data class MainActivityLaunchRequests(
     }
 
     companion object {
-        private const val STATE_KEY = "eta_pending_launch_requests"
+        private const val STATE_KEY = "cn_pending_launch_requests"
 
         fun restore(savedInstanceState: Bundle?, intent: Intent?): MainActivityLaunchRequests {
             // 系统可能保留最初的启动 Intent；空的待办状态也必须保存，防止重建后重放已消费的跳转。

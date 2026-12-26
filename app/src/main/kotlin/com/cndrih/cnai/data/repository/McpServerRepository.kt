@@ -6,7 +6,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.cndrih.cnai.R
 import com.cndrih.cnai.core.AppStrings
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.toDomain
 import com.cndrih.cnai.data.db.toEntity
 import com.cndrih.cnai.data.model.McpAuthorizationType
@@ -27,7 +27,7 @@ internal object McpServerRepository {
     }
 
     fun serversFlow(): Flow<List<McpServerSetting>> = dao().serversFlowRows().map { rows ->
-        val db = EtaDatabase.get(context())
+        val db = CnDatabase.get(context())
         db.withTransaction {
             val serverDao = db.mcpServerDao()
             rows.map { serverDao.restoreServer(it).toDomain() }
@@ -181,7 +181,7 @@ internal object McpServerRepository {
         if (previousOAuth != null) secretStore.setOAuthCredential(serverId, previousOAuth)
     }
 
-    private fun dao() = EtaDatabase.get(context()).mcpServerDao()
+    private fun dao() = CnDatabase.get(context()).mcpServerDao()
 
     private fun secrets() = McpSecretStore(context())
 

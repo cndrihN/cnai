@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import com.cndrih.cnai.agent.voice.ui.EtaSpeechPhase
+import com.cndrih.cnai.agent.voice.ui.CnSpeechPhase
 import com.cndrih.cnai.agent.voice.audio.SpeechAudioCapture
 
 @RunWith(RobolectricTestRunner::class)
@@ -76,7 +76,7 @@ class FileSpeechLifecycleTest {
 
     @Test fun mimoWaitsForFinishThenTranscribesRecordedWavWithItsOwnConfiguration() {
         start()
-        assertEquals(EtaSpeechPhase.LISTENING, controller.state.value.phase)
+        assertEquals(CnSpeechPhase.LISTENING, controller.state.value.phase)
         assertTrue(requests.isEmpty())
         assertTrue(results.isEmpty())
 
@@ -91,7 +91,7 @@ class FileSpeechLifecycleTest {
         assertEquals("RIFF", request.wav.copyOfRange(0, 4).toString(Charsets.US_ASCII))
         assertArrayEquals(byteArrayOf(1, 2, 3, 4), request.wav.copyOfRange(44, 48))
         assertTrue(captures.single().finished)
-        assertEquals(EtaSpeechPhase.RECOGNIZING, controller.state.value.phase)
+        assertEquals(CnSpeechPhase.RECOGNIZING, controller.state.value.phase)
         assertTrue(results.isEmpty())
 
         request.result.complete("打开设置")
@@ -139,7 +139,7 @@ class FileSpeechLifecycleTest {
         old.progress("旧会话进度")
         old.result.complete("旧会话结果")
         idle()
-        assertEquals(EtaSpeechPhase.LISTENING, controller.state.value.phase)
+        assertEquals(CnSpeechPhase.LISTENING, controller.state.value.phase)
         assertNotEquals("旧会话进度", controller.state.value.progress)
         assertTrue(results.isEmpty())
 

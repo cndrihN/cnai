@@ -4,7 +4,7 @@ CNAI 将终端辅助程序作为独立 ELF 可执行文件打包在 `jniLibs` �
 
 | 程序 | ABI | 用途 |
 | --- | --- | --- |
-| `libeta_pty.so` | arm64-v8a | 为普通 Android Shell 和 Linux 会话创建真实伪终端 |
+| `libcn_pty.so` | arm64-v8a | 为普通 Android Shell 和 Linux 会话创建真实伪终端 |
 | `libproot_exec.so` | arm64-v8a | 在 App UID 下运行 Linux 用户空间 |
 | `libproot_loader.so` | arm64-v8a | 与 PRoot 同一次编译产生的同 ABI 加载器 |
 
@@ -26,8 +26,8 @@ PRoot 调用方必须设置 `PROOT_LOADER` 为当前 `nativeLibraryDir/libproot_
 ANDROID_NDK_HOME=/path/to/android-ndk scripts/build-terminal-native.sh
 ```
 
-脚本先核对 NDK 的 `source.properties` 与版本目录，再使用 APK 同步附带的固定源码压缩包，并校验 SHA-256；缺少源码时才从上游固定版本地址下载。第三方源码版本、URL、摘要和编译参数以脚本为准。`ETA_NATIVE_SOURCES` 与 `ETA_NATIVE_BUILD` 可以分别指定源码缓存和临时构建目录。编译日志保存在构建目录中，不包含模型配置或用户文件。
+脚本先核对 NDK 的 `source.properties` 与版本目录，再使用 APK 同步附带的固定源码压缩包，并校验 SHA-256；缺少源码时才从上游固定版本地址下载。第三方源码版本、URL、摘要和编译参数以脚本为准。`CN_NATIVE_SOURCES` 与 `CN_NATIVE_BUILD` 可以分别指定源码缓存和临时构建目录。编译日志保存在构建目录中，不包含模型配置或用户文件。
 
-脚本只生成 ARM64 ELF，并把实际脚本、版本目录、PTY 源码及补丁自动打入 `app/src/main/assets/native-sources/eta-native-build.tgz`，该包不应手工修改。APK 的 `assets/native-sources` 还包含 PRoot、talloc 和 libandroid-shmem 的原始源码；源码资源使用 `.tgz` 后缀，避免 Android 资源打包自动解压 `.gz` 文件后改变名称与校验值。`assets/licenses` 包含各自许可证。解压构建包恢复仓库相对路径，再把原始源码所在目录传给 `ETA_NATIVE_SOURCES`，即可重建随包组件。
+脚本只生成 ARM64 ELF，并把实际脚本、版本目录、PTY 源码及补丁自动打入 `app/src/main/assets/native-sources/cn-native-build.tgz`，该包不应手工修改。APK 的 `assets/native-sources` 还包含 PRoot、talloc 和 libandroid-shmem 的原始源码；源码资源使用 `.tgz` 后缀，避免 Android 资源打包自动解压 `.gz` 文件后改变名称与校验值。`assets/licenses` 包含各自许可证。解压构建包恢复仓库相对路径，再把原始源码所在目录传给 `CN_NATIVE_SOURCES`，即可重建随包组件。
 
 源码包与重新生成的二进制需要一起更新。相关第三方程序和补丁继续适用各自开源许可证；详见[第三方声明](THIRD_PARTY_NOTICES.md)。

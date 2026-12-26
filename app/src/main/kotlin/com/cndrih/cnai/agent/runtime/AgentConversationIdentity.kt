@@ -21,7 +21,7 @@ internal object AgentConversationIdentity {
     }
 
     fun archiveConversationId(source: String, conversationKey: String): String {
-        val prefix = if (source == AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE) "assistant-" else EXTERNAL_ARCHIVE_PREFIX
+        val prefix = if (source == AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE) "assistant-" else EXTERNAL_ARCHIVE_PREFIX
         val digest = MessageDigest.getInstance("SHA-256")
             .digest("$source:$conversationKey".toByteArray(Charsets.UTF_8))
             .take(12)

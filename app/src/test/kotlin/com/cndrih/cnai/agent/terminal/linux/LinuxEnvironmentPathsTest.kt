@@ -62,6 +62,6 @@ class LinuxEnvironmentPathsTest {
     @Test
     fun newInstallMarkerUsesCnNamespaceAndKeepsLegacyCompatibility() {
         assertEquals(".cnai-environment-ready", LinuxEnvironmentPaths.READY_MARKER)
-        assertTrue(LinuxEnvironmentPaths.READY_MARKERS.contains(".eta-environment-ready"))
+        assertTrue(LinuxEnvironmentPaths.READY_MARKERS.contains(".cn-environment-ready"))
     }
 }

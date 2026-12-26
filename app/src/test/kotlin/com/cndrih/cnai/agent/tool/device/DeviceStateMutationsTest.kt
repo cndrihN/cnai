@@ -29,7 +29,7 @@ class DeviceStateMutationsTest {
             output(outputs.removeFirst())
         }
         val result = JSONObject(mutations.setSetting(JSONObject()
-            .put("namespace", "system").put("key", "eta_test").put("value", " new ")))
+            .put("namespace", "system").put("key", "cn_test").put("value", " new ")))
         assertTrue(result.getBoolean("verified"))
         assertTrue(result.getBoolean("changed"))
         assertEquals(" new ", result.getString("after"))
@@ -41,7 +41,7 @@ class DeviceStateMutationsTest {
     fun settingValueEndingInCarriageReturnSurvivesCommandReadback() {
         val outputs = ArrayDeque(listOf("old\n", "", "value\r\n"))
         val result = JSONObject(DeviceStateMutations(context) { output(outputs.removeFirst()) }
-            .setSetting(JSONObject().put("namespace", "system").put("key", "eta_test").put("value", "value\r")))
+            .setSetting(JSONObject().put("namespace", "system").put("key", "cn_test").put("value", "value\r")))
         assertTrue(result.toString(), result.getBoolean("verified"))
         assertEquals("value\r", result.getString("after"))
     }
@@ -50,7 +50,7 @@ class DeviceStateMutationsTest {
     fun acceptedCommandWithUnchangedValueIsUnconfirmed() {
         val outputs = ArrayDeque(listOf("old\n", "", "old\n"))
         val result = JSONObject(DeviceStateMutations(context) { output(outputs.removeFirst()) }
-            .setSetting(JSONObject().put("namespace", "secure").put("key", "eta_test").put("value", "new")))
+            .setSetting(JSONObject().put("namespace", "secure").put("key", "cn_test").put("value", "new")))
         assertFalse(result.getBoolean("ok"))
         assertFalse(result.getBoolean("verified"))
         assertFalse(result.getBoolean("changed"))
@@ -63,7 +63,7 @@ class DeviceStateMutationsTest {
         var call = 0
         val result = JSONObject(DeviceStateMutations(context) {
             if (++call == 2) output("") else BoundedRootCommandExecutor.Result.failed("ROOT_COMMAND_FAILED")
-        }.setSetting(JSONObject().put("namespace", "secure").put("key", "eta_test").put("value", "new")))
+        }.setSetting(JSONObject().put("namespace", "secure").put("key", "cn_test").put("value", "new")))
         assertFalse(result.getBoolean("verified"))
         assertTrue(result.isNull("before"))
         assertTrue(result.isNull("after"))
@@ -129,7 +129,7 @@ class DeviceStateMutationsTest {
             mutations.setSetting(
                 JSONObject()
                     .put("namespace", "system")
-                    .put("key", "eta_ordinary_setting")
+                    .put("key", "cn_ordinary_setting")
                     .put("value", "secret"),
             ),
         )
@@ -140,7 +140,7 @@ class DeviceStateMutationsTest {
         assertTrue(infoLogs[0].contains("before=0 after=1"))
         assertTrue(infoLogs[1].contains("target=auto_rotate"))
         assertTrue(infoLogs[1].contains("before=false after=true"))
-        assertTrue(infoLogs.none { it.contains("eta_ordinary_setting") || it.contains("secret") })
+        assertTrue(infoLogs.none { it.contains("cn_ordinary_setting") || it.contains("secret") })
     }
 
     private fun output(text: String) = BoundedRootCommandExecutor.Result(0, text, "", false, false)

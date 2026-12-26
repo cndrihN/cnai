@@ -303,7 +303,7 @@ internal object AgentImageCodec {
         budget: ModelImageBudget,
     ): AgentModelClient.ModelImage? {
         val tempDir = context.cacheDir
-        val tempFile = runCatching { File.createTempFile("eta-image-read-", ".img", tempDir) }.getOrNull()
+        val tempFile = runCatching { File.createTempFile("cn-image-read-", ".img", tempDir) }.getOrNull()
             ?: return null
         return try {
             copyContentUriToFile(context, uri, tempFile, tempDir) ?: return null

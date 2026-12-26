@@ -5,7 +5,7 @@ import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import com.cndrih.cnai.agent.runtime.AgentRunController
 import com.cndrih.cnai.core.AndroidAgentLogger
 import com.cndrih.cnai.core.safeLogType
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.model.ImageGenAspectRatio
 import com.cndrih.cnai.data.model.ImageGenResolution
 import com.cndrih.cnai.data.repository.ImageGenSettingsRepository
@@ -256,7 +256,7 @@ internal class ImageGenToolExecutor(
         val convId = conversationId?.takeIf { it.isNotBlank() } ?: return emptyList()
         val latestUserWithImages = runBlocking {
             runCatching {
-                EtaDatabase.get(appContext).conversationDao().latestUserMessageWithImages(convId)
+                CnDatabase.get(appContext).conversationDao().latestUserMessageWithImages(convId)
             }.getOrNull()
         } ?: return emptyList()
         val arr = runCatching { JSONArray(latestUserWithImages.imagesJson) }.getOrNull() ?: return emptyList()
@@ -287,7 +287,7 @@ internal class ImageGenToolExecutor(
         if (convId != null) {
             val latestTool = runBlocking {
                 runCatching {
-                    EtaDatabase.get(appContext).conversationDao()
+                    CnDatabase.get(appContext).conversationDao()
                         .latestSuccessfulToolMessage(convId, ImageGenToolCatalog.TOOL_NAME)
                 }.getOrNull()
             } ?: return null

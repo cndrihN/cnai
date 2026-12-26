@@ -2,7 +2,7 @@ package com.cndrih.cnai.agent.runtime.archive
 
 import android.content.Context
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,8 +23,8 @@ class AgentRunCheckpointStoreTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @Test

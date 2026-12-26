@@ -337,7 +337,7 @@ internal data class FileActivityPayload(
     }
 
     companion object {
-        const val SCHEMA_V1 = "eta_file_activity_v1"
+        const val SCHEMA_V1 = "cn_file_activity_v1"
         const val WIRE_BUDGET_CHARS = 12_000
         private const val MAX_INITIAL_LINES = 40
 

@@ -150,7 +150,7 @@ class GeminiGenerateContentTest {
         )
         // 无签名工具调用在 Gemini 2.5 / 网关 GenerateContent 路径上正常放行，且不锁定上下文压缩。
         val unsignedSse = sseChunk(
-            """{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"先查一下"},{"functionCall":{"id":"call-u1","name":"lookup","args":{"q":"eta"}}}]},"finishReason":"STOP"}]}""",
+            """{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"先查一下"},{"functionCall":{"id":"call-u1","name":"lookup","args":{"q":"cn"}}}]},"finishReason":"STOP"}]}""",
         )
         val unsignedAssistant = VertexGenerateContentStream(onEvent = {}, origin = origin)
             .read(unsignedSse.byteInputStream(), AgentRunController())
@@ -161,7 +161,7 @@ class GeminiGenerateContentTest {
 
         // 带 thoughtSignature 的工具调用会锁定签名工具链并在下一轮原样回放 parts。
         val signedSse = sseChunk(
-            """{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"严谨验证"},{"functionCall":{"id":"call-s1","name":"lookup","args":{"q":"eta"}},"thoughtSignature":"sig-g4"}]},"finishReason":"STOP"}]}""",
+            """{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"严谨验证"},{"functionCall":{"id":"call-s1","name":"lookup","args":{"q":"cn"}},"thoughtSignature":"sig-g4"}]},"finishReason":"STOP"}]}""",
         )
         val requestPath = AtomicReference<String>()
         val requestHeaderKey = AtomicReference<String>()
@@ -229,7 +229,7 @@ class GeminiGenerateContentTest {
             model = "gemini-4-argon",
         )
         val sse = sseChunk(
-            """{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"call-s1","name":"lookup","args":{"q":"eta"}},"thoughtSignature":"sig-g4"}]},"finishReason":"STOP"}]}""",
+            """{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"call-s1","name":"lookup","args":{"q":"cn"}},"thoughtSignature":"sig-g4"}]},"finishReason":"STOP"}]}""",
         )
         val assistant = VertexGenerateContentStream(onEvent = {}, origin = origin)
             .read(sse.byteInputStream(), AgentRunController())

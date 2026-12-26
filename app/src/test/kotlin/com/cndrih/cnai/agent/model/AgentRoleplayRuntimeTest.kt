@@ -59,9 +59,9 @@ class AgentRoleplayRuntimeTest {
             val text = request.messages.toString()
             assertTrue(text.contains("林舟"))
             assertTrue(text.contains("工具合同"))
-            assertFalse(text.contains("你是 Eta。"))
+            assertFalse(text.contains("你是 Cn。"))
             assertFalse(text.contains("PROVIDER_IDENTITY"))
-            assertFalse(text.contains("现实工具操作仍由 Eta 完成"))
+            assertFalse(text.contains("现实工具操作仍由 Cn 完成"))
             assertTrue(text.contains("执行现实任务时也保持角色的身份和语气"))
             val names = request.tools.map { it.name }
             assertTrue("observe_screen" in names)
@@ -240,9 +240,9 @@ class AgentRoleplayRuntimeTest {
             val responses = ResponsesRequestBuilder.build(config(), projected)
             assertTrue(chat.toString().contains("深度设定"))
             assertTrue(responses.toString().contains("深度设定"))
-            assertFalse(chat.toString().contains("_eta_message_id"))
+            assertFalse(chat.toString().contains("_cn_message_id"))
             assertFalse(chat.toString().contains("first-id"))
-            assertFalse(responses.toString().contains("_eta_message_id"))
+            assertFalse(responses.toString().contains("_cn_message_id"))
             assertFalse(responses.toString().contains("first-id"))
             if (depthRole != "system") {
                 val chatTexts = (0 until chat.length()).map { chat.getJSONObject(it).optString("content") }

@@ -120,20 +120,20 @@ internal class EntrySurfaceGuard private constructor(
         fun from(
             handoff: AgentRuntimeWire.EntryHandoff?,
             logger: AgentLogger,
-            etaVoiceSurfaceDismissal: (() -> Boolean)? = null,
+            cnVoiceSurfaceDismissal: (() -> Boolean)? = null,
         ): EntrySurfaceGuard? {
             if (handoff?.dismissEntrySurfaceOnForegroundOperation != true) return null
             val packageName = when (handoff.source) {
-                AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE -> ETA_PACKAGE_NAME
+                AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE -> CN_PACKAGE_NAME
                 else -> null
             }
-            val ownedSurfaceDismissal = etaVoiceSurfaceDismissal.takeIf {
-                handoff.source == AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE
+            val ownedSurfaceDismissal = cnVoiceSurfaceDismissal.takeIf {
+                handoff.source == AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE
             }
             return EntrySurfaceGuard(packageName, logger, ownedSurfaceDismissal)
         }
 
-        private const val ETA_PACKAGE_NAME = "com.cndrih.cnai"
+        private const val CN_PACKAGE_NAME = "com.cndrih.cnai"
         private const val NANOS_PER_MILLISECOND = 1_000_000L
     }
 }

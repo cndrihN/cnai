@@ -5,7 +5,7 @@ import com.cndrih.cnai.agent.model.AgentConversationCodec
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import com.cndrih.cnai.agent.runtime.AgentRunController
 import com.cndrih.cnai.core.AndroidAgentLogger
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.SubagentSessionEntity
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -106,7 +106,7 @@ internal object SubagentSessionStore {
         val existingIds = if (context != null) {
             runCatching {
                 runBlocking {
-                    val dao = EtaDatabase.get(context).subagentSessionDao()
+                    val dao = CnDatabase.get(context).subagentSessionDao()
                     dao.pruneExpiredEphemeral(System.currentTimeMillis() - EPHEMERAL_TTL_MS)
                     dao.listSubagentIds(sessionScopeKey)
                 }
@@ -218,7 +218,7 @@ internal object SubagentSessionStore {
         val dbEntity = if (context != null) {
             runCatching {
                 runBlocking {
-                    EtaDatabase.get(context).subagentSessionDao().findSession(sessionScopeKey, subagentId)
+                    CnDatabase.get(context).subagentSessionDao().findSession(sessionScopeKey, subagentId)
                 }
             }.getOrNull()
         } else {
@@ -379,7 +379,7 @@ internal object SubagentSessionStore {
         if (context != null) {
             runCatching {
                 runBlocking {
-                    EtaDatabase.get(context).subagentSessionDao().deleteByScope(sessionScopeKey)
+                    CnDatabase.get(context).subagentSessionDao().deleteByScope(sessionScopeKey)
                 }
             }.onFailure { err ->
                 AndroidAgentLogger.warn("Subagent DB scope delete failed: type=${err.javaClass.simpleName}")
@@ -397,7 +397,7 @@ internal object SubagentSessionStore {
     ): SubagentActivitySnapshot? = withContext(Dispatchers.IO) {
         if (sessionScopeKey.isBlank() || subagentId.isBlank()) return@withContext null
         val row = runCatching {
-            EtaDatabase.get(context).subagentSessionDao().findSession(sessionScopeKey, subagentId)
+            CnDatabase.get(context).subagentSessionDao().findSession(sessionScopeKey, subagentId)
         }.getOrNull() ?: return@withContext null
         val steps = SubagentActivitySnapshot.decodeSteps(row.stepsJson)
         val usage = SubagentActivitySnapshot.decodeUsage(row.usageJson)
@@ -433,7 +433,7 @@ internal object SubagentSessionStore {
         val rows = if (context != null) {
             runCatching {
                 runBlocking {
-                    EtaDatabase.get(context).subagentSessionDao().listDigests(sessionScopeKey, limit = 12)
+                    CnDatabase.get(context).subagentSessionDao().listDigests(sessionScopeKey, limit = 12)
                 }
             }.getOrDefault(emptyList())
         } else {
@@ -472,7 +472,7 @@ internal object SubagentSessionStore {
         if (startIndex <= 0) return history
         val notice = AgentModelClient.ConversationMessage(
             role = "user",
-            content = "[Eta 子智能体历史裁剪提示：更早的 $startIndex 条消息已超出保留窗口并省略，以下为最近保留的完整对话轮次。]",
+            content = "[Cn 子智能体历史裁剪提示：更早的 $startIndex 条消息已超出保留窗口并省略，以下为最近保留的完整对话轮次。]",
         )
         return buildList(history.size - startIndex + 1) {
             add(notice)
@@ -483,7 +483,7 @@ internal object SubagentSessionStore {
     private fun persistToRoom(context: Context, entity: SubagentSessionEntity) {
         runCatching {
             runBlocking {
-                EtaDatabase.get(context).subagentSessionDao().upsert(entity)
+                CnDatabase.get(context).subagentSessionDao().upsert(entity)
             }
         }.onFailure { err ->
             AndroidAgentLogger.warn("Subagent session persist failed: type=${err.javaClass.simpleName}")

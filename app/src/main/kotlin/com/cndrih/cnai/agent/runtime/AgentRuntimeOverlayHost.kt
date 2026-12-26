@@ -76,7 +76,7 @@ internal class AgentRuntimeOverlayHost(
     private val onStop: (String?) -> Unit,
     private val onSupplement: (String?, String) -> Unit,
     private val onDismissResult: (RuntimeRunRegistry.Run?) -> Unit,
-    private val onOpenEtaFromResult: (RuntimeRunRegistry.Run?) -> Unit,
+    private val onOpenCnFromResult: (RuntimeRunRegistry.Run?) -> Unit,
 ) {
 
     private var windowManager: WindowManager? = null
@@ -382,11 +382,11 @@ internal class AgentRuntimeOverlayHost(
             AgentResultCard(
                 state = state.value,
                 onClose = { onDismissResult(resultRun) },
-                onOpenEta = { onOpenEtaFromResult(resultRun) },
+                onOpenEta = { onOpenCnFromResult(resultRun) },
                 hasVirtualDisplayApp = virtualDisplayState.value.active &&
                     virtualDisplayState.value.packageName.isNotBlank(),
                 onOpenVirtualApp = {
-                    thread(name = "eta-vd-result-handoff", isDaemon = true) {
+                    thread(name = "cn-vd-result-handoff", isDaemon = true) {
                         VirtualDisplayController.handoffToMainDisplay(serviceContext)
                         mainHandler.post { onDismissResult(resultRun) }
                     }
@@ -726,7 +726,7 @@ internal class AgentRuntimeOverlayHost(
         capsuleExpanded.value = false
         setCapsuleInputMode(focusable = false)
         VirtualDisplayController.setStageExpanded(false)
-        thread(name = "eta-vd-fullscreen-handoff", isDaemon = true) {
+        thread(name = "cn-vd-fullscreen-handoff", isDaemon = true) {
             VirtualDisplayController.handoffToMainDisplay(serviceContext)
         }
     }

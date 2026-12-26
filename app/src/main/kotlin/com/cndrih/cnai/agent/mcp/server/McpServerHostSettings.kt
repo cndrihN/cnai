@@ -24,14 +24,14 @@ internal data class McpServerHostSettings(
 
 /** 服务配置保存在 App 私有偏好；访问令牌复用 MCP 凭据的 Keystore 加密存储。 */
 internal object McpServerHostSettingsRepository {
-    private const val PREFS = "eta_mcp_server"
+    private const val PREFS = "cn_mcp_server"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_LAN = "lan_enabled"
     private const val KEY_PORT = "port"
     private const val KEY_TIERS = "tiers"
     private const val KEY_ALLOW_ROOT = "allow_root"
     private const val KEY_CONFIRM = "confirm_sensitive"
-    private const val TOKEN_ID = "__eta_mcp_server_host__"
+    private const val TOKEN_ID = "__cn_mcp_server_host__"
     private const val TOKEN_BYTES = 32
 
     private val state = MutableStateFlow(McpServerHostSettings())
@@ -90,7 +90,7 @@ internal object McpServerHostSettingsRepository {
 
     private fun newToken(): String {
         val bytes = ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes)
-        return "eta_" + Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        return "cn_" + Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
     }
 
     private fun read(prefs: SharedPreferences): McpServerHostSettings {

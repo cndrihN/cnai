@@ -128,7 +128,7 @@ internal class EncryptedProviderCredentialStorage(context: Context) : ProviderCr
     }
 
     private companion object {
-        const val KEY_ALIAS = "eta_provider_credentials_v1"
+        const val KEY_ALIAS = "cn_provider_credentials_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_SIZE = 12
         const val MAX_BYTES = 262_144

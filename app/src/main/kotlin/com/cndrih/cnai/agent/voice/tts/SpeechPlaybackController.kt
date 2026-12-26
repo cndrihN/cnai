@@ -90,7 +90,7 @@ internal class SpeechPlaybackController(
                 if (error is CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) throw error
                 if (session == generation) {
                     val failure = error.speechFailure()
-                    AndroidAgentLogger.warn("Eta speech playback failed: code=${failure.code} type=${error.javaClass.simpleName}")
+                    AndroidAgentLogger.warn("Cn speech playback failed: code=${failure.code} type=${error.javaClass.simpleName}")
                     stop()
                     mutableState.value = SpeechPlaybackState(error = failure.userMessage)
                 }
@@ -134,7 +134,7 @@ internal class SpeechPlaybackController(
                     } catch (error: Exception) {
                         if (error is CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) throw error
                         if (streamed) throw error
-                        AndroidAgentLogger.warn("Eta speech stream unavailable, using segments: code=${error.speechFailure().code}")
+                        AndroidAgentLogger.warn("Cn speech stream unavailable, using segments: code=${error.speechFailure().code}")
                         ahead.release()
                     }
                 }

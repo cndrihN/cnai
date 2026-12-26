@@ -7,7 +7,7 @@ import android.os.Bundle
 import android.service.voice.VoiceInteractionService
 import com.cndrih.cnai.core.AssistantContextFlags
 
-class EtaVoiceInteractionService : VoiceInteractionService() {
+class CnVoiceInteractionService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
         activeService = this
@@ -23,32 +23,32 @@ class EtaVoiceInteractionService : VoiceInteractionService() {
 
     override fun onLaunchVoiceAssistFromKeyguard() {
         startActivity(
-            Intent(this, EtaVoiceAssistActivity::class.java)
+            Intent(this, CnVoiceAssistActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
 
-    private fun showEtaSession() {
+    private fun showCnSession() {
         showSession(Bundle(), AssistantContextFlags.forSdk(Build.VERSION.SDK_INT))
     }
 
     companion object {
         @Volatile
-        private var activeService: EtaVoiceInteractionService? = null
+        private var activeService: CnVoiceInteractionService? = null
 
         internal fun requestSession(): Boolean {
             val service = activeService ?: return false
-            service.showEtaSession()
+            service.showCnSession()
             return true
         }
     }
 }
 
-class EtaVoiceAssistActivity : Activity() {
+class CnVoiceAssistActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!EtaVoiceInteractionService.requestSession()) {
-            EtaAssistantOverlayService.show(this, null)
+        if (!CnVoiceInteractionService.requestSession()) {
+            CnAssistantOverlayService.show(this, null)
         }
         finish()
     }

@@ -131,7 +131,7 @@ internal class AgentContextCompactor(
         val covered = safe.sumOf { it.compactedUserTurns + if (it.role == "user") 1 else 0 }
 
         val archiveHeader = buildString {
-            append("[Eta 上下文摘要 · 归档 ").append(archiveId)
+            append("[Cn 上下文摘要 · 归档 ").append(archiveId)
             if (covered > 0) {
                 append(" · 覆盖第 1–").append(covered).append(" 轮用户对话")
                 if (previousCovered > 0 && covered > previousCovered) {

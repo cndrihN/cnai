@@ -83,7 +83,7 @@ internal class ReadAloudPlaybackService : Service() {
 
     companion object {
         private const val ACTION_STOP = "com.cndrih.cnai.action.STOP_READ_ALOUD"
-        private const val CHANNEL = "eta_read_aloud"
+        private const val CHANNEL = "cn_read_aloud"
         private const val NOTIFICATION_ID = 4204
 
         /** 当前朗读的停止入口；同一时间只有一个朗读，后开始的会替换前一个。 */

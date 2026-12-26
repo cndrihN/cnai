@@ -121,7 +121,7 @@ internal class IndexedPersonalSearch(private val service: PersonalContextQuerySe
                     val parts = reference.split(':')
                     if (
                         parts.size != 3 ||
-                            parts[0] != "eta-index" ||
+                            parts[0] != "cn-index" ||
                             PersonalContextSources.find(parts[1]) == null ||
                             !Regex("[0-9]{1,19}").matches(parts[2]) ||
                             parts[2].toLongOrNull() == null ||
@@ -156,7 +156,7 @@ internal class IndexedPersonalSearch(private val service: PersonalContextQuerySe
                     .optString("id")
                     .takeIf { it.toLongOrNull() != null }
                     ?.let {
-                        item.put("ref", "eta-index:$source:$it")
+                        item.put("ref", "cn-index:$source:$it")
                     }
             }
             result.put("reference_scope", "索引引用仅用于读取；修改原始应用记录必须重新核对原始对象 ID")

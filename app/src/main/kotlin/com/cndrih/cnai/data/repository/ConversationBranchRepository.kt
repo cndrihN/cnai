@@ -8,7 +8,7 @@ import com.cndrih.cnai.agent.roleplay.RoleplayMessageState
 import com.cndrih.cnai.data.db.ChunkedTextDao
 import com.cndrih.cnai.data.db.ConversationDao
 import com.cndrih.cnai.data.db.ConversationEntity
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.openTextStream
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -19,7 +19,7 @@ internal object ConversationBranchRepository {
     private const val PAGE_SIZE = 128
 
     suspend fun create(
-        database: EtaDatabase,
+        database: CnDatabase,
         sourceId: String,
         targetMessageId: String,
         branchId: String,

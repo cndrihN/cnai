@@ -18,7 +18,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * 在进程启动时注册 [XposedServiceHelper] 监听器，框架会通过 XposedProvider 推送 binder，
  * 随后 UI 即可拿到 [XposedService] 写入 RemotePreferences，跨进程同步到各 hook 进程。
  */
-class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
+class CnApp : Application(), XposedServiceHelper.OnServiceListener {
 
     /** 仅主进程创建；`:voice` / `:recognition` 等辅助进程保持为 null。 */
     internal var container: AppContainer? = null

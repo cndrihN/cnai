@@ -6,7 +6,7 @@ import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import com.cndrih.cnai.agent.roleplay.RoleplayBinding
 import com.cndrih.cnai.agent.roleplay.RoleplayMessageState
 import com.cndrih.cnai.data.model.ReasoningEffort
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.repository.ConversationBranchRepository
 import com.cndrih.cnai.ui.model.AgentChatHomeUiState
 import com.cndrih.cnai.ui.model.AgentChatMessageUi
@@ -38,7 +38,7 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
         now: Long,
         projectId: String? = null,
     ): AgentChatHomeUiState = mutex.withLock {
-        val database = EtaDatabase.get(context)
+        val database = CnDatabase.get(context)
         val state = database.withTransaction {
             ConversationBranchRepository.create(database, sourceId, targetMessageId, branchId, title, now)
             checkNotNull(AgentConversationStore.loadConversation(context, branchId))

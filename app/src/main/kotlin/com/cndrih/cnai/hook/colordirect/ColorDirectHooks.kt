@@ -70,7 +70,7 @@ internal object ColorDirectHooks {
             apkPath = applicationInfo.sourceDir,
             classLoader = classLoader,
             logger = logger,
-            cacheDirectory = applicationInfo.dataDir?.let { File(it, "cache/eta-dexkit") },
+            cacheDirectory = applicationInfo.dataDir?.let { File(it, "cache/cn-dexkit") },
             moduleNativeLibraryDirectory = moduleApplicationInfo.nativeLibraryDir,
             moduleApkPath = moduleApplicationInfo.sourceDir,
         ).use { targets ->

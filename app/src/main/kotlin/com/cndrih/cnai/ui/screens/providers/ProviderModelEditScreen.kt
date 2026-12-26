@@ -32,7 +32,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.model.provider.CustomBodyFilter
 import com.cndrih.cnai.agent.model.provider.ProviderUrls
@@ -94,7 +94,7 @@ internal fun ProviderModelEditScreen(
     var deleted by remember(providerId, modelId) { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
+        RuntimeConfigRepository.ensureDefaults(CnApp.serviceInstance)
     }
 
     val isNew = modelId.isNullOrBlank()
@@ -475,7 +475,7 @@ private fun ProviderModelEditContent(
                         }
                     }
                     val saved = ModelRepository.saveModel(provider.id, modelToSave)
-                    RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                    RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
                     Toast.makeText(
                         context,
                         resources.getString(R.string.provider_model_saved, saved.displayName),
@@ -503,7 +503,7 @@ private fun ProviderModelEditContent(
                 isSaving = true
                 try {
                     ModelRepository.deleteModel(provider.id, initialModel.id)
-                    RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                    RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
                     showDeleteDialog = false
                     Toast.makeText(
                         context,

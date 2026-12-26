@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import com.cndrih.cnai.agent.voice.ui.EtaSpeechPhase
+import com.cndrih.cnai.agent.voice.ui.CnSpeechPhase
 import com.cndrih.cnai.agent.voice.audio.SpeechAudioCapture
 import com.cndrih.cnai.agent.voice.audio.SpeechAudioLease
 import com.cndrih.cnai.agent.voice.audio.SpeechErrorCode
@@ -30,7 +30,7 @@ import com.cndrih.cnai.agent.voice.audio.speechFailure
 import com.cndrih.cnai.agent.voice.audio.validateSpeechSettings
 
 internal data class SpeechInputState(
-    val phase: EtaSpeechPhase = EtaSpeechPhase.IDLE,
+    val phase: CnSpeechPhase = CnSpeechPhase.IDLE,
     val preview: String = "",
     val level: Float = 0f,
     val progress: String = "",
@@ -38,7 +38,7 @@ internal data class SpeechInputState(
     val configureAvailable: Boolean = false,
     val holdToTalk: Boolean = false,
 ) {
-    val active: Boolean get() = phase != EtaSpeechPhase.IDLE
+    val active: Boolean get() = phase != CnSpeechPhase.IDLE
 }
 
 internal class SpeechInputController(
@@ -87,7 +87,7 @@ internal class SpeechInputController(
         cancel()
         val session = generation
         mutableState.value = SpeechInputState(
-            phase = EtaSpeechPhase.STARTING,
+            phase = CnSpeechPhase.STARTING,
             progress = AppStrings.get(R.string.voice_i18n_progress_connecting, "正在连接"),
             holdToTalk = holdToTalk,
         )
@@ -119,7 +119,7 @@ internal class SpeechInputController(
                                         onReady = {
                                             update {
                                                 it.copy(
-                                                    phase = EtaSpeechPhase.LISTENING,
+                                                    phase = CnSpeechPhase.LISTENING,
                                                     progress = if (it.holdToTalk) {
                                                         AppStrings.get(
                                                             R.string.voice_i18n_progress_hold_to_talk,
@@ -141,7 +141,7 @@ internal class SpeechInputController(
                                 }
                                 update {
                                     it.copy(
-                                        phase = EtaSpeechPhase.RECOGNIZING,
+                                        phase = CnSpeechPhase.RECOGNIZING,
                                         level = 0f,
                                         progress = if (it.holdToTalk) {
                                             AppStrings.get(
@@ -175,7 +175,7 @@ internal class SpeechInputController(
                             coroutineContext.ensureActive()
                             if (generation != session) throw CancellationException("Speech session replaced")
                             recognizeFile(context, config, secrets, wav) { progress ->
-                                update { it.copy(phase = EtaSpeechPhase.RECOGNIZING, progress = progress) }
+                                update { it.copy(phase = CnSpeechPhase.RECOGNIZING, progress = progress) }
                             }
                         }
                     } finally {
@@ -203,7 +203,7 @@ internal class SpeechInputController(
                 if (error is CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) throw error
                 if (generation == session) {
                     val failure = error.speechFailure()
-                    AndroidAgentLogger.warn("Eta speech recognition failed: code=${failure.code} type=${error.javaClass.simpleName}")
+                    AndroidAgentLogger.warn("Cn speech recognition failed: code=${failure.code} type=${error.javaClass.simpleName}")
                     cancel()
                     mutableState.value = SpeechInputState(
                         error = failure.userMessage,
@@ -222,7 +222,7 @@ internal class SpeechInputController(
     private suspend fun refined(session: Long, refineTranscript: Boolean, text: String): String {
         if (!refineTranscript || generation != session) return text
         mutableState.value = mutableState.value.copy(
-            phase = EtaSpeechPhase.RECOGNIZING,
+            phase = CnSpeechPhase.RECOGNIZING,
             preview = text,
             progress = AppStrings.get(R.string.voice_i18n_progress_refining, "正在校对"),
             level = 0f,
@@ -232,7 +232,7 @@ internal class SpeechInputController(
         } catch (error: Exception) {
             if (error is CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) throw error
             val failure = error.speechFailure()
-            AndroidAgentLogger.warn("Eta speech refine skipped: code=${failure.code} type=${error.javaClass.simpleName}")
+            AndroidAgentLogger.warn("Cn speech refine skipped: code=${failure.code} type=${error.javaClass.simpleName}")
             text
         }
     }
@@ -240,14 +240,14 @@ internal class SpeechInputController(
     fun finish() {
         if (!mutableState.value.active || finishRequested) return
         finishRequested = true
-        if (mutableState.value.phase == EtaSpeechPhase.STARTING) { cancel(); return }
+        if (mutableState.value.phase == CnSpeechPhase.STARTING) { cancel(); return }
         recorder?.finish()
         val progressText = if (mutableState.value.holdToTalk) {
             AppStrings.get(R.string.voice_i18n_progress_recognizing_and_sending, "正在识别并发送")
         } else {
             AppStrings.get(R.string.voice_i18n_progress_recognizing, "正在识别")
         }
-        mutableState.value = mutableState.value.copy(phase = EtaSpeechPhase.RECOGNIZING, progress = progressText, level = 0f)
+        mutableState.value = mutableState.value.copy(phase = CnSpeechPhase.RECOGNIZING, progress = progressText, level = 0f)
     }
 
     fun cancel() {

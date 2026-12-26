@@ -25,7 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cndrih.cnai.BuildConfig
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.accessibility.AccessibilityProtectionClient
 import com.cndrih.cnai.agent.accessibility.AgentAccessibilityService
@@ -196,7 +196,7 @@ private fun SettingsPageContent(
     // prefs 绑定到 XposedService：service 到达时切换到 RemotePreferences（跨进程提交到
     // LSPosed 数据库）；未就绪时保持 null，UI 禁止修改。
     var prefs by remember {
-        mutableStateOf(Prefs.cachedRemotePreferencesForUi(EtaApp.serviceInstance))
+        mutableStateOf(Prefs.cachedRemotePreferencesForUi(CnApp.serviceInstance))
     }
     val agentPrefs = remember { Prefs.localAgentPreferences() }
     val pickerState = remember(providers, selectedProviderId, selectedModelId) {
@@ -247,7 +247,7 @@ private fun SettingsPageContent(
         if (chosen != null && targetPrefs != null) {
             if (putStringSync(targetPrefs, Prefs.Keys.AGENT_DEFAULT_REASONING_EFFORT, chosen.wireValue)) {
                 savedDefaultEffort = chosen
-                Prefs.reconcileAgentPreferences(EtaApp.serviceInstance)
+                Prefs.reconcileAgentPreferences(CnApp.serviceInstance)
             } else {
                 Toast.makeText(
                     context.applicationContext,
@@ -304,13 +304,13 @@ private fun SettingsPageContent(
         onDispose { targetPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     DisposableEffect(Unit) {
-        var lastService = EtaApp.serviceInstance
+        var lastService = CnApp.serviceInstance
         val initialCached = Prefs.cachedRemotePreferencesForUi(lastService)
         if (initialCached != null) {
             prefs = initialCached
             hasConnectedFramework = true
         }
-        val listener = object : EtaApp.ServiceStateListener {
+        val listener = object : CnApp.ServiceStateListener {
             override fun onServiceStateChanged(service: io.github.libxposed.service.XposedService?) {
                 if (service === lastService && prefs != null) return
                 lastService = service
@@ -331,8 +331,8 @@ private fun SettingsPageContent(
                 }
             }
         }
-        EtaApp.addServiceStateListener(listener, notifyImmediately = initialCached == null)
-        onDispose { EtaApp.removeServiceStateListener(listener) }
+        CnApp.addServiceStateListener(listener, notifyImmediately = initialCached == null)
+        onDispose { CnApp.removeServiceStateListener(listener) }
     }
     val powerAssistantTargets = PowerAssistantTarget.entries
     val powerAssistantItems = powerAssistantTargets.map { target -> target.displayName() }
@@ -591,7 +591,7 @@ private fun SettingsPageContent(
         item(key = "section_assistant_takeover") {
             SettingsGroupCard {
                 ArrowPreference(
-                    title = stringResource(R.string.ui_eta_system_assistant_003e9b),
+                    title = stringResource(R.string.ui_cn_system_assistant_003e9b),
                     onClick = openAssistantSettings,
                 )
                 ArrowPreference(
@@ -758,7 +758,7 @@ private fun SwitchPref(
                 checked = value
                 history.recordCommittedBoolean(key, value)
                 if (key in Prefs.Keys.LOCAL_AGENT_KEYS) {
-                    Prefs.reconcileAgentPreferences(EtaApp.serviceInstance)
+                    Prefs.reconcileAgentPreferences(CnApp.serviceInstance)
                 }
             } else {
                 Toast.makeText(
@@ -798,7 +798,7 @@ private fun PowerAssistantTarget.displayName(): String =
     when (this) {
         PowerAssistantTarget.OEM -> stringResource(R.string.power_assistant_system_default)
         PowerAssistantTarget.GEMINI -> "Gemini"
-        PowerAssistantTarget.ETA -> "CNAI"
+        PowerAssistantTarget.CN -> "CNAI"
     }
 
 private fun isAgentAccessibilityEnabled(context: Context): Boolean {

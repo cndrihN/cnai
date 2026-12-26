@@ -3,7 +3,7 @@ package com.cndrih.cnai.agent.device
 import android.content.Context
 import org.json.JSONObject
 
-/** 结构化设备工具只操作 Eta 所属用户，不能把前台用户误当成调用方用户。 */
+/** 结构化设备工具只操作 Cn 所属用户，不能把前台用户误当成调用方用户。 */
 internal object DeviceToolContract {
     // Android UID 的用户段宽度由系统 UserHandle 定义；公开 SDK 不提供数值 userId 的读取接口。
     fun appUserId(context: Context): Int = context.applicationInfo.uid / 100_000
@@ -15,7 +15,7 @@ internal object DeviceToolContract {
             return failure("INVALID_ARGUMENT", "user_id 必须是非负整数")
         }
         if (requested.toInt() == userId) return null
-        return failure("USER_SCOPE_UNSUPPORTED", "此工具只支持 Eta 所属的 Android 用户，不自动跨用户或工作资料执行")
+        return failure("USER_SCOPE_UNSUPPORTED", "此工具只支持 Cn 所属的 Android 用户，不自动跨用户或工作资料执行")
             .put("user_id", userId)
             .put("requested_user_id", requested.toInt())
     }

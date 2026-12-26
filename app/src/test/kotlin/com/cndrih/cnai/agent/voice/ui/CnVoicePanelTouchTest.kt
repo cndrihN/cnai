@@ -52,7 +52,7 @@ import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class, qualifiers = "w411dp-h896dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class EtaVoicePanelTouchTest {
+class CnVoicePanelTouchTest {
     @Test
     fun handleCanDragDownAfterEmptyEntryReceivesReply() = withPanel { panel ->
         panel.showReply()
@@ -70,7 +70,7 @@ class EtaVoicePanelTouchTest {
     @Test
     fun handleCanHandoffAfterReplyCompletesWithoutChangingBaseHeight() = withPanel { panel ->
         panel.showReply(processing = true)
-        panel.state.value = panel.state.value.copy(phase = EtaVoicePhase.READY)
+        panel.state.value = panel.state.value.copy(phase = CnVoicePhase.READY)
         panel.advance()
         panel.dragBy(-80f)
         assertEquals(1, panel.opened)
@@ -88,31 +88,31 @@ class EtaVoicePanelTouchTest {
     @Test
     fun streamingReplyGrowsMonotonicallyWithoutPostCompletionBounceOrDrop() = withPanel { panel ->
         for (lineCount in listOf(4, 10, 18)) {
-            panel.state.value = EtaVoiceUiState(
+            panel.state.value = CnVoiceUiState(
                 messages = listOf(
                     AgentMessageUi(
                         id = "reply",
-                        content = (1..lineCount).joinToString("\n") { "Eta 流式回复第 $it 行" },
+                        content = (1..lineCount).joinToString("\n") { "Cn 流式回复第 $it 行" },
                         renderMarkdown = false,
                         isStreaming = true,
                     ),
                 ),
-                phase = EtaVoicePhase.PROCESSING,
+                phase = CnVoicePhase.PROCESSING,
             )
             panel.advance(12)
         }
         panel.advance(60)
         val topBeforeComplete = panel.handleBounds().top
-        panel.state.value = EtaVoiceUiState(
+        panel.state.value = CnVoiceUiState(
             messages = listOf(
                 AgentMessageUi(
                     id = "reply",
-                    content = (1..18).joinToString("\n") { "Eta 流式回复第 $it 行" },
+                    content = (1..18).joinToString("\n") { "Cn 流式回复第 $it 行" },
                     renderMarkdown = false,
                     isStreaming = false,
                 ),
             ),
-            phase = EtaVoicePhase.READY,
+            phase = CnVoicePhase.READY,
         )
         var minTopAfterComplete = topBeforeComplete
         var maxTopAfterComplete = topBeforeComplete
@@ -257,7 +257,7 @@ class EtaVoicePanelTouchTest {
 
     @Test
     fun voiceCapsuleSwitchesSmoothlyBetweenListeningAndKeyboard() = withPanel { panel ->
-        panel.speech.value = EtaSpeechState(phase = EtaSpeechPhase.LISTENING)
+        panel.speech.value = CnSpeechState(phase = CnSpeechPhase.LISTENING)
         panel.advance(30)
         assertFalse(panel.hasTextInput())
         assertTrue(panel.hasActionDescription(R.string.voice_use_keyboard))
@@ -265,7 +265,7 @@ class EtaVoicePanelTouchTest {
         panel.assertSuggestionCapsulesTopUnclipped()
         panel.clickActionDescription(R.string.voice_use_keyboard)
         assertEquals(1, panel.keyboardSwitches)
-        panel.speech.value = EtaSpeechState()
+        panel.speech.value = CnSpeechState()
         panel.advance(30)
         assertTrue(panel.hasTextInput())
         assertTrue(panel.hasMicrophone())
@@ -399,8 +399,8 @@ class EtaVoicePanelTouchTest {
         appearance: AppearanceSettings,
         private val onGainWindowFocus: () -> Unit,
     ) {
-        val state = mutableStateOf(EtaVoiceUiState())
-        val speech = mutableStateOf(EtaSpeechState())
+        val state = mutableStateOf(CnVoiceUiState())
+        val speech = mutableStateOf(CnSpeechState())
         val recognitionEnabled = mutableStateOf(recognitionEnabled)
         private val entranceComplete = mutableStateOf(false)
         private val inputFocusRequestKey = mutableStateOf(-1)
@@ -432,7 +432,7 @@ class EtaVoicePanelTouchTest {
                         LocalSquircleEnabled provides false,
                         LocalSoftwareKeyboardController provides keyboard,
                     ) {
-                        EtaVoicePanel(
+                        CnVoicePanel(
                             speechLevel = { 0f },
                             state = state.value,
                             input = remember { TextFieldState() },
@@ -456,7 +456,7 @@ class EtaVoicePanelTouchTest {
                             onOpenSpeechSettings = {},
                             onKeyboard = { keyboardSwitches++ },
                             inputFocusRequestKey = inputFocusRequestKey.value,
-                            canOpenConversation = state.value.phase == EtaVoicePhase.READY &&
+                            canOpenConversation = state.value.phase == CnVoicePhase.READY &&
                                 state.value.messages.isNotEmpty(),
                             handoffRunning = false,
                             exitRequested = false,
@@ -480,15 +480,15 @@ class EtaVoicePanelTouchTest {
         }
 
         fun showReply(processing: Boolean = false) {
-            state.value = EtaVoiceUiState(
+            state.value = CnVoiceUiState(
                 messages = listOf(
                     AgentMessageUi(
                         id = "reply",
-                        content = (1..70).joinToString("\n") { "Eta 测试回复 $it" },
+                        content = (1..70).joinToString("\n") { "Cn 测试回复 $it" },
                         renderMarkdown = false,
                     ),
                 ),
-                phase = if (processing) EtaVoicePhase.PROCESSING else EtaVoicePhase.READY,
+                phase = if (processing) CnVoicePhase.PROCESSING else CnVoicePhase.READY,
             )
             advance()
         }
@@ -750,7 +750,7 @@ class EtaVoicePanelTouchTest {
         }
 
         private fun findHandle(node: SemanticsNode): SemanticsNode? {
-            if (node.config.getOrNull(SemanticsProperties.TestTag) == "eta_assistant_drag_handle") return node
+            if (node.config.getOrNull(SemanticsProperties.TestTag) == "cn_assistant_drag_handle") return node
             for (child in node.children) findHandle(child)?.let { return it }
             return null
         }

@@ -20,7 +20,7 @@ class ShellProcessSupervisorTest {
     fun missingSetsidFailsClosedWhenTreeFallbackIsDisabled() {
         val supervisor = ShellProcessSupervisor(
             allowTreeFallback = false,
-            setsidCommand = "eta-test-missing-setsid",
+            setsidCommand = "cn-test-missing-setsid",
         )
 
         val process = supervisor.startShellProcess(
@@ -55,15 +55,15 @@ class ShellProcessSupervisorTest {
 
         assertFalse(payload.contains("\\\""))
         assertTrue(payload.contains("unshare -m --propagation private"))
-        assertTrue(payload.contains("\"\$eta_busybox\" ash -c "))
-        assertTrue(payload.contains("mkdir -p /data/local/tmp/eta"))
-        assertTrue(payload.indexOf("mkdir -p /data/local/tmp/eta") < payload.indexOf("unshare -m --propagation private"))
+        assertTrue(payload.contains("\"\$cn_busybox\" ash -c "))
+        assertTrue(payload.contains("mkdir -p /data/local/tmp/cn"))
+        assertTrue(payload.indexOf("mkdir -p /data/local/tmp/cn") < payload.indexOf("unshare -m --propagation private"))
         assertTrue(payload.contains("mount -t proc"))
-        assertTrue(payload.contains("eta_mount_required /data/local/tmp"))
-        assertTrue(payload.contains("eta_mount_required /data/local/tmp/eta"))
-        assertTrue(payload.contains("eta_rootfs/workspace"))
+        assertTrue(payload.contains("cn_mount_required /data/local/tmp"))
+        assertTrue(payload.contains("cn_mount_required /data/local/tmp/cn"))
+        assertTrue(payload.contains("cn_rootfs/workspace"))
         assertTrue(payload.contains("chroot"))
-        assertTrue(payload.contains("eta_has_busybox_applet"))
+        assertTrue(payload.contains("cn_has_busybox_applet"))
         assertTrue(payload.contains("CN_PROOT_UNAVAILABLE"))
         val syntax = ProcessBuilder("sh", "-n", "-c", payload).redirectErrorStream(true).start()
         val syntaxOutput = syntax.inputStream.bufferedReader().readText()
@@ -71,7 +71,7 @@ class ShellProcessSupervisorTest {
         assertTrue(payload.contains(AlpineEnvironmentPaths.READY_MARKER))
         assertTrue(payload.contains("/bin/busybox env -i"))
         // Alpine 的 /bin/sh 是绝对符号链接，Android 侧就绪检查必须放行符号链接。
-        assertTrue(payload.contains("[ -h \"\$eta_rootfs/bin/sh\" ]"))
+        assertTrue(payload.contains("[ -h \"\$cn_rootfs/bin/sh\" ]"))
 
         val debianPayload = supervisor.buildLinuxPayload(
             rootfsPath = "/data/user/0/com.cndrih.cnai/files/terminal/debian/rootfs",
@@ -102,11 +102,11 @@ class ShellProcessSupervisorTest {
 
     @Test
     fun ptyLauncherUsesNativePtyForEveryIdentity() {
-        val executable = File("/data/app/eta/lib/arm64/libeta_pty.so")
+        val executable = File("/data/app/cn/lib/arm64/libcn_pty.so")
         val supervisor = ShellProcessSupervisor(ptyExecutable = { executable })
         listOf("user", "root").forEach { identity ->
             val launcher = supervisor.buildTrackedShellLauncher(
-                ownershipFile = File(System.getProperty("java.io.tmpdir"), "eta-pty-test.owner"),
+                ownershipFile = File(System.getProperty("java.io.tmpdir"), "cn-pty-test.owner"),
                 ownershipToken = "token123",
                 command = null,
                 identity = identity,
@@ -127,7 +127,7 @@ class ShellProcessSupervisorTest {
     @Test(expected = IOException::class)
     fun ptyLauncherRejectsMissingNativePty() {
         ShellProcessSupervisor(ptyExecutable = { null }).buildTrackedShellLauncher(
-            ownershipFile = File(System.getProperty("java.io.tmpdir"), "eta-pty-test.owner"),
+            ownershipFile = File(System.getProperty("java.io.tmpdir"), "cn-pty-test.owner"),
             ownershipToken = "token123",
             command = null,
             identity = "user",
@@ -144,9 +144,9 @@ class ShellProcessSupervisorTest {
         val payload = supervisor.buildAndroidPayload("root", command = null, interactivePty = true)
 
         assertTrue(payload.contains("*' v1.35.'*|*' v1.36.'*)"))
-        assertTrue(payload.contains("--install -s '/data/local/tmp/eta/.busybox'"))
-        assertTrue(payload.contains("export PATH=\"${'$'}PATH:\"'/data/local/tmp/eta/.busybox'; sh;;"))
-        assertTrue(payload.contains("*) export ASH_STANDALONE=1; \"${'$'}eta_busybox\" ash ;;"))
+        assertTrue(payload.contains("--install -s '/data/local/tmp/cn/.busybox'"))
+        assertTrue(payload.contains("export PATH=\"${'$'}PATH:\"'/data/local/tmp/cn/.busybox'; sh;;"))
+        assertTrue(payload.contains("*) export ASH_STANDALONE=1; \"${'$'}cn_busybox\" ash ;;"))
         val syntax = ProcessBuilder("sh", "-n", "-c", payload).redirectErrorStream(true).start()
         val output = syntax.inputStream.bufferedReader().readText()
         assertEquals(output, 0, syntax.waitFor())
@@ -169,10 +169,10 @@ class ShellProcessSupervisorTest {
         }
 
         fun runExecScript(rootfs: File, mode: String, payload: String = "", termType: String = "xterm-256color"): List<String> {
-            val script = "eta_rootfs=\$1; eta_busybox=\$2; eta_mode=\$3; eta_payload=\$4\n" +
+            val script = "cn_rootfs=\$1; cn_busybox=\$2; cn_mode=\$3; cn_payload=\$4\n" +
                 supervisor.buildLinuxChrootExecScript(termType)
             val process = ProcessBuilder(
-                "sh", "-c", script, "eta-test", rootfs.absolutePath, fakeBusybox.absolutePath, mode, payload,
+                "sh", "-c", script, "cn-test", rootfs.absolutePath, fakeBusybox.absolutePath, mode, payload,
             ).redirectErrorStream(true).start()
             val lines = process.inputStream.bufferedReader().readLines()
             assertEquals(lines.joinToString("\n"), 0, process.waitFor())
@@ -225,7 +225,7 @@ class ShellProcessSupervisorTest {
 
     @Test
     fun interactiveLinuxPayloadUsesInteractiveModeAndXtermAndPassesSyntaxCheck() {
-        val executable = File("/data/app/eta/lib/arm64/libeta_pty.so")
+        val executable = File("/data/app/cn/lib/arm64/libcn_pty.so")
         val supervisor = ShellProcessSupervisor(ptyExecutable = { executable })
         val rootfs = "/data/user/0/com.cndrih.cnai/files/terminal/debian/rootfs"
         val payload = supervisor.buildLinuxPayload(
@@ -237,7 +237,7 @@ class ShellProcessSupervisorTest {
         assertTrue(payload.contains(" interactive ''"))
 
         val launcher = supervisor.buildTrackedShellLauncher(
-            ownershipFile = File(temporary.root, "eta-linux-pty.owner"),
+            ownershipFile = File(temporary.root, "cn-linux-pty.owner"),
             ownershipToken = "tok",
             command = null,
             identity = "root",
@@ -293,7 +293,7 @@ class ShellProcessSupervisorTest {
         fun runMountScript(env: Map<String, String>): Pair<Int, String> {
             logFile.writeText("")
             val process = ProcessBuilder(
-                "sh", "-c", supervisor.buildLinuxChrootMountScript(), "eta-mount-test",
+                "sh", "-c", supervisor.buildLinuxChrootMountScript(), "cn-mount-test",
                 rootfs.absolutePath, fakeBusybox.absolutePath, "command", "",
             ).apply {
                 environment().putAll(env)

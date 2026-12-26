@@ -12,7 +12,7 @@ import com.cndrih.cnai.agent.auth.ProviderLoginPrompt
 import com.cndrih.cnai.agent.runtime.AgentRunController
 import com.cndrih.cnai.core.AppStrings
 
-/** 仅由 Eta 主进程初始化和访问；调用方在 I/O 线程执行，不将返回的令牌写入配置。 */
+/** 仅由 Cn 主进程初始化和访问；调用方在 I/O 线程执行，不将返回的令牌写入配置。 */
 internal object ProviderCredentialRepository {
     @Volatile private var sessions: ProviderCredentialSessions? = null
 
@@ -47,7 +47,7 @@ internal object ProviderCredentialRepository {
             "oauth_not_initialized",
             AppStrings.get(
                 R.string.repo_err_auth_service_not_ready,
-                "登录服务尚未就绪，请重新打开 Eta",
+                "登录服务尚未就绪，请重新打开 Cn",
             ),
         )
 }

@@ -83,9 +83,9 @@ private val ComposerModeEasing = CubicBezierEasing(0.20f, 0f, 0f, 1f)
 
 @Composable
 internal fun AssistantComposer(
-    state: EtaVoiceUiState,
+    state: CnVoiceUiState,
     input: TextFieldState,
-    speech: EtaSpeechState,
+    speech: CnSpeechState,
     speechLevel: () -> Float,
     recognitionEnabled: Boolean,
     inputFocusRequestKey: Int,
@@ -96,7 +96,7 @@ internal fun AssistantComposer(
     onOpenSpeechSettings: () -> Unit,
     onKeyboard: () -> Unit,
     keyboardVisible: Boolean,
-    colors: EtaVoicePanelColors,
+    colors: CnVoicePanelColors,
     onInputEdited: () -> Unit,
     onSubmit: () -> Unit,
     onStop: () -> Unit,
@@ -106,7 +106,7 @@ internal fun AssistantComposer(
     val voiceMode = recognitionEnabled && speech.active && !speech.holdToTalk && state.messages.isEmpty()
 
     Column(modifier = modifier) {
-        if (recognitionEnabled) EtaSpeechFeedback(speech, colors, onOpenSpeechSettings)
+        if (recognitionEnabled) CnSpeechFeedback(speech, colors, onOpenSpeechSettings)
         AnimatedContent(
             targetState = voiceMode,
             transitionSpec = {
@@ -157,9 +157,9 @@ internal fun AssistantComposer(
 
 @Composable
 private fun AssistantInputBar(
-    state: EtaVoiceUiState,
+    state: CnVoiceUiState,
     input: TextFieldState,
-    speech: EtaSpeechState,
+    speech: CnSpeechState,
     speechLevel: () -> Float,
     recognitionEnabled: Boolean,
     inputFocusRequestKey: Int,
@@ -168,7 +168,7 @@ private fun AssistantInputBar(
     onMicrophone: (holdToTalk: Boolean) -> Unit,
     onCancelSpeech: () -> Unit,
     onFinishSpeech: () -> Unit,
-    colors: EtaVoicePanelColors,
+    colors: CnVoicePanelColors,
     onInputEdited: () -> Unit,
     onSubmit: () -> Unit,
     onStop: () -> Unit,
@@ -181,11 +181,11 @@ private fun AssistantInputBar(
             onInputEdited()
         }
     }
-    val canSubmit = input.text.isNotBlank() && state.phase != EtaVoicePhase.PROCESSING
+    val canSubmit = input.text.isNotBlank() && state.phase != CnVoicePhase.PROCESSING
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val windowInfo = LocalWindowInfo.current
-    val inputEnabled = state.phase != EtaVoicePhase.PROCESSING && !speech.active
+    val inputEnabled = state.phase != CnVoicePhase.PROCESSING && !speech.active
     LaunchedEffect(inputFocusRequestKey, inputEnabled) {
         if (inputFocusRequestKey < 0 || !inputEnabled) return@LaunchedEffect
         // 输入栏挂载且浮窗取得焦点后再连接 IME，避免动画切换时请求落在尚不存在的输入框上。
@@ -211,29 +211,29 @@ private fun AssistantInputBar(
     val hintColor = if (speech.holdToTalk) colors.accent else colors.inputTertiary
     val glyphKind = when {
         speech.active && !speech.holdToTalk -> AssistantGlyphKind.Stop
-        state.phase == EtaVoicePhase.PROCESSING -> AssistantGlyphKind.Stop
+        state.phase == CnVoicePhase.PROCESSING -> AssistantGlyphKind.Stop
         speech.holdToTalk -> AssistantGlyphKind.Voice
         canSubmit || !recognitionEnabled -> AssistantGlyphKind.Send
         else -> AssistantGlyphKind.Voice
     }
     val trailingDescription = when {
         speech.active -> R.string.voice_finish_speech
-        state.phase == EtaVoicePhase.PROCESSING -> R.string.action_stop
+        state.phase == CnVoicePhase.PROCESSING -> R.string.action_stop
         canSubmit || !recognitionEnabled -> R.string.voice_send
         else -> R.string.voice_tap_to_speak
     }
     val trailingAction = when {
         speech.active -> onFinishSpeech
-        state.phase == EtaVoicePhase.PROCESSING -> onStop
+        state.phase == CnVoicePhase.PROCESSING -> onStop
         canSubmit || !recognitionEnabled -> onSubmit
         else -> { { onMicrophone(false) } }
     }
-    val trailingEnabled = speech.phase != EtaSpeechPhase.RECOGNIZING &&
-        (recognitionEnabled || canSubmit || state.phase == EtaVoicePhase.PROCESSING)
+    val trailingEnabled = speech.phase != CnSpeechPhase.RECOGNIZING &&
+        (recognitionEnabled || canSubmit || state.phase == CnVoicePhase.PROCESSING)
     val trailingContainerColor by animateColorAsState(
         targetValue = when {
             speech.holdToTalk -> colors.accent
-            speech.active || state.phase == EtaVoicePhase.PROCESSING -> colors.inputPrimary
+            speech.active || state.phase == CnVoicePhase.PROCESSING -> colors.inputPrimary
             canSubmit -> colors.accent
             else -> colors.controlSurface
         },
@@ -243,7 +243,7 @@ private fun AssistantInputBar(
     val trailingIconTint by animateColorAsState(
         targetValue = when {
             speech.holdToTalk || canSubmit -> colors.onAccent
-            speech.active || state.phase == EtaVoicePhase.PROCESSING ->
+            speech.active || state.phase == CnVoicePhase.PROCESSING ->
                 if (colors.dark) Color(0xFF17191E) else Color.White
             !trailingEnabled -> colors.inputTertiary.copy(alpha = 0.42f)
             else -> colors.inputPrimary
@@ -320,7 +320,7 @@ private fun AssistantInputBar(
             holdingSpeech = speech.holdToTalk,
             speechLevel = speechLevel,
             enabled = trailingEnabled,
-            holdToTalkAvailable = recognitionEnabled && !speech.active && !canSubmit && state.phase != EtaVoicePhase.PROCESSING,
+            holdToTalkAvailable = recognitionEnabled && !speech.active && !canSubmit && state.phase != CnVoicePhase.PROCESSING,
             onClick = trailingAction,
             onHoldStart = { onMicrophone(true) },
             onHoldEnd = onFinishSpeech,
@@ -439,10 +439,10 @@ private fun AssistantTrailingButton(
  */
 @Composable
 private fun AssistantVoiceEntry(
-    speech: EtaSpeechState,
+    speech: CnSpeechState,
     speechLevel: () -> Float,
     input: TextFieldState,
-    colors: EtaVoicePanelColors,
+    colors: CnVoicePanelColors,
     onKeyboard: () -> Unit,
     onFinishSpeech: () -> Unit,
 ) {
@@ -465,7 +465,7 @@ private fun AssistantVoiceEntry(
 
     val hasTranscript = input.text.isNotBlank()
     val statusLabel = stringResource(
-        if (speech.phase == EtaSpeechPhase.RECOGNIZING) {
+        if (speech.phase == CnSpeechPhase.RECOGNIZING) {
             R.string.voice_recognizing
         } else {
             R.string.voice_listening
@@ -568,7 +568,7 @@ private fun AssistantVoiceEntry(
             iconTint = colors.onAccent,
             dark = colors.dark,
             progress = stopProgress.value,
-            enabled = stopProgress.value >= 0.4f && speech.phase != EtaSpeechPhase.RECOGNIZING,
+            enabled = stopProgress.value >= 0.4f && speech.phase != CnSpeechPhase.RECOGNIZING,
             onClick = onFinishSpeech,
         )
     }

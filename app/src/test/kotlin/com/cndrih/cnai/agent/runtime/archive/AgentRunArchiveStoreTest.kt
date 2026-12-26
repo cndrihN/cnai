@@ -1,6 +1,6 @@
 package com.cndrih.cnai.agent.runtime.archive
 
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import android.content.Context
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import org.junit.Assert.assertEquals
@@ -24,8 +24,8 @@ class AgentRunArchiveStoreTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @Test

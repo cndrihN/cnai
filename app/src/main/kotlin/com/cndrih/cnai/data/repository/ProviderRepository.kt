@@ -4,7 +4,7 @@ import android.content.Context
 import com.cndrih.cnai.R
 import com.cndrih.cnai.core.AppStrings
 import com.cndrih.cnai.data.datastore.SettingsDataStore
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.ProviderWithModelsSeed
 import com.cndrih.cnai.data.db.toDomain
 import com.cndrih.cnai.data.db.toEntity
@@ -283,7 +283,7 @@ internal object ProviderRepository {
     }
 
     private fun dao() =
-        EtaDatabase.get(appContext()).providerDao()
+        CnDatabase.get(appContext()).providerDao()
 
     private fun appContext(): Context {
         check(::applicationContext.isInitialized) {

@@ -26,7 +26,7 @@ class McpServerForegroundServiceTest {
 
     @After
     fun tearDown() {
-        EtaMcpServerHost.disable(context)
+        CnMcpServerHost.disable(context)
         setCachedTokenForTest(null)
         shadowOf(Looper.getMainLooper()).idle()
     }
@@ -35,7 +35,7 @@ class McpServerForegroundServiceTest {
     fun notificationDisplaysEndpointUrlOpensHostScreenAndExposesStopAction() {
         val lanNotification = McpServerForegroundService.buildNotification(
             context,
-            EtaMcpServerHost.Status(running = true, port = 8790, lanAddresses = listOf("192.168.1.8")),
+            CnMcpServerHost.Status(running = true, port = 8790, lanAddresses = listOf("192.168.1.8")),
         )
         assertEquals(
             context.getString(R.string.mcp_host_fg_title),
@@ -51,11 +51,11 @@ class McpServerForegroundServiceTest {
         )
         val stopAction = lanNotification.actions.single()
         assertEquals(context.getString(R.string.mcp_host_action_stop), stopAction.title.toString())
-        assertEquals(EtaMcpServerHost.ACTION_STOP, shadowOf(stopAction.actionIntent).savedIntent.action)
+        assertEquals(CnMcpServerHost.ACTION_STOP, shadowOf(stopAction.actionIntent).savedIntent.action)
 
         val localOnlyNotification = McpServerForegroundService.buildNotification(
             context,
-            EtaMcpServerHost.Status(running = true, port = 8790, lanAddresses = emptyList()),
+            CnMcpServerHost.Status(running = true, port = 8790, lanAddresses = emptyList()),
         )
         assertEquals(
             "http://127.0.0.1:8790/mcp",
@@ -65,13 +65,13 @@ class McpServerForegroundServiceTest {
 
     @Test
     fun hostLifecycleStartsDedicatedForegroundServiceAndStopsCleanlyWithoutLeakingToken() {
-        val fakeToken = "eta_fake_test_token_value"
+        val fakeToken = "cn_fake_test_token_value"
         setCachedTokenForTest(fakeToken)
         McpServerHostSettingsRepository.update(context) {
             it.copy(enabled = true, port = 0, lanEnabled = false)
         }
-        EtaMcpServerHost.applySettings(context)
-        val status = EtaMcpServerHost.status.value
+        CnMcpServerHost.applySettings(context)
+        val status = CnMcpServerHost.status.value
         assertTrue(status.running)
         val boundPort = requireNotNull(status.port)
         val startedServices = generateSequence { shadowOf(context).nextStartedService }.toList()
@@ -87,9 +87,9 @@ class McpServerForegroundServiceTest {
             )
             assertFalse(notification.extras.toString().contains(fakeToken))
 
-            EtaMcpServerHost.disable(context)
+            CnMcpServerHost.disable(context)
             shadowOf(Looper.getMainLooper()).idle()
-            assertFalse(EtaMcpServerHost.status.value.running)
+            assertFalse(CnMcpServerHost.status.value.running)
             assertTrue(shadowOf(controller.get()).isForegroundStopped)
         } finally {
             controller.destroy()

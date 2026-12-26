@@ -68,7 +68,7 @@ internal class ShellProcessSupervisor(
         if (environment.isLinux && identity == "root" && effectiveLinuxBackend == LinuxExecutionBackend.PROOT) return null
         if (identity == "root" && !rootAvailable()) return null
         val ownershipFile = runCatching {
-            File.createTempFile("eta-terminal-", ".owner")
+            File.createTempFile("cn-terminal-", ".owner")
         }.getOrNull() ?: return null
         val ownershipToken = UUID.randomUUID().toString().replace("-", "")
         val launcher = try {
@@ -199,7 +199,7 @@ internal class ShellProcessSupervisor(
         ptyRows: Int = DEFAULT_PTY_ROWS,
     ): String {
         val managedCommand = command?.let { value ->
-            "$value\neta_status=${'$'}?\nwait\nexit ${'$'}eta_status"
+            "$value\neta_status=${'$'}?\nwait\nexit ${'$'}cn_status"
         }
         val payload = when (environment) {
             TerminalEnvironment.ANDROID -> buildAndroidPayload(
@@ -220,7 +220,7 @@ internal class ShellProcessSupervisor(
         }
 
         val path = shellQuote(ownershipFile.absolutePath)
-        val exportOwner = "export $ETA_PROCESS_OWNER_ENV=${shellQuote(ownershipToken)}"
+        val exportOwner = "export $CN_PROCESS_OWNER_ENV=${shellQuote(ownershipToken)}"
         if (pty) {
             // PTY 会话由原生组件建立独立 session 并在退出时回收整个进程组，Root 与普通身份共用同一入口。
             val executable = ptyExecutable() ?: throw IOException("PTY 组件不可用")
@@ -228,7 +228,7 @@ internal class ShellProcessSupervisor(
             return "$exportOwner; exec ${shellQuote(executable.absolutePath)} $ptyRows $ptyCols -- sh -c ${shellQuote(script)}"
         }
         val cleanupGroup =
-                "eta_cleanup_proc_group() { " +
+                "cn_cleanup_proc_group() { " +
                 "for stat_file in /proc/[0-9]*/stat; do " +
                 "[ -r \"${'$'}stat_file\" ] || continue; " +
                 "IFS= read -r stat < \"${'$'}stat_file\" || continue; " +
@@ -236,16 +236,16 @@ internal class ShellProcessSupervisor(
                 "[ \"${'$'}3\" = \"${'$'}${'$'}\" ] || continue; " +
                 "[ \"${'$'}pid\" = \"${'$'}${'$'}\" ] || kill -9 \"${'$'}pid\" 2>/dev/null; " +
                 "done; }; " +
-                "eta_cleanup_ps_group() { " +
+                "cn_cleanup_ps_group() { " +
                 "for pid in ${'$'}(ps -axo pid=,pgid= | " +
                 "awk -v group=\"${'$'}${'$'}\" '${'$'}2 == group && ${'$'}1 != group { print ${'$'}1 }'); do " +
                 "kill -9 \"${'$'}pid\" 2>/dev/null; done; }; " +
                 "if [ -d /proc/${'$'}${'$'} ]; then " +
-                "eta_cleanup_proc_group; eta_cleanup_proc_group; " +
-                "else eta_cleanup_ps_group; eta_cleanup_ps_group; fi"
+                "cn_cleanup_proc_group; cn_cleanup_proc_group; " +
+                "else cn_cleanup_ps_group; cn_cleanup_ps_group; fi"
         val groupScript =
             "printf '%s group\\n' \"${'$'}${'$'}\" > $path; " +
-                "$payload; eta_status=${'$'}?; $cleanupGroup; exit ${'$'}eta_status"
+                "$payload; cn_status=${'$'}?; $cleanupGroup; exit ${'$'}cn_status"
         val treeScript =
             "printf '%s tree\\n' \"${'$'}${'$'}\" > $path; $payload"
         val fallback = if (allowTreeFallback) {
@@ -271,21 +271,21 @@ internal class ShellProcessSupervisor(
         if (identity != "root") {
             return "sh $shellArgument".trimEnd()
         }
-        val discovery = AndroidBusyBox.discoveryScript(variable = "eta_busybox")
-        val ash = "export ASH_STANDALONE=1; \"${'$'}eta_busybox\" ash $shellArgument"
+        val discovery = AndroidBusyBox.discoveryScript(variable = "cn_busybox")
+        val ash = "export ASH_STANDALONE=1; \"${'$'}cn_busybox\" ash $shellArgument"
         val busyBoxShell = if (interactivePty) {
             val applets = shellQuote(BUSYBOX_APPLET_DIR)
-            "case \"${'$'}(\"${'$'}eta_busybox\" 2>&1 | head -n 1)\" in " +
+            "case \"${'$'}(\"${'$'}cn_busybox\" 2>&1 | head -n 1)\" in " +
                 "*' v1.35.'*|*' v1.36.'*) " +
-                "mkdir -p $applets 2>/dev/null && \"${'$'}eta_busybox\" --install -s $applets 2>/dev/null; " +
+                "mkdir -p $applets 2>/dev/null && \"${'$'}cn_busybox\" --install -s $applets 2>/dev/null; " +
                 "export PATH=\"${'$'}PATH:\"$applets; sh;; " +
                 "*) $ash;; esac"
         } else {
             ash
         }
         return "$discovery; " +
-            "if [ -n \"${'$'}eta_busybox\" ]; then " +
-            "export ETA_BUSYBOX=\"${'$'}eta_busybox\"; " +
+            "if [ -n \"${'$'}cn_busybox\" ]; then " +
+            "export CN_BUSYBOX=\"${'$'}cn_busybox\"; " +
             "$busyBoxShell; " +
             "else sh $shellArgument; fi"
     }
@@ -327,13 +327,13 @@ internal class ShellProcessSupervisor(
         // name 经 SharedFolderMounts 校验只含 [A-Za-z0-9._-]，可安全拼进双引号路径。
         // /workspace 即宿主 Root 工作区，挂载点若直接建在其中会在宿主留下同名空目录，被误当作共享内容写入；
         // 先在命名空间内覆盖一层 tmpfs，挂载点只存在于本会话。tmpfs 不可用时退回直接建挂载点。
-        val mountsRoot = "\"\$eta_rootfs${SharedFolderMounts.LINUX_MOUNTS_ROOT}\""
+        val mountsRoot = "\"\$cn_rootfs${SharedFolderMounts.LINUX_MOUNTS_ROOT}\""
         val mountsBlock = if (sharedMounts.isEmpty()) "" else buildString {
-            appendLine("\"\$eta_busybox\" mkdir -p $mountsRoot 2>/dev/null && \"\$eta_busybox\" mount -t tmpfs -o mode=0755 eta-mounts $mountsRoot 2>/dev/null")
+            appendLine("\"\$cn_busybox\" mkdir -p $mountsRoot 2>/dev/null && \"\$cn_busybox\" mount -t tmpfs -o mode=0755 cn-mounts $mountsRoot 2>/dev/null")
             append(
                 sharedMounts.joinToString("\n") { mount ->
-                    "eta_mount_optional ${shellQuote(mount.sourcePath)} " +
-                        "\"\$eta_rootfs${SharedFolderMounts.LINUX_MOUNTS_ROOT}/${mount.name}\" bind"
+                    "cn_mount_optional ${shellQuote(mount.sourcePath)} " +
+                        "\"\$cn_rootfs${SharedFolderMounts.LINUX_MOUNTS_ROOT}/${mount.name}\" bind"
                 },
             )
         }
@@ -344,7 +344,7 @@ internal class ShellProcessSupervisor(
         } else {
             "$innerScriptHead\n$mountsBlock\n$innerScriptTail"
         }
-        val discovery = AndroidBusyBox.discoveryScript(variable = "eta_busybox")
+        val discovery = AndroidBusyBox.discoveryScript(variable = "cn_busybox")
         val mountFailedPrefix = LinuxLaunchDiagnostics.MOUNT_FAILED_PREFIX
         val mountExit = LinuxLaunchDiagnostics.LAUNCH_SETUP_FAILED_EXIT_CODE
         val missingExit = LinuxLaunchDiagnostics.LAUNCH_PREREQUISITE_MISSING_EXIT_CODE
@@ -358,19 +358,19 @@ internal class ShellProcessSupervisor(
             nativeDirectory = nativeDirectory,
         )
         val prootFallbackGuard = """
-            eta_has_busybox_applet() {
-              eta_wanted=¤1
-              for eta_applet in $("¤eta_busybox" --list 2>/dev/null); do
-                [ "¤eta_applet" = "¤eta_wanted" ] && return 0
+            cn_has_busybox_applet() {
+              cn_wanted=¤1
+              for cn_applet in $("¤cn_busybox" --list 2>/dev/null); do
+                [ "¤cn_applet" = "¤cn_wanted" ] && return 0
               done
               return 1
             }
-            if [ -z "¤eta_busybox" ] ||
-                ! eta_has_busybox_applet ash ||
-                ! eta_has_busybox_applet unshare ||
-                ! eta_has_busybox_applet mount ||
-                ! eta_has_busybox_applet chroot ||
-                ! eta_has_busybox_applet mkdir; then
+            if [ -z "¤cn_busybox" ] ||
+                ! cn_has_busybox_applet ash ||
+                ! cn_has_busybox_applet unshare ||
+                ! cn_has_busybox_applet mount ||
+                ! cn_has_busybox_applet chroot ||
+                ! cn_has_busybox_applet mkdir; then
               $prootFallbackPayload
               exit $?
             fi
@@ -378,112 +378,112 @@ internal class ShellProcessSupervisor(
         // 在 unshare 建挂载命名空间之前先就地准备宿主工作区，避免 /data/local/tmp 缺失或命名空间内首次创建触发无上下文 125。
         val hostWorkspacePrep =
             "if [ ! -d /data/local/tmp ]; then " +
-                "\"${'$'}eta_busybox\" mkdir -p /data/local/tmp || mkdir -p /data/local/tmp || " +
+                "\"${'$'}cn_busybox\" mkdir -p /data/local/tmp || mkdir -p /data/local/tmp || " +
                 "{ echo '${mountFailedPrefix}${LinuxLaunchDiagnostics.STAGE_LOCAL_TMP_MKDIR}' >&2; exit $mountExit; }; " +
-                "\"${'$'}eta_busybox\" chown 2000:2000 /data/local/tmp 2>/dev/null || true; " +
-                "\"${'$'}eta_busybox\" chmod 0771 /data/local/tmp 2>/dev/null || true; " +
+                "\"${'$'}cn_busybox\" chown 2000:2000 /data/local/tmp 2>/dev/null || true; " +
+                "\"${'$'}cn_busybox\" chmod 0771 /data/local/tmp 2>/dev/null || true; " +
                 "fi; " +
-                "if [ ! -d /data/local/tmp/eta ]; then " +
-                "\"${'$'}eta_busybox\" mkdir -p /data/local/tmp/eta || mkdir -p /data/local/tmp/eta || " +
+                "if [ ! -d /data/local/tmp/cn ]; then " +
+                "\"${'$'}cn_busybox\" mkdir -p /data/local/tmp/cn || mkdir -p /data/local/tmp/cn || " +
                 "{ echo '${mountFailedPrefix}${LinuxLaunchDiagnostics.STAGE_WORKSPACE_MKDIR}' >&2; exit $mountExit; }; " +
                 "fi; "
         // Alpine 的 /bin/sh 是指向 /bin/busybox 的绝对符号链接，Android 侧 -x 会按宿主根目录
         // 解析链接目标而误判缺失；符号链接视为存在，真实可执行性由 chroot 后的内核解析兜底。
         return "$discovery; " +
-            "eta_rootfs=$rootfs; " +
+            "cn_rootfs=$rootfs; " +
             prootFallbackGuard + "; " +
-            "[ -n \"${'$' }eta_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
-            "{ [ -x \"${'$'}eta_rootfs/bin/sh\" ] || [ -h \"${'$'}eta_rootfs/bin/sh\" ]; } && " +
-            "( [ -x \"${'$'}eta_rootfs/usr/bin/env\" ] || [ -x \"${'$'}eta_rootfs/bin/busybox\" ] ) || " +
+            "[ -n \"${'$' }cn_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
+            "{ [ -x \"${'$'}cn_rootfs/bin/sh\" ] || [ -h \"${'$'}cn_rootfs/bin/sh\" ]; } && " +
+            "( [ -x \"${'$'}cn_rootfs/usr/bin/env\" ] || [ -x \"${'$'}cn_rootfs/bin/busybox\" ] ) || " +
             "{ echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; }; " +
             hostWorkspacePrep +
-            "\"${'$'}eta_busybox\" unshare -m --propagation private " +
-            "\"${'$'}eta_busybox\" ash -c ${shellQuote(innerScript)} eta-linux " +
-            "\"${'$'}eta_rootfs\" \"${'$'}eta_busybox\" $mode $payload"
+            "\"${'$'}cn_busybox\" unshare -m --propagation private " +
+            "\"${'$'}cn_busybox\" ash -c ${shellQuote(innerScript)} cn-linux " +
+            "\"${'$'}cn_rootfs\" \"${'$'}cn_busybox\" $mode $payload"
     }
 
     internal fun buildLinuxChrootMountScript(): String {
         val mountFailedPrefix = LinuxLaunchDiagnostics.MOUNT_FAILED_PREFIX
         val mountExit = LinuxLaunchDiagnostics.LAUNCH_SETUP_FAILED_EXIT_CODE
         return """
-            eta_rootfs=${'$'}1
-            eta_busybox=${'$'}2
-            eta_mode=${'$'}3
-            eta_payload=${'$'}4
-            eta_fail_mount() {
+            cn_rootfs=${'$'}1
+            cn_busybox=${'$'}2
+            cn_mode=${'$'}3
+            cn_payload=${'$'}4
+            cn_fail_mount() {
               printf '$mountFailedPrefix%s\n' "${'$'}1" >&2
               exit $mountExit
             }
-            eta_mount_required() {
-              eta_source=${'$'}1
-              eta_target=${'$'}2
-              eta_options=${'$'}3
-              eta_stage=${'$'}4
-              "${'$'}eta_busybox" mkdir -p "${'$'}eta_target" || eta_fail_mount "${'$'}{eta_stage}_mkdir"
-              "${'$'}eta_busybox" mount -o "${'$'}eta_options" "${'$'}eta_source" "${'$'}eta_target" || eta_fail_mount "${'$'}{eta_stage}_mount"
+            cn_mount_required() {
+              cn_source=${'$'}1
+              cn_target=${'$'}2
+              cn_options=${'$'}3
+              cn_stage=${'$'}4
+              "${'$'}cn_busybox" mkdir -p "${'$'}cn_target" || cn_fail_mount "${'$'}{cn_stage}_mkdir"
+              "${'$'}cn_busybox" mount -o "${'$'}cn_options" "${'$'}cn_source" "${'$'}cn_target" || cn_fail_mount "${'$'}{cn_stage}_mount"
             }
-            eta_mount_optional() {
-              eta_source=${'$'}1
-              eta_target=${'$'}2
-              eta_options=${'$'}3
-              "${'$'}eta_busybox" mkdir -p "${'$'}eta_target" 2>/dev/null || return 0
-              "${'$'}eta_busybox" mount -o "${'$'}eta_options" "${'$'}eta_source" "${'$'}eta_target" 2>/dev/null || true
+            cn_mount_optional() {
+              cn_source=${'$'}1
+              cn_target=${'$'}2
+              cn_options=${'$'}3
+              "${'$'}cn_busybox" mkdir -p "${'$'}cn_target" 2>/dev/null || return 0
+              "${'$'}cn_busybox" mount -o "${'$'}cn_options" "${'$'}cn_source" "${'$'}cn_target" 2>/dev/null || true
             }
-            "${'$'}eta_busybox" mkdir -p "${'$'}eta_rootfs/proc" || eta_fail_mount ${LinuxLaunchDiagnostics.STAGE_PROC_MKDIR}
-            "${'$'}eta_busybox" mount -t proc proc "${'$'}eta_rootfs/proc" || eta_fail_mount ${LinuxLaunchDiagnostics.STAGE_PROC_MOUNT}
-            "${'$'}eta_busybox" mkdir -p "${'$'}eta_rootfs/dev" || eta_fail_mount ${LinuxLaunchDiagnostics.STAGE_DEV_MKDIR}
-            if ! "${'$'}eta_busybox" mount -o rbind /dev "${'$'}eta_rootfs/dev"; then
-              "${'$'}eta_busybox" mount -o bind /dev "${'$'}eta_rootfs/dev" || eta_fail_mount ${LinuxLaunchDiagnostics.STAGE_DEV_MOUNT}
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_rootfs/proc" || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_PROC_MKDIR}
+            "${'$'}cn_busybox" mount -t proc proc "${'$'}cn_rootfs/proc" || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_PROC_MOUNT}
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_rootfs/dev" || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_DEV_MKDIR}
+            if ! "${'$'}cn_busybox" mount -o rbind /dev "${'$'}cn_rootfs/dev"; then
+              "${'$'}cn_busybox" mount -o bind /dev "${'$'}cn_rootfs/dev" || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_DEV_MOUNT}
               if [ -d /dev/pts ]; then
-                eta_mount_optional /dev/pts "${'$'}eta_rootfs/dev/pts" bind
+                cn_mount_optional /dev/pts "${'$'}cn_rootfs/dev/pts" bind
               fi
             fi
-            eta_mount_optional /sys "${'$'}eta_rootfs/sys" rbind
+            cn_mount_optional /sys "${'$'}cn_rootfs/sys" rbind
             if [ -d /storage/emulated/0 ]; then
-              eta_mount_optional /storage/emulated/0 "${'$'}eta_rootfs/storage/emulated/0" bind
+              cn_mount_optional /storage/emulated/0 "${'$'}cn_rootfs/storage/emulated/0" bind
             fi
-            [ -d /data/local/tmp ] || eta_fail_mount ${LinuxLaunchDiagnostics.STAGE_LOCAL_TMP_MKDIR}
-            eta_mount_required /data/local/tmp "${'$'}eta_rootfs/data/local/tmp" bind local_tmp
-            [ -d /data/local/tmp/eta ] || eta_fail_mount ${LinuxLaunchDiagnostics.STAGE_WORKSPACE_MKDIR}
-            eta_mount_required /data/local/tmp/eta "${'$'}eta_rootfs/workspace" bind workspace
+            [ -d /data/local/tmp ] || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_LOCAL_TMP_MKDIR}
+            cn_mount_required /data/local/tmp "${'$'}cn_rootfs/data/local/tmp" bind local_tmp
+            [ -d /data/local/tmp/cn ] || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_WORKSPACE_MKDIR}
+            cn_mount_required /data/local/tmp/cn "${'$'}cn_rootfs/workspace" bind workspace
         """.trimIndent()
     }
 
     internal fun buildLinuxChrootExecScript(termType: String): String = """
-        if [ "${'$'}eta_mode" = command ]; then
-          if [ -x "${'$'}eta_rootfs/usr/bin/env" ]; then
-            exec "${'$'}eta_busybox" chroot "${'$'}eta_rootfs" /usr/bin/env -i \
+        if [ "${'$'}cn_mode" = command ]; then
+          if [ -x "${'$'}cn_rootfs/usr/bin/env" ]; then
+            exec "${'$'}cn_busybox" chroot "${'$'}cn_rootfs" /usr/bin/env -i \
               HOME=/root USER=root LOGNAME=root SHELL=/bin/sh TERM=$termType NO_COLOR=1 \
               LANG=C.UTF-8 LC_ALL=C.UTF-8 \
               PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-              /bin/sh -lc "${'$'}eta_payload"
+              /bin/sh -lc "${'$'}cn_payload"
           fi
-          exec "${'$'}eta_busybox" chroot "${'$'}eta_rootfs" /bin/busybox env -i \
+          exec "${'$'}cn_busybox" chroot "${'$'}cn_rootfs" /bin/busybox env -i \
             HOME=/root USER=root LOGNAME=root SHELL=/bin/sh TERM=$termType NO_COLOR=1 \
             LANG=C.UTF-8 LC_ALL=C.UTF-8 \
             PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-            /bin/sh -lc "${'$'}eta_payload"
+            /bin/sh -lc "${'$'}cn_payload"
         fi
-        eta_shell=/bin/sh
-        if [ "${'$'}eta_mode" = interactive ]; then
-          if [ -x "${'$'}eta_rootfs/bin/bash" ] || [ -h "${'$'}eta_rootfs/bin/bash" ]; then
-            eta_shell=/bin/bash
-          elif [ -x "${'$'}eta_rootfs/usr/bin/bash" ] || [ -h "${'$'}eta_rootfs/usr/bin/bash" ]; then
-            eta_shell=/usr/bin/bash
+        cn_shell=/bin/sh
+        if [ "${'$'}cn_mode" = interactive ]; then
+          if [ -x "${'$'}cn_rootfs/bin/bash" ] || [ -h "${'$'}cn_rootfs/bin/bash" ]; then
+            cn_shell=/bin/bash
+          elif [ -x "${'$'}cn_rootfs/usr/bin/bash" ] || [ -h "${'$'}cn_rootfs/usr/bin/bash" ]; then
+            cn_shell=/usr/bin/bash
           fi
         fi
-        if [ -x "${'$'}eta_rootfs/usr/bin/env" ]; then
-          exec "${'$'}eta_busybox" chroot "${'$'}eta_rootfs" /usr/bin/env -i \
-            HOME=/root USER=root LOGNAME=root SHELL="${'$'}eta_shell" TERM=$termType \
+        if [ -x "${'$'}cn_rootfs/usr/bin/env" ]; then
+          exec "${'$'}cn_busybox" chroot "${'$'}cn_rootfs" /usr/bin/env -i \
+            HOME=/root USER=root LOGNAME=root SHELL="${'$'}cn_shell" TERM=$termType \
             LANG=C.UTF-8 LC_ALL=C.UTF-8 \
             PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-            "${'$'}eta_shell"
+            "${'$'}cn_shell"
         fi
-        exec "${'$'}eta_busybox" chroot "${'$'}eta_rootfs" /bin/busybox env -i \
-          HOME=/root USER=root LOGNAME=root SHELL="${'$'}eta_shell" TERM=$termType \
+        exec "${'$'}cn_busybox" chroot "${'$'}cn_rootfs" /bin/busybox env -i \
+          HOME=/root USER=root LOGNAME=root SHELL="${'$'}cn_shell" TERM=$termType \
           LANG=C.UTF-8 LC_ALL=C.UTF-8 \
           PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-          "${'$'}eta_shell"
+          "${'$'}cn_shell"
     """.trimIndent()
 
     private fun terminateProcessTree(
@@ -571,7 +571,7 @@ internal class ShellProcessSupervisor(
         requireOwnershipProof: Boolean,
     ) {
         val procPath = "/proc/${ownership.pid}"
-        val expectedOwner = shellQuote("$ETA_PROCESS_OWNER_ENV=${metadata.ownershipToken}")
+        val expectedOwner = shellQuote("$CN_PROCESS_OWNER_ENV=${metadata.ownershipToken}")
         val guardedCommand = if (requireOwnershipProof) {
             "[ -e $procPath ] || exit 0; " +
                 "[ -r $procPath/environ ] || exit 0; " +
@@ -616,7 +616,7 @@ internal class ShellProcessSupervisor(
 internal data class ShellProcessOwnership(val pid: Long, val token: String, val isolatedGroup: Boolean)
 
 /** 写入托管进程环境块的归属标记；巡检与停止前用它防止 PID 复用误杀。 */
-internal const val ETA_PROCESS_OWNER_ENV = "ETA_PROCESS_OWNER"
+internal const val CN_PROCESS_OWNER_ENV = "CN_PROCESS_OWNER"
 
 internal fun shellQuote(value: String): String =
     "'" + value.replace("'", "'\\''") + "'"
@@ -632,7 +632,7 @@ internal data class OneShotShellResult(
 /** 控制台 PTY 的前提是随包原生组件已被安装器提取为可执行文件；不启动进程，可在入口直接调用。 */
 internal fun ptySupported(): Boolean = TerminalRuntime.nativeExecutable(PTY_EXECUTABLE) != null
 
-internal const val PTY_EXECUTABLE = "libeta_pty.so"
+internal const val PTY_EXECUTABLE = "libcn_pty.so"
 internal const val SHELL_STDIN_FAILED_EXIT_CODE = -4
 
 /**

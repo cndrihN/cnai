@@ -2,7 +2,7 @@ package com.cndrih.cnai.data.repository.catalog
 
 import android.content.Context
 import com.cndrih.cnai.data.datastore.SettingsDataStore
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.model.CustomProviderSetting
 import com.cndrih.cnai.data.model.ModelSource
 import com.cndrih.cnai.data.model.ReasoningEffort
@@ -138,8 +138,8 @@ class CommunityCatalogRepositoryTest {
 
     @Test
     fun importedProviderDoesNotReplaceCurrentSelection() = runBlocking {
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
         SettingsDataStore.init(context)
         ProviderRepository.init(context)
         SettingsDataStore.setSelection(null, null)
@@ -165,8 +165,8 @@ class CommunityCatalogRepositoryTest {
 
     @Test
     fun importedModelPreservesReasoningCapabilitiesAndMaxOutputTokensThroughRuntimeConfig() = runBlocking {
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
         SettingsDataStore.init(context)
         ProviderRepository.init(context)
         val selection = CommunityCatalogParser.parse(

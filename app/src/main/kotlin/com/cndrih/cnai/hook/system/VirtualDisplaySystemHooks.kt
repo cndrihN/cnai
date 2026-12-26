@@ -15,10 +15,10 @@ import com.cndrih.cnai.core.ModuleLogger
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * 在 system_server 为 Eta 自身的后台虚拟屏授予 SYSTEM_UID 所有权、受信任显示标志、
+ * 在 system_server 为 Cn 自身的后台虚拟屏授予 SYSTEM_UID 所有权、受信任显示标志、
  * 隐藏软键盘策略（DISPLAY_IME_POLICY_HIDE）与跨应用 Activity 启动放行。
  *
- * 严格限制调用方包名与虚拟屏名称（EtaAgentVirtualDisplay），不对其他应用开放权限。
+ * 严格限制调用方包名与虚拟屏名称（CnAgentVirtualDisplay），不对其他应用开放权限。
  */
 internal object VirtualDisplaySystemHooks {
 
@@ -27,8 +27,8 @@ internal object VirtualDisplaySystemHooks {
     private const val ATMS_CLASS = "com.android.server.wm.ActivityTaskManagerService"
     private const val ATS_CLASS = "com.android.server.wm.ActivityTaskSupervisor"
 
-    private val activeEtaDisplayCreation = ThreadLocal.withInitial { false }
-    private val activeEtaDisplayIds = ConcurrentHashMap.newKeySet<Int>()
+    private val activeCnDisplayCreation = ThreadLocal.withInitial { false }
+    private val activeCnDisplayIds = ConcurrentHashMap.newKeySet<Int>()
 
     fun install(
         module: XposedModule,
@@ -90,7 +90,7 @@ internal object VirtualDisplaySystemHooks {
             val args = chain.args.toMutableList()
             val config = args.getOrNull(0) as? VirtualDisplayConfig
             val packageName = args.getOrNull(3) as? String
-            val isEta = (packageName == ModuleConfig.ETA_PACKAGE || packageName == "android") &&
+            val isEta = (packageName == ModuleConfig.CN_PACKAGE || packageName == "android") &&
                 config != null &&
                 config.name == CanvasRoutingPolicy.VIRTUAL_DISPLAY_NAME
             if (!isEta) {
@@ -99,7 +99,7 @@ internal object VirtualDisplaySystemHooks {
             val upgraded = upgradeVirtualDisplayConfig(config) ?: config
             args[0] = upgraded
             args[3] = "android"
-            activeEtaDisplayCreation.set(true)
+            activeCnDisplayCreation.set(true)
             val identityToken = Binder.clearCallingIdentity()
             try {
                 val result = chain.proceed(args.toTypedArray())
@@ -118,12 +118,12 @@ internal object VirtualDisplaySystemHooks {
                         )
                         return@intercept Display.INVALID_DISPLAY
                     }
-                    activeEtaDisplayIds.add(result)
+                    activeCnDisplayIds.add(result)
                 }
                 result
             } finally {
                 Binder.restoreCallingIdentity(identityToken)
-                activeEtaDisplayCreation.set(false)
+                activeCnDisplayCreation.set(false)
             }
         }
 
@@ -141,7 +141,7 @@ internal object VirtualDisplaySystemHooks {
                 executable = checkPermMethod,
                 description = "DisplayManagerService.checkCallingPermission",
             ) { chain ->
-                if (activeEtaDisplayCreation.get() == true) {
+                if (activeCnDisplayCreation.get() == true) {
                     true
                 } else {
                     chain.proceed()
@@ -168,7 +168,7 @@ internal object VirtualDisplaySystemHooks {
                 description = "ActivityTaskSupervisor.canPlaceEntityOnDisplay#$index",
             ) { chain ->
                 val displayId = chain.args.getOrNull(0) as? Int ?: Display.DEFAULT_DISPLAY
-                if (displayId in activeEtaDisplayIds) {
+                if (displayId in activeCnDisplayIds) {
                     true
                 } else {
                     chain.proceed()
@@ -226,9 +226,9 @@ internal object VirtualDisplaySystemHooks {
                 description = "ActivityTaskManagerService.getAllRootTaskInfosOnDisplay",
             ) { chain ->
                 val displayId = chain.args.getOrNull(0) as? Int ?: Display.INVALID_DISPLAY
-                if (displayId !in activeEtaDisplayIds ||
+                if (displayId !in activeCnDisplayIds ||
                     !Prefs.isEnabled(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED) ||
-                    !isEtaCaller(chain.thisObject)
+                    !isCnCaller(chain.thisObject)
                 ) {
                     return@intercept chain.proceed()
                 }
@@ -254,11 +254,11 @@ internal object VirtualDisplaySystemHooks {
             description = "ActivityTaskManagerService.moveRootTaskToDisplay",
         ) { chain ->
             val targetDisplayId = chain.args.getOrNull(1) as? Int ?: Display.INVALID_DISPLAY
-            val allowedTarget = targetDisplayId == Display.DEFAULT_DISPLAY || targetDisplayId in activeEtaDisplayIds
-            if (activeEtaDisplayIds.isEmpty() ||
+            val allowedTarget = targetDisplayId == Display.DEFAULT_DISPLAY || targetDisplayId in activeCnDisplayIds
+            if (activeCnDisplayIds.isEmpty() ||
                 !allowedTarget ||
                 !Prefs.isEnabled(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED) ||
-                !isEtaCaller(chain.thisObject)
+                !isCnCaller(chain.thisObject)
             ) {
                 return@intercept chain.proceed()
             }
@@ -271,12 +271,12 @@ internal object VirtualDisplaySystemHooks {
         }
     }
 
-    private fun isEtaCaller(target: Any?): Boolean {
+    private fun isCnCaller(target: Any?): Boolean {
         val context = SystemServerContextResolver.resolve(target) ?: return false
         val callingUid = Binder.getCallingUid()
         return runCatching {
             context.packageManager.getPackagesForUid(callingUid)
-                ?.any { it == ModuleConfig.ETA_PACKAGE } == true
+                ?.any { it == ModuleConfig.CN_PACKAGE } == true
         }.getOrDefault(false)
     }
 }

@@ -47,7 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.device.LocalNetworkPermission
 import com.cndrih.cnai.agent.device.RootAccess
-import com.cndrih.cnai.agent.mcp.server.EtaMcpServerHost
+import com.cndrih.cnai.agent.mcp.server.CnMcpServerHost
 import com.cndrih.cnai.agent.mcp.server.McpExposureTier
 import com.cndrih.cnai.agent.mcp.server.McpServerConfirmation
 import com.cndrih.cnai.agent.mcp.server.McpServerHostSettings
@@ -101,7 +101,7 @@ internal object McpHostTouchGuard {
     fun blocks(event: MotionEvent): Boolean = screens > 0 && event.flags and FLAG_IS_ACCESSIBILITY_EVENT != 0
 }
 
-/** 让外部 AI Agent 通过 MCP 调用 Eta 能力的设置页。 */
+/** 让外部 AI Agent 通过 MCP 调用 Cn 能力的设置页。 */
 @Composable
 internal fun McpServerHostScreen(
     onNavigate: (AppRoute) -> Unit,
@@ -109,7 +109,7 @@ internal fun McpServerHostScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // 本页能放大外部 Agent 的权限：对非辅助工具类无障碍服务（含 Eta 自己的 GUI 工具）隐藏节点，并丢弃无障碍注入的触摸；TalkBack 等辅助工具不受影响
+    // 本页能放大外部 Agent 的权限：对非辅助工具类无障碍服务（含 Cn 自己的 GUI 工具）隐藏节点，并丢弃无障碍注入的触摸；TalkBack 等辅助工具不受影响
     val view = LocalView.current
     DisposableEffect(view) {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -125,8 +125,8 @@ internal fun McpServerHostScreen(
         }
     }
     val settings by McpServerHostSettingsRepository.settings.collectAsStateWithLifecycle()
-    val status by EtaMcpServerHost.status.collectAsStateWithLifecycle()
-    val calls by EtaMcpServerHost.recentCalls.collectAsStateWithLifecycle()
+    val status by CnMcpServerHost.status.collectAsStateWithLifecycle()
+    val calls by CnMcpServerHost.recentCalls.collectAsStateWithLifecycle()
     var token by remember { mutableStateOf<String?>(null) }
     var localNetworkGranted by remember { mutableStateOf(localNetworkReady(context)) }
     var notificationsEnabled by remember { mutableStateOf(notificationsReady(context)) }
@@ -164,7 +164,7 @@ internal fun McpServerHostScreen(
     fun update(transform: (McpServerHostSettings) -> McpServerHostSettings) {
         scope.launch(Dispatchers.IO) {
             McpServerHostSettingsRepository.update(context, transform)
-            EtaMcpServerHost.applySettings(context)
+            CnMcpServerHost.applySettings(context)
         }
     }
 
@@ -177,7 +177,7 @@ internal fun McpServerHostScreen(
     val primaryUrl = urls.first()
     val copied = stringResource(R.string.mcp_host_copied)
     fun copyToClipboard(text: String, sensitive: Boolean) {
-        val clip = ClipData.newPlainText("Eta MCP", text)
+        val clip = ClipData.newPlainText("Cn MCP", text)
         if (sensitive) {
             clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         }
@@ -238,7 +238,7 @@ internal fun McpServerHostScreen(
                     onConfirm = {
                         confirmRegenerate = false
                         scope.launch {
-                            token = withContext(Dispatchers.IO) { EtaMcpServerHost.regenerateToken(context) }
+                            token = withContext(Dispatchers.IO) { CnMcpServerHost.regenerateToken(context) }
                         }
                     },
                 )
@@ -292,9 +292,9 @@ internal fun McpServerHostScreen(
                 SwitchPreference(
                     title = stringResource(R.string.mcp_host_enable),
                     summary = when {
-                        status.error == EtaMcpServerHost.StatusError.FOREGROUND_REJECTED ->
+                        status.error == CnMcpServerHost.StatusError.FOREGROUND_REJECTED ->
                             stringResource(R.string.mcp_host_status_foreground_rejected)
-                        status.error == EtaMcpServerHost.StatusError.BIND_FAILED ->
+                        status.error == CnMcpServerHost.StatusError.BIND_FAILED ->
                             stringResource(R.string.mcp_host_status_bind_failed)
                         else -> stringResource(R.string.mcp_host_entry_summary)
                     },
@@ -327,7 +327,7 @@ internal fun McpServerHostScreen(
                 TokenRow(
                     token = token,
                     onCopy = { text -> copyToClipboard(text, sensitive = true) },
-                    claudeCodeCommand = { "claude mcp add --transport http eta $primaryUrl --header \"Authorization: Bearer $it\"" },
+                    claudeCodeCommand = { "claude mcp add --transport http cn $primaryUrl --header \"Authorization: Bearer $it\"" },
                     jsonConfig = { jsonConfig(primaryUrl, it) },
                     onRegenerate = { confirmRegenerate = true },
                 )
@@ -543,7 +543,7 @@ private fun jsonConfig(url: String, token: String): String = JSONObject()
     .put(
         "mcpServers",
         JSONObject().put(
-            "eta",
+            "cn",
             JSONObject()
                 .put("type", "http")
                 .put("url", url)

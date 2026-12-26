@@ -71,7 +71,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.getValue
 
 @Immutable
-internal data class EtaVoicePanelColors(
+internal data class CnVoicePanelColors(
     val dark: Boolean,
     val accent: Color,
     val onAccent: Color,
@@ -94,13 +94,13 @@ internal data class EtaVoicePanelColors(
 )
 
 @Composable
-internal fun rememberEtaVoicePanelColors(): EtaVoicePanelColors {
+internal fun rememberCnVoicePanelColors(): CnVoicePanelColors {
     val dark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val accent = MiuixTheme.colorScheme.primary
     val destructive = MiuixTheme.colorScheme.error
     return remember(dark, accent, destructive) {
         if (dark) {
-            EtaVoicePanelColors(
+            CnVoicePanelColors(
                 dark = true,
                 accent = accent,
                 onAccent = Color.White,
@@ -123,7 +123,7 @@ internal fun rememberEtaVoicePanelColors(): EtaVoicePanelColors {
                 textBottomCushion = Color(0x880D1017),
             )
         } else {
-            EtaVoicePanelColors(
+            CnVoicePanelColors(
                 dark = false,
                 accent = accent,
                 onAccent = Color.White,
@@ -589,7 +589,7 @@ private val AiOrbColors = listOf(
  */
 @Composable
 internal fun AssistantVoiceOrb(
-    phase: EtaSpeechPhase,
+    phase: CnSpeechPhase,
     level: () -> Float,
     modifier: Modifier = Modifier.size(22.dp),
 ) {
@@ -620,7 +620,7 @@ internal fun AssistantVoiceOrb(
             start = Offset(0f, size.height),
             end = Offset(size.width, 0f),
         )
-        if (phase == EtaSpeechPhase.RECOGNIZING) {
+        if (phase == CnSpeechPhase.RECOGNIZING) {
             val arcRadius = radius * 0.72f
             drawCircle(
                 color = Color(0xFF8B5CF6).copy(alpha = 0.18f),

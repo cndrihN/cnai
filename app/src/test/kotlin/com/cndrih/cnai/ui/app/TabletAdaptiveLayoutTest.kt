@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.runtime.ipc.AgentRuntimeWire
 import com.cndrih.cnai.data.model.AppearanceSettings
@@ -66,7 +66,7 @@ import org.robolectric.util.ReflectionHelpers
 import top.yukonga.miuix.kmp.basic.Text
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = EtaApp::class, sdk = [36], qualifiers = "w960dp-h600dp-xhdpi")
+@Config(application = CnApp::class, sdk = [36], qualifiers = "w960dp-h600dp-xhdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
 class TabletAdaptiveLayoutTest {
     private var frameTimeNanos: Long = 16_000_000L

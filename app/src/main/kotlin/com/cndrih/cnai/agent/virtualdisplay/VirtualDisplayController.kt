@@ -22,7 +22,7 @@ import android.view.Display
 import android.view.WindowManager
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.agent.accessibility.AgentAccessibilityService
 import com.cndrih.cnai.agent.device.BoundedRootCommandExecutor
 import com.cndrih.cnai.agent.device.DeviceToolContract
@@ -109,7 +109,7 @@ internal object VirtualDisplayController {
                 releaseSession(appContext, rootAvailable, existing.token)
             }
             val token = synchronized(lock) { sessionState.begin() }
-            val frameWorker = HandlerThread("eta-virtual-display-frame")
+            val frameWorker = HandlerThread("cn-virtual-display-frame")
             var reader: ImageReader? = null
             var inProcessDisplay: VirtualDisplay? = null
             var rootBridge: RootVirtualDisplayBridge? = null
@@ -133,7 +133,7 @@ internal object VirtualDisplayController {
                     }
                 }
                 val id = rootBridge?.displayId ?: run {
-                    if (EtaApp.serviceInstance == null) return null
+                    if (CnApp.serviceInstance == null) return null
                     inProcessDisplay = tryCreateInProcessVirtualDisplay(
                         appContext, frames.surface, width, height, densityDpi,
                     )
@@ -490,7 +490,7 @@ internal object VirtualDisplayController {
         val x = (normalizedX.coerceIn(0f, 1f) * (snapshot.width - 1)).roundToInt()
         val y = (normalizedY.coerceIn(0f, 1f) * (snapshot.height - 1)).roundToInt()
         emitTapEffect(x, y, longPress = longPress)
-        thread(name = "eta-vd-user-tap", isDaemon = true) {
+        thread(name = "cn-vd-user-tap", isDaemon = true) {
             val duration = if (longPress) 650L else 55L
             val dispatched = AgentAccessibilityService.current()
                 ?.gestureTap(x.toFloat(), y.toFloat(), durationMs = duration, displayId = snapshot.displayId)
@@ -527,7 +527,7 @@ internal object VirtualDisplayController {
         val y2 = (endY.coerceIn(0f, 1f) * (snapshot.height - 1)).roundToInt()
         val safeDuration = durationMs.coerceIn(140, 1_000)
         emitSwipeEffect(x1, y1, x2, y2, safeDuration)
-        thread(name = "eta-vd-user-swipe", isDaemon = true) {
+        thread(name = "cn-vd-user-swipe", isDaemon = true) {
             val dispatched = AgentAccessibilityService.current()
                 ?.gestureSwipe(
                     x1.toFloat(),
@@ -579,7 +579,7 @@ internal object VirtualDisplayController {
             detached
         }
         if (resources != null) {
-            thread(name = "eta-vd-cleanup", isDaemon = true) { resources.close() }
+            thread(name = "cn-vd-cleanup", isDaemon = true) { resources.close() }
         }
     }
 
@@ -861,7 +861,7 @@ internal object VirtualDisplayController {
         val added = synchronized(lock) { mutedPackages.add(packageName) }
         if (!added) return
         val userId = DeviceToolContract.appUserId(context)
-        thread(name = "eta-vd-audio-shield", isDaemon = true) {
+        thread(name = "cn-vd-audio-shield", isDaemon = true) {
             val exec = BoundedRootCommandExecutor(AndroidAgentLogger, rootAvailable = rootAvailable)
             try {
                 exec.execute(
@@ -887,7 +887,7 @@ internal object VirtualDisplayController {
         }
         if (toRestore.isEmpty() || !rootAvailable()) return
         val userId = DeviceToolContract.appUserId(context)
-        thread(name = "eta-vd-audio-restore", isDaemon = true) {
+        thread(name = "cn-vd-audio-restore", isDaemon = true) {
             val exec = BoundedRootCommandExecutor(AndroidAgentLogger, rootAvailable = rootAvailable)
             try {
                 for (pkg in toRestore) {

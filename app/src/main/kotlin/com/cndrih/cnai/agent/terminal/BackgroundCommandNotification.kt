@@ -11,7 +11,7 @@ import com.cndrih.cnai.core.NotificationBranding
 import com.cndrih.cnai.ui.MainActivity
 
 internal object BackgroundCommandNotification {
-    private const val CHANNEL = "eta_background_commands"
+    private const val CHANNEL = "cn_background_commands"
     private const val NOTIFICATION_ID = 1124
 
     fun show(context: Context, task: DetachedTask) {

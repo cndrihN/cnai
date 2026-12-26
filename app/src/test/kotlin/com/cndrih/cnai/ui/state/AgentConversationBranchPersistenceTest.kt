@@ -8,7 +8,7 @@ import com.cndrih.cnai.agent.roleplay.RoleplayBinding
 import com.cndrih.cnai.agent.roleplay.RoleplayMessageLink
 import com.cndrih.cnai.agent.roleplay.RoleplayMessageState
 import com.cndrih.cnai.data.db.ChunkedTextDao
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.model.ReasoningEffort
 import com.cndrih.cnai.data.repository.ConversationBranchBoundary
 import com.cndrih.cnai.data.repository.ConversationBranchUnavailable
@@ -31,17 +31,17 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], qualifiers = "zh-rCN")
 class AgentConversationBranchPersistenceTest {
     private lateinit var context: Context
-    private val dao get() = EtaDatabase.get(context).conversationDao()
+    private val dao get() = CnDatabase.get(context).conversationDao()
 
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @After
-    fun tearDown() = EtaDatabase.closeForTests()
+    fun tearDown() = CnDatabase.closeForTests()
 
     @Test
     fun branchCopiesUnloadedPrefixAndRebuildsHistoryWithoutFutureSummary() = runBlocking {
@@ -145,7 +145,7 @@ class AgentConversationBranchPersistenceTest {
         persistence.save(context, snapshot(original))
         persistence.branch(context, "source", "assistant-0-0", "child", "分支", 2L)
         dao.deleteConversation("source")
-        EtaDatabase.closeForTests()
+        CnDatabase.closeForTests()
 
         val copied = AgentConversationStore.loadAllMessages(context, "child")
         assertEquals(image, (copied.first() as UserMessageUi).images.single())
@@ -207,7 +207,7 @@ class AgentConversationBranchPersistenceTest {
         val initial = snapshot(conversation(3))
         val persistence = AgentConversationPersistence()
         persistence.save(context, initial)
-        val database = EtaDatabase.get(context)
+        val database = CnDatabase.get(context)
         database.openHelper.writableDatabase.execSQL("CREATE TRIGGER reject_branch BEFORE INSERT ON conversation_messages " +
             "WHEN NEW.conversation_id = 'child' AND NEW.sort_index = 1 BEGIN SELECT RAISE(ABORT, 'branch_test_failure'); END")
         var failed = false

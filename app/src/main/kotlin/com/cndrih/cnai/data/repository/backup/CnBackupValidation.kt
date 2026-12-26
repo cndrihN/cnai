@@ -9,8 +9,8 @@ import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ProviderAuthModes
 
 /** 校验只保留标识与角色关联所需的消息类型，正文和检查点逐条读取后释放。 */
-internal object EtaBackupValidation {
-    suspend fun validate(staged: EtaBackupJsonStreams.StagedDocument): EtaBackupSummary {
+internal object CnBackupValidation {
+    suspend fun validate(staged: CnBackupJsonStreams.StagedDocument): CnBackupSummary {
         val header = staged.header
         validateHeader(header)
         val conversationIds = mutableSetOf<String>()
@@ -19,7 +19,7 @@ internal object EtaBackupValidation {
         try {
             staged.conversations { row ->
                 if (row.id.isBlank() || !conversationIds.add(row.id)) {
-                    throw EtaBackupException(
+                    throw CnBackupException(
                         AppStrings.get(
                             R.string.backup_err_invalid_conversation_id,
                             "备份中的会话存在重复或无效 ID",
@@ -30,7 +30,7 @@ internal object EtaBackupValidation {
                 CharacterBackupTransfer.validateBindings(listOf(row)).forEach { bindingIds += it.characterId }
             }
             if (header.conversationState != null && header.conversationState.selectedConversationId !in conversationIds) {
-                throw EtaBackupException(
+                throw CnBackupException(
                     AppStrings.get(
                         R.string.backup_err_selected_conversation_missing,
                         "备份中的当前会话不存在",
@@ -43,7 +43,7 @@ internal object EtaBackupValidation {
             var messageCount = 0
             staged.messages { row ->
                 if (row.conversationId !in conversationIds) {
-                    throw EtaBackupException(
+                    throw CnBackupException(
                         AppStrings.get(
                             R.string.backup_err_message_missing_conversation,
                             "备份中的消息缺少所属会话",
@@ -51,7 +51,7 @@ internal object EtaBackupValidation {
                     )
                 }
                 if (row.id.isBlank() || !messageIds.add(row.id)) {
-                    throw EtaBackupException(
+                    throw CnBackupException(
                         AppStrings.get(
                             R.string.backup_err_duplicate_message_id,
                             "备份中的消息 ID 重复",
@@ -59,7 +59,7 @@ internal object EtaBackupValidation {
                     )
                 }
                 if (!messagePositions.add(row.conversationId to row.sortIndex)) {
-                    throw EtaBackupException(
+                    throw CnBackupException(
                         AppStrings.get(
                             R.string.backup_err_duplicate_message_order,
                             "备份中的消息顺序重复",
@@ -77,7 +77,7 @@ internal object EtaBackupValidation {
             val checkpointIds = mutableSetOf<String>()
             staged.checkpoints { row ->
                 if (row.conversationId !in conversationIds) {
-                    throw EtaBackupException(
+                    throw CnBackupException(
                         AppStrings.get(
                             R.string.backup_err_checkpoint_missing_conversation,
                             "备份中的上下文检查点缺少所属会话",
@@ -85,7 +85,7 @@ internal object EtaBackupValidation {
                     )
                 }
                 if (!checkpointIds.add(row.conversationId)) {
-                    throw EtaBackupException(
+                    throw CnBackupException(
                         AppStrings.get(
                             R.string.backup_err_duplicate_checkpoint,
                             "备份中的上下文检查点重复",
@@ -94,7 +94,7 @@ internal object EtaBackupValidation {
                 }
             }
             header.roleplay?.let { CharacterBackupTransfer.validate(it, bindingIds) }
-            return EtaBackupSummary(
+            return CnBackupSummary(
                 providerCount = header.providers.size,
                 modelCount = header.providers.sumOf { it.models.size },
                 conversationCount = conversationIds.size,
@@ -104,8 +104,8 @@ internal object EtaBackupValidation {
                 projectCount = header.projects.size,
             )
         } catch (failure: IllegalArgumentException) {
-            if (failure is EtaBackupException) throw failure
-            throw EtaBackupException(
+            if (failure is CnBackupException) throw failure
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_invalid_records_or_characters,
                     "备份中的记录或角色数据无效",
@@ -115,23 +115,23 @@ internal object EtaBackupValidation {
         }
     }
 
-    private fun validateHeader(document: EtaBackupDocument) {
-        if (document.format !in EtaBackupDocument.SUPPORTED_FORMATS) {
-            throw EtaBackupException(
-                AppStrings.get(R.string.backup_err_not_cndrih_backup, "这不是 Eta 备份文件"),
+    private fun validateHeader(document: CnBackupDocument) {
+        if (document.format !in CnBackupDocument.SUPPORTED_FORMATS) {
+            throw CnBackupException(
+                AppStrings.get(R.string.backup_err_not_cndrih_backup, "这不是 Cn 备份文件"),
             )
         }
-        if (document.schemaVersion !in 1..EtaBackupDocument.SCHEMA_VERSION) {
-            throw EtaBackupException(
+        if (document.schemaVersion !in 1..CnBackupDocument.SCHEMA_VERSION) {
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_unsupported_version,
-                    "不支持的 Eta 备份版本：%1\$d",
+                    "不支持的 Cn 备份版本：%1\$d",
                     document.schemaVersion,
                 ),
             )
         }
         if (document.catalogRevision < 0) {
-            throw EtaBackupException(
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_invalid_catalog_revision,
                     "备份中的模型目录版本无效",
@@ -142,7 +142,7 @@ internal object EtaBackupValidation {
         if (projectIds.size != projectIds.toSet().size || projectIds.any(String::isBlank) ||
             document.projects.any { it.name.isBlank() }
         ) {
-            throw EtaBackupException(
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_invalid_records_or_characters,
                     "备份中的记录或角色数据无效",
@@ -151,7 +151,7 @@ internal object EtaBackupValidation {
         }
         val providerIds = document.providers.map { it.provider.id }
         if (providerIds.size != providerIds.toSet().size || providerIds.any(String::isBlank)) {
-            throw EtaBackupException(
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_invalid_provider_id,
                     "备份中的模型提供商存在重复或无效 ID",
@@ -162,7 +162,7 @@ internal object EtaBackupValidation {
             if (provider.provider.authMode != ProviderAuthModes.API_KEY &&
                 !ProviderAuthModes.isOAuth(provider.provider.authMode)
             ) {
-                throw EtaBackupException(
+                throw CnBackupException(
                     AppStrings.get(
                         R.string.backup_err_unsupported_provider_auth,
                         "备份中的服务商认证方式不受支持",
@@ -171,7 +171,7 @@ internal object EtaBackupValidation {
             }
             val ids = provider.models.map { it.id }
             if (ids.size != ids.toSet().size || ids.any(String::isBlank)) {
-                throw EtaBackupException(
+                throw CnBackupException(
                     AppStrings.get(
                         R.string.backup_err_invalid_model_id,
                         "备份中的模型存在重复或无效 ID",
@@ -179,7 +179,7 @@ internal object EtaBackupValidation {
                 )
             }
             if (provider.models.any { it.providerId != provider.provider.id }) {
-                throw EtaBackupException(
+                throw CnBackupException(
                     AppStrings.get(
                         R.string.backup_err_model_provider_mismatch,
                         "备份中的模型与提供商不匹配",
@@ -194,7 +194,7 @@ internal object EtaBackupValidation {
                         (model.baseUrlOverride != null && (model.baseUrlOverride.isBlank() || !ProviderUrls.isValidHttpBaseUrl(model.baseUrlOverride)))
                 }
             ) {
-                throw EtaBackupException(
+                throw CnBackupException(
                     AppStrings.get(
                         R.string.backup_err_invalid_records_or_characters,
                         "备份中的记录或角色数据无效",
@@ -204,7 +204,7 @@ internal object EtaBackupValidation {
             provider.models.map { it.id to provider.provider.id }
         }
         if (modelIds.size != modelIds.map { it.first }.toSet().size) {
-            throw EtaBackupException(
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_duplicate_model_id,
                     "备份中的模型 ID 重复",
@@ -212,7 +212,7 @@ internal object EtaBackupValidation {
             )
         }
         if (document.selectedProviderId != null && document.selectedProviderId !in providerIds) {
-            throw EtaBackupException(
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_selected_provider_missing,
                     "备份中的当前提供商不存在",
@@ -221,7 +221,7 @@ internal object EtaBackupValidation {
         }
         val selectedModel = document.selectedModelId?.let { id -> modelIds.firstOrNull { it.first == id } }
         if (document.selectedModelId != null && selectedModel == null) {
-            throw EtaBackupException(
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_selected_model_missing,
                     "备份中的当前模型不存在",
@@ -229,7 +229,7 @@ internal object EtaBackupValidation {
             )
         }
         if (selectedModel != null && selectedModel.second != document.selectedProviderId) {
-            throw EtaBackupException(
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_selected_model_provider_mismatch,
                     "备份中的当前模型与提供商不匹配",
@@ -237,7 +237,7 @@ internal object EtaBackupValidation {
             )
         }
         if (document.conversationState != null && document.conversationState.id != ConversationStateEntity.SINGLETON_ID) {
-            throw EtaBackupException(
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_invalid_conversation_state,
                     "备份中的会话状态无效",
@@ -245,7 +245,7 @@ internal object EtaBackupValidation {
             )
         }
         if (document.memoryMd.toByteArray(Charsets.UTF_8).size > 1024 * 1024) {
-            throw EtaBackupException(
+            throw CnBackupException(
                 AppStrings.get(
                     R.string.backup_err_memory_too_large,
                     "MEMORY.md 超过 1 MiB 限制",

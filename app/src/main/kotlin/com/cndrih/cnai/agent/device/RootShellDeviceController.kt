@@ -463,7 +463,7 @@ internal class RootShellDeviceController(
             }
             return nodeActionJson("replace_text", result)
         }
-        return errorJson("ACCESSIBILITY_UNAVAILABLE", "replace_text 需要先启用 Eta Agent 无障碍服务")
+        return errorJson("ACCESSIBILITY_UNAVAILABLE", "replace_text 需要先启用 Cn Agent 无障碍服务")
     }
 
     fun clearText(
@@ -779,7 +779,7 @@ internal class RootShellDeviceController(
         val serviceResult = AgentAccessibilityService.current()?.copyToClipboard(text)
         val ok = serviceResult?.ok ?: runCatching {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("eta_agent", text))
+            clipboard.setPrimaryClip(ClipData.newPlainText("cn_agent", text))
             true
         }.getOrDefault(false)
         val json = JSONObject()
@@ -923,7 +923,7 @@ internal class RootShellDeviceController(
             return ScreenCapture.failed(source = "virtual_display", code = "SCREENSHOT_UNAVAILABLE")
         }
         val excludedPackages = screenshotExcludedPackages()
-        // 优先逐窗口截图以排除 Eta 浮层。
+        // 优先逐窗口截图以排除 Cn 浮层。
         val service = AgentAccessibilityService.current()
         if (service != null) {
             val captureStartedAt = SystemClock.elapsedRealtime()
@@ -1053,8 +1053,8 @@ internal class RootShellDeviceController(
         }
         if (!rootAvailable()) return UiNodeDump(emptyList(), ShellActionOutcomePolicy.Outcome.FAILED)
         val result = runSuText(
-            "uiautomator dump --compressed /data/local/tmp/eta_window.xml >/dev/null && " +
-                "cat /data/local/tmp/eta_window.xml && rm -f /data/local/tmp/eta_window.xml",
+            "uiautomator dump --compressed /data/local/tmp/cn_window.xml >/dev/null && " +
+                "cat /data/local/tmp/cn_window.xml && rm -f /data/local/tmp/cn_window.xml",
             timeoutSeconds = 10
         )
         if (result.exitCode != 0 || result.output.isBlank()) {
@@ -1513,7 +1513,7 @@ internal class RootShellDeviceController(
 
     private fun accessibilityUnavailable(): String = errorJson(
         "ACCESSIBILITY_UNAVAILABLE",
-        "Eta 无障碍服务未连接；请开启服务后重新观察屏幕",
+        "Cn 无障碍服务未连接；请开启服务后重新观察屏幕",
     )
 
     private fun rootRequired(): String = errorJson("ROOT_REQUIRED", "此操作需要设备 Root 权限")

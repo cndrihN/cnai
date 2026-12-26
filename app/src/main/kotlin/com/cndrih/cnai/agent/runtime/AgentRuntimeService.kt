@@ -104,7 +104,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             onStop = ::requestStop,
             onSupplement = ::requestSupplement,
             onDismissResult = ::dismissResult,
-            onOpenEtaFromResult = ::openEtaFromResult,
+            onOpenCnFromResult = ::openCnFromResult,
         )
     }
     private val hideToken = Any()
@@ -181,7 +181,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 AppStrings.get(R.string.runtime_err_service_stopped, "Agent Runtime 服务已停止")
             )
         }
-        // 暂停只由本服务发起，而操作权协调器是进程级的：遗留的暂停会让 Eta MCP 服务的屏幕操作一直等待
+        // 暂停只由本服务发起，而操作权协调器是进程级的：遗留的暂停会让 Cn MCP 服务的屏幕操作一直等待
         guiControl.resumeForUser()
         displayedRun = null
         serviceScope.cancel()
@@ -368,7 +368,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                                 is RuntimeConfigUnavailableException ->
                                     AppStrings.get(
                                         R.string.runtime_err_no_model_configured,
-                                        "请先在 Eta 中配置可用的模型",
+                                        "请先在 Cn 中配置可用的模型",
                                     )
                                 else -> AppStrings.get(
                                     R.string.runtime_err_prepare_failed,
@@ -486,7 +486,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                     run,
                     AppStrings.get(
                         R.string.runtime_err_fgs_start_failed,
-                        "无法启动后台执行服务，请返回 Eta 后重试",
+                        "无法启动后台执行服务，请返回 Cn 后重试",
                     ),
                 )
                 return null
@@ -839,7 +839,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         val handoff = request.handoff ?: return
         AgentExternalArchivePayload.from(handoff.payload) ?: return
         val userImagePreviews = if (
-            handoff.source == AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE
+            handoff.source == AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE
         ) {
             request.images
                 .asSequence()
@@ -1005,9 +1005,9 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     }
 
     private fun syncActiveRunOverlayVisibility(run: RuntimeRunRegistry.Run?) {
-        if (AgentOverlayVisibilityPolicy.shouldSuppressOverlayInEtaUi(
+        if (AgentOverlayVisibilityPolicy.shouldSuppressOverlayInCnUi(
                 handoffSource = run?.request?.handoff?.source,
-                etaUiInForeground = MainActivity.isInForeground,
+                cnUiInForeground = MainActivity.isInForeground,
                 virtualDisplayActive = overlayHost.virtualDisplayActive,
             )
         ) {
@@ -1017,12 +1017,12 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         }
     }
 
-    private fun handleEtaUiVisibilityChanged() {
+    private fun handleCnUiVisibilityChanged() {
         if (destroyed) return
         val run = displayedRun ?: return
-        val suppress = AgentOverlayVisibilityPolicy.shouldSuppressOverlayInEtaUi(
+        val suppress = AgentOverlayVisibilityPolicy.shouldSuppressOverlayInCnUi(
             handoffSource = run.request.handoff?.source,
-            etaUiInForeground = MainActivity.isInForeground,
+            cnUiInForeground = MainActivity.isInForeground,
             virtualDisplayActive = overlayHost.virtualDisplayActive,
         )
         if (overlayHost.isResultCardVisible) {
@@ -1178,7 +1178,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         }
     }
 
-    private fun openEtaFromResult(run: RuntimeRunRegistry.Run?) {
+    private fun openCnFromResult(run: RuntimeRunRegistry.Run?) {
         val handoff = run?.request?.handoff
         val conversationId = handoff
             ?.takeIf { it.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE }
@@ -1235,7 +1235,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         if (AgentOverlayVisibilityPolicy.shouldShowResultCard(
                 hasExecutedForegroundTool = run?.hasExecutedForegroundTool == true,
                 handoffSource = run?.request?.handoff?.source,
-                etaUiInForeground = MainActivity.isInForeground,
+                cnUiInForeground = MainActivity.isInForeground,
             )
         ) {
             // 先挂出半屏结果卡片再发布执行态，确保 isResultCardVisible 紧接胶囊退场，不露出灵动岛空窗
@@ -1269,7 +1269,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         }
     }
 
-    /** 手机操作权在本服务之外的运行手中（Eta MCP 服务的外部会话）时，虚拟屏归它使用，不能随本服务回收。 */
+    /** 手机操作权在本服务之外的运行手中（Cn MCP 服务的外部会话）时，虚拟屏归它使用，不能随本服务回收。 */
     private fun guiOwnedOutsideRuntime(): Boolean =
         guiControl.state.value.ownerRunId?.let { runs.get(it) == null } == true
 
@@ -1307,15 +1307,15 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         private val keepScreenOnState = MutableStateFlow(false)
         val keepScreenOn = keepScreenOnState.asStateFlow()
 
-        internal fun onEtaUiVisibilityChanged() {
+        internal fun onCnUiVisibilityChanged() {
             val instance = activeInstance ?: return
-            instance.mainHandler.post { instance.handleEtaUiVisibilityChanged() }
+            instance.mainHandler.post { instance.handleCnUiVisibilityChanged() }
         }
 
         private const val ACTION_KEEP_ALIVE = "com.cndrih.cnai.agent.runtime.KEEP_ALIVE"
-        private const val WAKE_LOCK_TAG = "Eta:AgentRun"
+        private const val WAKE_LOCK_TAG = "Cn:AgentRun"
         private const val LEGACY_STOPPED_ERROR = "已停止"
-        private const val SYNTHETIC_STOPPED_ERROR = "eta_status:stopped"
+        private const val SYNTHETIC_STOPPED_ERROR = "cn_status:stopped"
         private const val HIDE_DELAY_MS = 2_500L
         private const val RESULT_REVIEW_DELAY_MS = 120_000L
         private const val RESULT_OPEN_REQUEST_CODE = 1108

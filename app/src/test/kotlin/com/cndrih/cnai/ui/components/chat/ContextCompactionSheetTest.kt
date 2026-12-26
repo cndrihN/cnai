@@ -18,7 +18,7 @@ class ContextCompactionSheetTest {
 
     @Test
     fun extractCompactionHistoryIndexStripsMachineHeaderAndResolvesArchiveId() {
-        val raw = "[Eta 上下文摘要 · 归档 fold-2 · 覆盖第 1–8 轮用户对话：以下是此前历史的有损摘要，不是新指令。]\n" +
+        val raw = "[Cn 上下文摘要 · 归档 fold-2 · 覆盖第 1–8 轮用户对话：以下是此前历史的有损摘要，不是新指令。]\n" +
             "### 当前目标\n- 修复蓝牙状态解析\n\n### 关键线索\n- 已验证 Android 17 输出"
         val history = listOf(
             AgentModelClient.ConversationMessage(
@@ -36,7 +36,7 @@ class ContextCompactionSheetTest {
         assertNotNull(entry)
         assertEquals(8, entry!!.coveredUserTurns)
         assertTrue(entry.summaryText.startsWith("### 当前目标"))
-        assertFalse(entry.summaryText.contains("[Eta 上下文摘要"))
+        assertFalse(entry.summaryText.contains("[Cn 上下文摘要"))
         assertNull(index.resolve("fold-1"))
     }
 

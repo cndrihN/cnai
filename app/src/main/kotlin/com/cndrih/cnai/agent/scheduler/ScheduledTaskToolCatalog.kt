@@ -58,7 +58,7 @@ internal object ScheduledTaskToolCatalog {
                 JSONObject()
                     .put("type", "string")
                     .put("maxLength", 8000)
-                    .put("description", "每次触发时交由后台 Eta 执行的完整自包含指令；尽量写清目标、数据源与交付格式。"),
+                    .put("description", "每次触发时交由后台 Cn 执行的完整自包含指令；尽量写清目标、数据源与交付格式。"),
             )
             .put(
                 "trigger_kind",
@@ -163,7 +163,7 @@ internal object ScheduledTaskToolCatalog {
 
         return AgentToolSchema.function(
             name = TOOL_MANAGE,
-            description = "管理本机的 Eta 定时任务：列出、创建、修改、开关、删除或立即试跑定时任务。" +
+            description = "管理本机的 Cn 定时任务：列出、创建、修改、开关、删除或立即试跑定时任务。" +
                 "当用户要求定时/每天/每周/每隔一段时间/稍后几分钟或几点自动执行某项工作，或者要求把刚才完成的工作转为定时任务时使用本工具。" +
                 "创建前若时间不明确再简短确认；创建或修改完成后，用通俗中文告知排期、通知方式和下一次执行时间。",
             parameters = JSONObject()

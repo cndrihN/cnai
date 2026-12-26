@@ -118,7 +118,7 @@ internal class LocalFileToolBackend(
             }
             return@synchronized FileToolWriteResult(metadata(target), atomic = false)
         }
-        val temporary = Files.createTempFile(target.parent, ".eta-write-", ".tmp")
+        val temporary = Files.createTempFile(target.parent, ".cn-write-", ".tmp")
         try {
             FileOutputStream(temporary.toFile()).use { output ->
                 output.write(bytes)

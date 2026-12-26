@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
 import com.cndrih.cnai.ui.app.LocalAppearanceSettings
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.components.StatusError
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
 import com.cndrih.cnai.ui.markdown.MarkdownTone
@@ -351,7 +351,7 @@ private fun ContextCompactionSheetHeader(
                     Text(
                         text = message.archiveId,
                         style = MiuixTheme.textStyles.footnote2.copy(
-                            fontFamily = EtaMonospace,
+                            fontFamily = CnMonospace,
                             fontWeight = FontWeight.Medium,
                         ),
                         color = colors.onSurfaceVariantSummary,
@@ -464,4 +464,4 @@ private fun ContextCompactionSheetBody(
     }
 }
 
-private const val COMPACTION_HEADER_PREFIX = "[Eta 上下文摘要"
+private const val COMPACTION_HEADER_PREFIX = "[Cn 上下文摘要"

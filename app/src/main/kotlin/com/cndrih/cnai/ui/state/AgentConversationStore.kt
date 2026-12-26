@@ -18,7 +18,7 @@ import com.cndrih.cnai.data.db.ConversationMetadata
 import com.cndrih.cnai.data.db.ConversationDao
 import com.cndrih.cnai.data.db.ConversationMessageEntity
 import com.cndrih.cnai.data.db.ConversationStateEntity
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.openTextStream
 import com.cndrih.cnai.data.model.Project
 import com.cndrih.cnai.data.model.ReasoningEffort
@@ -120,7 +120,7 @@ internal object AgentConversationStore {
             withContext(Dispatchers.IO) {
                 var phase = "read_metadata"
                 try {
-                    val database = EtaDatabase.get(appContext)
+                    val database = CnDatabase.get(appContext)
                     val dao = database.conversationDao()
                     database.withTransaction {
                         val stored = dao.conversationIdentities().associateBy { it.id }
@@ -223,7 +223,7 @@ internal object AgentConversationStore {
         context: Context,
         initialSelection: InitialSelection,
     ): Snapshot {
-        val database = EtaDatabase.get(context)
+        val database = CnDatabase.get(context)
         val dao = database.conversationDao()
         val projects = database.projectDao().projects().map { it.toDomain() }
         val validProjectIds = projects.mapTo(mutableSetOf()) { it.id }
@@ -299,7 +299,7 @@ internal object AgentConversationStore {
     )
 
     suspend fun loadConversation(context: Context, conversationId: String): AgentChatHomeUiState? = withContext(Dispatchers.IO) {
-        val database = EtaDatabase.get(context.applicationContext)
+        val database = CnDatabase.get(context.applicationContext)
         database.withTransaction {
             val dao = database.conversationDao()
             val conversation = dao.conversation(conversationId) ?: return@withTransaction null
@@ -333,7 +333,7 @@ internal object AgentConversationStore {
 
     suspend fun loadEarlierMessages(context: Context, conversationId: String, before: Int): MessagePage =
         withContext(Dispatchers.IO) {
-            val database = EtaDatabase.get(context.applicationContext)
+            val database = CnDatabase.get(context.applicationContext)
             database.withTransaction { loadMessagePage(database.conversationDao(), conversationId, before) }
         }
 
@@ -344,7 +344,7 @@ internal object AgentConversationStore {
 
     suspend fun loadRoleplayMessageContents(context: Context, conversationId: String, ids: Set<String>): Map<String, String> =
         withContext(Dispatchers.IO) {
-            val database = EtaDatabase.get(context.applicationContext)
+            val database = CnDatabase.get(context.applicationContext)
             database.withTransaction { loadRoleplayMessageContents(database.conversationDao(), conversationId, ids) }
         }
 
@@ -482,7 +482,7 @@ internal object AgentConversationStore {
 
     suspend fun loadAllMessages(context: Context, conversationId: String): List<AgentChatMessageUi> =
         withContext(Dispatchers.IO) {
-            val database = EtaDatabase.get(context.applicationContext)
+            val database = CnDatabase.get(context.applicationContext)
             database.withTransaction {
                 val dao = database.conversationDao()
                 buildList {
@@ -546,7 +546,7 @@ internal object AgentConversationStore {
         val appContext = context.applicationContext
         saveMutex.withLock {
             withContext(Dispatchers.IO) {
-                val database = EtaDatabase.get(appContext)
+                val database = CnDatabase.get(appContext)
                 val dao = database.conversationDao()
                 database.withTransaction {
                     for (conversationId in conversationIds) {
@@ -961,7 +961,7 @@ internal object AgentConversationStore {
         return CompactionPayload(summaryText = text)
     }
 
-    private const val COMPACTION_PAYLOAD_SCHEMA_V1 = "eta_compaction_v1"
+    private const val COMPACTION_PAYLOAD_SCHEMA_V1 = "cn_compaction_v1"
     private const val TYPE_USER = "user"
     private const val TYPE_ASSISTANT = "assistant"
     private const val TYPE_SYSTEM_NOTICE = "system_notice"

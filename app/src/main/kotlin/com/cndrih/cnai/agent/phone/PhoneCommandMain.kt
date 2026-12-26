@@ -7,9 +7,9 @@ import android.os.Process
 import kotlin.system.exitProcess
 import org.json.JSONObject
 
-/** 由 Eta 的已授权 Root 执行器启动；仅接受固定业务动作，正文只走 stdin。 */
+/** 由 Cn 的已授权 Root 执行器启动；仅接受固定业务动作，正文只走 stdin。 */
 internal object PhoneCommandMain {
-    const val MARKER = "ETA_PHONE_RESULT:"
+    const val MARKER = "CN_PHONE_RESULT:"
 
     @JvmStatic
     @Suppress("DEPRECATION")

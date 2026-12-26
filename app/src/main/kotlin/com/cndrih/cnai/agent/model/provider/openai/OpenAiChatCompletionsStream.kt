@@ -232,7 +232,7 @@ internal object OpenAiChatCompletionsStream {
             calls.mapNotNullTo(this) { it.id }
         }
         val assignedIds = existingIds.toMutableSet()
-        val prefix = "call_eta_${UUID.randomUUID().toString().replace("-", "")}_"
+        val prefix = "call_cn_${UUID.randomUUID().toString().replace("-", "")}_"
         var nextId = 0
         // 先保留所有服务端 ID，再统一补齐；结束事件和历史必须使用同一个已定稿 ID。
         calls.sortedBy { it.index }.forEach { call ->

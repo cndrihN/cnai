@@ -10,7 +10,7 @@ import com.cndrih.cnai.agent.roleplay.RoleplayMessageState
 import com.cndrih.cnai.data.db.ConversationEntity
 import com.cndrih.cnai.data.db.ConversationMessageEntity
 import com.cndrih.cnai.data.db.ConversationStateEntity
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.model.ReasoningEffort
 import com.cndrih.cnai.ui.model.AgentChatHomeUiState
 import com.cndrih.cnai.ui.model.AgentMessageUi
@@ -46,8 +46,8 @@ class AgentConversationStoreTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
     }
 
     @Test
@@ -258,7 +258,7 @@ class AgentConversationStoreTest {
     @Test
     fun unknownStoredEffortFallsBackToDefault() {
         runBlocking {
-            EtaDatabase.get(context).conversationDao().replaceAll(
+            CnDatabase.get(context).conversationDao().replaceAll(
                 conversations = listOf(
                     ConversationEntity(
                         id = "conv-unknown",
@@ -352,7 +352,7 @@ class AgentConversationStoreTest {
 
     @Test
     fun unopenedConversationOnlyReadsItsBoundedPreview() = runBlocking {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(
             ConversationEntity("active", "当前", false, createdAt = 1L, updatedAt = 2L),
             ConversationEntity("dormant", "未打开", false, revisionsJson = "invalid deferred revisions",
@@ -393,7 +393,7 @@ class AgentConversationStoreTest {
 
     @Test
     fun searchFindsUnloadedChunkBoundariesAndTreatsSqlWildcardsLiterally() = runBlocking {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(
             ConversationEntity("literal", "文字", false, createdAt = 1L, updatedAt = 1L),
             ConversationEntity("other", "另一条", false, createdAt = 1L, updatedAt = 2L),
@@ -406,13 +406,13 @@ class AgentConversationStoreTest {
         assertEquals(setOf("literal"), AgentConversationStore.searchConversationIds(context, "跨越边界"))
         assertEquals(setOf("literal"), AgentConversationStore.searchConversationIds(context, "%_"))
         assertEquals(setOf("literal"), AgentConversationStore.searchConversationIds(context, "DONE"))
-        assertEquals(emptySet<String>(), AgentConversationStore.searchConversationIds(context, "eta:chunks"))
+        assertEquals(emptySet<String>(), AgentConversationStore.searchConversationIds(context, "cn:chunks"))
         assertEquals(emptySet<String>(), AgentConversationStore.searchConversationIds(context, "[]"))
     }
 
     @Test
     fun searchRetainsUnicodeCaseFoldingAndQueriesSpanningManyChunks() = runBlocking {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(
             ConversationEntity("unicode", "文字", false, createdAt = 1L, updatedAt = 1L),
             ConversationEntity("large", "长文字", false, createdAt = 1L, updatedAt = 2L),
@@ -432,7 +432,7 @@ class AgentConversationStoreTest {
 
     @Test
     fun searchIncludesMatchingLocalizedNoticeCodesFromEarlierMessages() = runBlocking {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         dao.insertConversations(listOf(ConversationEntity("notice", "标题", false, createdAt = 1L, updatedAt = 1L)))
         dao.insertMessages(listOf(
             ConversationMessageEntity("old-notice", "notice", 0, "system_notice", SystemNoticeCode.Interrupted.wireValue),
@@ -478,7 +478,7 @@ class AgentConversationStoreTest {
         }
 
         val checkpoint = runBlocking {
-            EtaDatabase.get(context)
+            CnDatabase.get(context)
                 .conversationDao()
                 .contextCheckpoint("conv-large")!!
         }
@@ -496,7 +496,7 @@ class AgentConversationStoreTest {
     @Test
     fun loadIgnoresLegacyHistoryColumnAndFallsBackToMessageRows() {
         runBlocking {
-            val dao = EtaDatabase.get(context).conversationDao()
+            val dao = CnDatabase.get(context).conversationDao()
             dao.insertConversations(
                 listOf(
                     ConversationEntity(
@@ -578,7 +578,7 @@ class AgentConversationStoreTest {
             assertTrue(state.conversationPaneState.conversations.isEmpty())
             assertTrue(
                 runBlocking {
-                    EtaDatabase.get(context).conversationDao().conversations().isEmpty()
+                    CnDatabase.get(context).conversationDao().conversations().isEmpty()
                 }
             )
         } finally {
@@ -674,11 +674,11 @@ class AgentConversationStoreTest {
             updatedAt = mapOf("conv-1" to 10L),
         )
         persistence.save(context, withSelection)
-        assertEquals("conv-1", EtaDatabase.get(context).conversationDao().state()?.selectedConversationId)
+        assertEquals("conv-1", CnDatabase.get(context).conversationDao().state()?.selectedConversationId)
 
         // 模拟用户新建空白草稿后保存：应清空 conversation_state 而非回写成 conv-1。
         persistence.save(context, withSelection.copy(selectedConversationId = null))
-        assertEquals(null, EtaDatabase.get(context).conversationDao().state())
+        assertEquals(null, CnDatabase.get(context).conversationDao().state())
 
         val reloaded = AgentConversationStore.load(context, AgentConversationStore.InitialSelection.Persisted)
         assertEquals(null, reloaded.selectedConversationId)
@@ -712,7 +712,7 @@ class AgentConversationStoreTest {
         assertEquals(null, blank.selectedConversationId)
         assertFalse(blank.conversationsById.getValue("conv-1").isConversationLoaded)
         assertFalse(blank.conversationsById.getValue("conv-2").isConversationLoaded)
-        assertEquals("conv-1", EtaDatabase.get(context).conversationDao().state()?.selectedConversationId)
+        assertEquals("conv-1", CnDatabase.get(context).conversationDao().state()?.selectedConversationId)
 
         val specific = AgentConversationStore.load(context, AgentConversationStore.InitialSelection.Specific("conv-2"))
         assertEquals("conv-2", specific.selectedConversationId)

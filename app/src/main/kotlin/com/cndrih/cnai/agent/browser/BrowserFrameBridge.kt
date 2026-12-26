@@ -37,7 +37,7 @@ internal class BrowserFrameBridge {
 
     private val nonce: String = ByteArray(16).also { SecureRandom().nextBytes(it) }
         .let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
-    private val bridgeObjectName: String = "__etaFrameBridge_${nonce.take(8).replace('-', '_')}"
+    private val bridgeObjectName: String = "__cnFrameBridge_${nonce.take(8).replace('-', '_')}"
     private val frameSequence = AtomicInteger(0)
     private val requestSequence = AtomicLong(0L)
     private val generation = AtomicLong(1L)

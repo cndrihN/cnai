@@ -142,8 +142,8 @@ internal fun validateWebToolsSettings(
             )
         }
         val probeUrl = rawUrl
-            .replace("{{query}}", "eta")
-            .replace("{{raw_query}}", "eta")
+            .replace("{{query}}", "cn")
+            .replace("{{raw_query}}", "cn")
             .replace("{{count}}", "5")
         runCatching { WebHttpTransport.validateUrl(probeUrl) }.fold(
             onSuccess = {},

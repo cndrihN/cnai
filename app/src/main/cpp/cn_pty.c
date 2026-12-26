@@ -115,13 +115,13 @@ static void terminate_group(pid_t child) {
 
 int main(int argc, char **argv) {
     if (argc < 5 || strcmp(argv[3], "--")) {
-        fprintf(stderr, "ETA_PTY_INVALID_ARGUMENT\n");
+        fprintf(stderr, "CN_PTY_INVALID_ARGUMENT\n");
         return 64;
     }
     int rows = dimension(argv[1]);
     int columns = dimension(argv[2]);
     if (rows < 0 || columns < 0) {
-        fprintf(stderr, "ETA_PTY_INVALID_SIZE\n");
+        fprintf(stderr, "CN_PTY_INVALID_SIZE\n");
         return 64;
     }
     struct sigaction action = {0};
@@ -138,7 +138,7 @@ int main(int argc, char **argv) {
     if (prctl(PR_SET_PDEATHSIG, SIGTERM) < 0 || parent == 1 || getppid() != parent) return 71;
     int master = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
     if (master < 0 || grantpt(master) < 0 || unlockpt(master) < 0) {
-        fprintf(stderr, "ETA_PTY_OPEN_FAILED\n");
+        fprintf(stderr, "CN_PTY_OPEN_FAILED\n");
         if (master >= 0) close(master);
         return 71;
     }
@@ -173,7 +173,7 @@ int main(int argc, char **argv) {
         if (slave > STDERR_FILENO) close(slave);
         close(master);
         execvp(argv[4], &argv[4]);
-        fprintf(stderr, "ETA_PTY_EXEC_FAILED errno=%d\n", errno);
+        fprintf(stderr, "CN_PTY_EXEC_FAILED errno=%d\n", errno);
         _exit(127);
     }
 

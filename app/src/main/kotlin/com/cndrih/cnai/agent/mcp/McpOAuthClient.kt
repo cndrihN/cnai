@@ -297,7 +297,7 @@ internal class McpOAuthClient(
             metadata.tokenEndpointAuthMethods.first()
         }
         val requestBody = JSONObject()
-            .put("client_name", "Eta")
+            .put("client_name", "Cn")
             .put("redirect_uris", JSONArray().put(redirectUri))
             .put("grant_types", JSONArray().put("authorization_code").put("refresh_token"))
             .put("response_types", JSONArray().put("code"))

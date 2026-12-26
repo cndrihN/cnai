@@ -79,10 +79,10 @@ class ChatToolCallHistoryTest {
             result("duplicate", "第一轮结果"),
             assistant("duplicate"),
             result("duplicate", "待修复结果"),
-            assistant("call_eta_history_2_0"),
-            result("call_eta_history_2_0", "后续结果"),
+            assistant("call_cn_history_2_0"),
+            result("call_cn_history_2_0", "后续结果"),
             AgentMessage.userText("边界"),
-            result("call_eta_history_2_0_1", "孤立结果"),
+            result("call_cn_history_2_0_1", "孤立结果"),
         )
         val reserved = ChatToolCallHistory.referencedIds(source)
 
@@ -91,8 +91,8 @@ class ChatToolCallHistoryTest {
 
         assertFalse(replacement in reserved)
         assertEquals(callIds(projected)[1], replacement)
-        assertEquals("call_eta_history_2_0", resultId(projected, "后续结果"))
-        assertEquals("call_eta_history_2_0_1", resultId(projected, "孤立结果"))
+        assertEquals("call_cn_history_2_0", resultId(projected, "后续结果"))
+        assertEquals("call_cn_history_2_0_1", resultId(projected, "孤立结果"))
         assertEquals(projected.toString(), OpenAiRequestMessages.forChatCompletions(source).toString())
     }
 

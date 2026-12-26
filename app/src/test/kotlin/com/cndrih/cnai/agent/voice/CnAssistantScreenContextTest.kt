@@ -14,26 +14,26 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
-class EtaAssistantScreenContextTest {
+class CnAssistantScreenContextTest {
     @Test
     fun replacingEntryClosesOldContextAndOldOwnerCannotClearNewEntry() = runBlocking {
-        val old = EtaAssistantScreenContexts.begin(0, listOf(ComponentName("old.app", "OldActivity")))
-        val current = EtaAssistantScreenContexts.begin(0, listOf(ComponentName("current.app", "CurrentActivity")))
+        val old = CnAssistantScreenContexts.begin(0, listOf(ComponentName("old.app", "OldActivity")))
+        val current = CnAssistantScreenContexts.begin(0, listOf(ComponentName("current.app", "CurrentActivity")))
         try {
-            EtaAssistantScreenContexts.release(old.id)
-            assertSame(current, EtaAssistantScreenContexts.find(current.id))
-            assertNull(EtaAssistantScreenContexts.find(old.id))
+            CnAssistantScreenContexts.release(old.id)
+            assertSame(current, CnAssistantScreenContexts.find(current.id))
+            assertNull(CnAssistantScreenContexts.find(old.id))
             assertEquals("", old.snapshot().text)
             assertTrue(current.snapshot().text.contains("current.app"))
             assertFalse(current.snapshot().text.contains("old.app"))
         } finally {
-            EtaAssistantScreenContexts.release(current.id)
+            CnAssistantScreenContexts.release(current.id)
         }
     }
 
     @Test
     fun deniedScreenshotStillProvidesApplicationIdentity() = runBlocking {
-        val capture = EtaAssistantScreenContext(
+        val capture = CnAssistantScreenContext(
             VoiceInteractionSession.SHOW_WITH_SCREENSHOT,
             listOf(ComponentName("current.app", "CurrentActivity")),
         )
@@ -48,10 +48,10 @@ class EtaAssistantScreenContextTest {
 
     @Test
     fun closedEntryRejectsLateScreenshotAndReleasesContext() = runBlocking {
-        val capture = EtaAssistantScreenContext(0, listOf(ComponentName("closed.app", "Activity")))
+        val capture = CnAssistantScreenContext(0, listOf(ComponentName("closed.app", "Activity")))
         capture.close()
         capture.acceptScreenshot(null)
-        assertEquals(EtaAssistantScreenContext.Snapshot(), capture.snapshot())
+        assertEquals(CnAssistantScreenContext.Snapshot(), capture.snapshot())
     }
 
     @Test
@@ -65,16 +65,16 @@ class EtaAssistantScreenContextTest {
 
     @Test
     fun passwordNodesAreExcludedWithoutExcludingOrdinaryTextFields() {
-        assertTrue(EtaAssistContentReader.isPassword(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD))
-        assertTrue(EtaAssistContentReader.isPassword(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD))
-        assertTrue(EtaAssistContentReader.isPassword(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD))
-        assertFalse(EtaAssistContentReader.isPassword(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS))
+        assertTrue(CnAssistContentReader.isPassword(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD))
+        assertTrue(CnAssistContentReader.isPassword(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD))
+        assertTrue(CnAssistContentReader.isPassword(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD))
+        assertFalse(CnAssistContentReader.isPassword(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS))
     }
 
     @Test
     fun freshVisibleEntryCoalescesDuplicateShowsUntilDismissedOrExpired() {
         assertTrue(
-            EtaAssistantOverlayService.shouldCoalesceFreshEntry(
+            CnAssistantOverlayService.shouldCoalesceFreshEntry(
                 hasWindow = true,
                 isDetaching = false,
                 isDismissing = false,
@@ -88,7 +88,7 @@ class EtaAssistantScreenContextTest {
             ),
         )
         assertFalse(
-            EtaAssistantOverlayService.shouldCoalesceFreshEntry(
+            CnAssistantOverlayService.shouldCoalesceFreshEntry(
                 hasWindow = true,
                 isDetaching = false,
                 isDismissing = true,
@@ -102,7 +102,7 @@ class EtaAssistantScreenContextTest {
             ),
         )
         assertFalse(
-            EtaAssistantOverlayService.shouldCoalesceFreshEntry(
+            CnAssistantOverlayService.shouldCoalesceFreshEntry(
                 hasWindow = true,
                 isDetaching = false,
                 isDismissing = false,
@@ -116,7 +116,7 @@ class EtaAssistantScreenContextTest {
             ),
         )
         assertFalse(
-            EtaAssistantOverlayService.shouldCoalesceFreshEntry(
+            CnAssistantOverlayService.shouldCoalesceFreshEntry(
                 hasWindow = true,
                 isDetaching = false,
                 isDismissing = false,
@@ -126,7 +126,7 @@ class EtaAssistantScreenContextTest {
                 hasActiveRun = false,
                 hasMessages = false,
                 entryShownUptimeMs = 1_000L,
-                nowUptimeMs = 1_000L + EtaAssistantOverlayService.FRESH_ENTRY_COALESCE_WINDOW_MS + 1L,
+                nowUptimeMs = 1_000L + CnAssistantOverlayService.FRESH_ENTRY_COALESCE_WINDOW_MS + 1L,
             ),
         )
     }

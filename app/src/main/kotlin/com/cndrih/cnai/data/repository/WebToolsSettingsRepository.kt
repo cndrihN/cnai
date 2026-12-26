@@ -25,9 +25,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 internal object WebToolsSettingsRepository {
-    private const val PREFS_NAME = "eta_web_tools_secrets"
+    private const val PREFS_NAME = "cn_web_tools_secrets"
     private const val KEY_CREDENTIALS = "credentials"
-    private const val KEYSTORE_ALIAS = "eta_web_tools_credentials_v1"
+    private const val KEYSTORE_ALIAS = "cn_web_tools_credentials_v1"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun settingsFlow(): Flow<WebToolsSettings> = SettingsDataStore.webToolsSettingsFlow()

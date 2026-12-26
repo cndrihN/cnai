@@ -30,7 +30,7 @@ internal object TerminalExecutionProbe {
         "cn-apt", "cn-ps", "cnai-checkout", "cn-android-build",
     )
 
-    fun marker(): String = "__ETA_RUNTIME_${UUID.randomUUID().toString().replace("-", "")}"
+    fun marker(): String = "__CN_RUNTIME_${UUID.randomUUID().toString().replace("-", "")}"
 
     fun script(marker: String): String = """
         printf '$marker:begin\n'
@@ -43,7 +43,7 @@ internal object TerminalExecutionProbe {
         printf 'executable=%s\n' "${'$'}(readlink /proc/${'$'}${'$'}/exe 2>/dev/null)"
         if [ -n "${'$'}{KSH_VERSION-}" ]; then printf 'provider=mksh\n';
         elif [ -n "${'$'}{BASH_VERSION-}" ]; then printf 'provider=bash\n';
-        elif [ -n "${'$'}{ETA_BUSYBOX-}" ] && [ "${'$'}{ASH_STANDALONE-}" = 1 ]; then printf 'provider=busybox_ash\n';
+        elif [ -n "${'$'}{CN_BUSYBOX-}" ] && [ "${'$'}{ASH_STANDALONE-}" = 1 ]; then printf 'provider=busybox_ash\n';
         else printf 'provider=sh\n'; fi
         for cnai_probe_command in ${shellCommands.joinToString(" ")}; do
           command -v "${'$'}cnai_probe_command" >/dev/null 2>&1 && printf 'command=%s\n' "${'$'}cnai_probe_command"

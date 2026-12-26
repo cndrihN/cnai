@@ -10,7 +10,7 @@ internal object CodexOAuth {
     // Codex /models requires the Codex CLI semantic version, not the Android app version.
     const val CLIENT_VERSION = "0.180.0"
     const val CALLBACK_PORT = 1455
-    const val ORIGINATOR = "eta"
+    const val ORIGINATOR = "cn"
     const val SCOPE = "openid profile email offline_access"
 
     fun accountId(accessToken: String): String = try {

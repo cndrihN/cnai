@@ -15,8 +15,8 @@ class PowerAssistantTargetTest {
             PowerAssistantTarget.resolve("gemini", legacyPowerKeyTakeover = false),
         )
         assertEquals(
-            PowerAssistantTarget.ETA,
-            PowerAssistantTarget.resolve("eta", legacyPowerKeyTakeover = false),
+            PowerAssistantTarget.CN,
+            PowerAssistantTarget.resolve("cn", legacyPowerKeyTakeover = false),
         )
     }
 

@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class EtaDatabaseMigrationTest {
+class CnDatabaseMigrationTest {
     @Test
     fun migration6To23PreservesDataAndMovesCompleteConversationContext() {
         val context = RuntimeEnvironment.getApplication() as Context
@@ -28,7 +28,7 @@ class EtaDatabaseMigrationTest {
         createVersion6Database(context, databaseName)
 
         val migration16To17WithMcpData = Migration(16, 17) { database ->
-            EtaDatabase.MIGRATION_16_17.migrate(database)
+            CnDatabase.MIGRATION_16_17.migrate(database)
             database.execSQL(
                 "INSERT INTO mcp_servers (id, name, url, enabled, protocol_mode, " +
                     "authorization_type, tools_json, enabled_tool_names_json, created_at, " +
@@ -38,40 +38,40 @@ class EtaDatabaseMigrationTest {
             )
         }
 
-        val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
+        val database = Room.databaseBuilder(context, CnDatabase::class.java, databaseName)
             .addMigrations(
-                EtaDatabase.MIGRATION_6_7,
-                EtaDatabase.MIGRATION_7_8,
-                EtaDatabase.MIGRATION_8_9,
-                EtaDatabase.MIGRATION_9_10,
-                EtaDatabase.MIGRATION_10_11,
-                EtaDatabase.MIGRATION_11_12,
-                EtaDatabase.MIGRATION_12_13,
-                EtaDatabase.MIGRATION_13_14,
-                EtaDatabase.MIGRATION_14_15,
-                EtaDatabase.MIGRATION_15_16,
+                CnDatabase.MIGRATION_6_7,
+                CnDatabase.MIGRATION_7_8,
+                CnDatabase.MIGRATION_8_9,
+                CnDatabase.MIGRATION_9_10,
+                CnDatabase.MIGRATION_10_11,
+                CnDatabase.MIGRATION_11_12,
+                CnDatabase.MIGRATION_12_13,
+                CnDatabase.MIGRATION_13_14,
+                CnDatabase.MIGRATION_14_15,
+                CnDatabase.MIGRATION_15_16,
                 migration16To17WithMcpData,
-                EtaDatabase.MIGRATION_17_18,
-                EtaDatabase.MIGRATION_18_19,
-                EtaDatabase.MIGRATION_19_20,
-                EtaDatabase.MIGRATION_20_21,
-                EtaDatabase.MIGRATION_21_22,
-                EtaDatabase.MIGRATION_22_23,
-                EtaDatabase.MIGRATION_23_24,
-                EtaDatabase.MIGRATION_24_25,
-                EtaDatabase.MIGRATION_25_26,
-                EtaDatabase.MIGRATION_26_27,
-                EtaDatabase.MIGRATION_27_28,
-                EtaDatabase.MIGRATION_28_29,
-                EtaDatabase.MIGRATION_29_30,
-                EtaDatabase.MIGRATION_30_31,
-                EtaDatabase.MIGRATION_31_32,
-                EtaDatabase.MIGRATION_32_33,
-                EtaDatabase.MIGRATION_33_34,
-                EtaDatabase.MIGRATION_34_35,
-                EtaDatabase.MIGRATION_35_36,
-                EtaDatabase.MIGRATION_36_37,
-                EtaDatabase.MIGRATION_37_38,
+                CnDatabase.MIGRATION_17_18,
+                CnDatabase.MIGRATION_18_19,
+                CnDatabase.MIGRATION_19_20,
+                CnDatabase.MIGRATION_20_21,
+                CnDatabase.MIGRATION_21_22,
+                CnDatabase.MIGRATION_22_23,
+                CnDatabase.MIGRATION_23_24,
+                CnDatabase.MIGRATION_24_25,
+                CnDatabase.MIGRATION_25_26,
+                CnDatabase.MIGRATION_26_27,
+                CnDatabase.MIGRATION_27_28,
+                CnDatabase.MIGRATION_28_29,
+                CnDatabase.MIGRATION_29_30,
+                CnDatabase.MIGRATION_30_31,
+                CnDatabase.MIGRATION_31_32,
+                CnDatabase.MIGRATION_32_33,
+                CnDatabase.MIGRATION_33_34,
+                CnDatabase.MIGRATION_34_35,
+                CnDatabase.MIGRATION_35_36,
+                CnDatabase.MIGRATION_36_37,
+                CnDatabase.MIGRATION_37_38,
             )
             .build()
         try {
@@ -141,10 +141,10 @@ class EtaDatabaseMigrationTest {
                 database.projectDao().upsert(
                     ProjectEntity(
                         id = "proj-1",
-                        name = "Eta 研发",
+                        name = "Cn 研发",
                         instructions = "遵循仓库规范",
                         workingDirKind = "workspace",
-                        workingDirPath = "eta",
+                        workingDirPath = "cn",
                         createdAt = 10L,
                         updatedAt = 20L,
                     ),

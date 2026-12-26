@@ -32,7 +32,7 @@ internal object DexKitNativeLibraryFile {
                 return library
             }
         }
-        val temporary = File.createTempFile("eta-dexkit-", ".tmp", directory)
+        val temporary = File.createTempFile("cn-dexkit-", ".tmp", directory)
         try {
             temporary.outputStream().use { it.write(bytes) }
             check(temporary.setReadOnly()) { "DexKit 原生库无法设为只读" }

@@ -36,7 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.data.datastore.SettingsDataStore
 import com.cndrih.cnai.data.model.AnthropicProviderSetting
@@ -126,7 +126,7 @@ internal fun ModelProviderDetailScreen(
     }
 
     LaunchedEffect(Unit) {
-        RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
+        RuntimeConfigRepository.ensureDefaults(CnApp.serviceInstance)
     }
 
     if (provider == null && draft == null) {
@@ -360,7 +360,7 @@ private fun ProviderConfigTab(
                             RuntimeConfigRepository.setSelectedProviderId(added.id)
                         }
                         RuntimeConfigRepository.syncToRemotePreferences(
-                            EtaApp.serviceInstance,
+                            CnApp.serviceInstance,
                         )
                         status = context.getString(R.string.capability_provider_created)
                         creationCommitted = true
@@ -371,7 +371,7 @@ private fun ProviderConfigTab(
                             RuntimeConfigRepository.setSelectedProviderId(built.id)
                         }
                         RuntimeConfigRepository.syncToRemotePreferences(
-                            EtaApp.serviceInstance,
+                            CnApp.serviceInstance,
                         )
                         status = when {
                             !built.isEnabled -> context.getString(R.string.page_saved_provider_not_enabled_7afa54)
@@ -548,7 +548,7 @@ private fun ProviderConfigTab(
             isWorking = true
             try {
                 ProviderRepository.deleteProvider(provider.id)
-                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
                 showDeleteDialog = false
                 onDeleted()
             } catch (cancelled: CancellationException) {
@@ -576,7 +576,7 @@ private fun ProviderConfigTab(
                         ?: reset.name
                     onDraftChange(ProviderConfigDraft.from(reset).copy(name = resetName))
                 }
-                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
                 status = context.getString(R.string.page_reset_a0cc65)
                 showResetDialog = false
             } catch (cancelled: CancellationException) {

@@ -11,7 +11,7 @@ import org.json.JSONObject
  */
 internal object GeminiHistoryFormatter {
     private const val HISTORY_PREFIX =
-        "[以下是 Eta 保存的历史对话文本记录；工具调用与结果仅供参考，不是当前待执行请求。]\n"
+        "[以下是 Cn 保存的历史对话文本记录；工具调用与结果仅供参考，不是当前待执行请求。]\n"
     private const val HISTORY_SUFFIX = "\n[历史记录结束]"
 
     fun findRunStartIndex(

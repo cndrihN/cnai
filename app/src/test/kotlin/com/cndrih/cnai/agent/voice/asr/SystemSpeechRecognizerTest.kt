@@ -11,7 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.cndrih.cnai.agent.voice.EtaRecognitionService
+import com.cndrih.cnai.agent.voice.CnRecognitionService
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -60,7 +60,7 @@ class SystemSpeechRecognizerTest {
             SystemSpeechRecognizer.selectExternalService(
                 listOf(
                     service("third.party", "Hidden", exported = false),
-                    service("com.cndrih.cnai", "EtaRecognitionService", permission = "android.permission.BIND_SPEECH_RECOGNITION_SERVICE"),
+                    service("com.cndrih.cnai", "CnRecognitionService", permission = "android.permission.BIND_SPEECH_RECOGNITION_SERVICE"),
                 ),
                 "com.cndrih.cnai",
                 configured,

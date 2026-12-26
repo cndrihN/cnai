@@ -169,7 +169,7 @@ data class SpeechOssConfig(
     val region: String = "cn-beijing",
     val endpoint: String = "https://oss-cn-beijing.aliyuncs.com",
     val bucket: String = "",
-    val prefix: String = "eta-speech/",
+    val prefix: String = "cn-speech/",
 )
 
 @Serializable
@@ -193,7 +193,7 @@ data class SpeechSettings(
     val autoSendSilenceMs: Int = DEFAULT_AUTO_SEND_SILENCE_MS,
     /** 识别结果交付前使用当前对话模型保守纠错。 */
     val refineTranscript: Boolean = false,
-    /** 只控制 Eta 自身的语音输入，关闭时保留服务配置以便再次开启。 */
+    /** 只控制 Cn 自身的语音输入，关闭时保留服务配置以便再次开启。 */
     val recognitionEnabled: Boolean = true,
     val mimoAsr: MimoAsrConfig = MimoAsrConfig(),
     val mimoTts: MimoTtsConfig = MimoTtsConfig(),

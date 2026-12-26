@@ -216,7 +216,7 @@ internal class AgentExecutionService : Service() {
     }
 
     companion object {
-        private const val CHANNEL = "eta_execution"
+        private const val CHANNEL = "cn_execution"
         private const val NOTIFICATION_ID = 1107
         private const val ACTION_STOP = "com.cndrih.cnai.action.STOP_USER_EXECUTION"
         private const val BRAND_COLOR = 0xFF4285F4.toInt()

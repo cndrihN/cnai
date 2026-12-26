@@ -5,7 +5,7 @@ import com.cndrih.cnai.data.db.ConversationContextCheckpointEntity
 import com.cndrih.cnai.data.db.ConversationEntity
 import com.cndrih.cnai.data.db.ConversationMessageEntity
 import com.cndrih.cnai.data.db.ConversationStateEntity
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.db.ProjectEntity
 import com.cndrih.cnai.data.model.ModelSource
 import com.cndrih.cnai.data.model.ProviderAuthModes
@@ -46,13 +46,13 @@ import com.cndrih.cnai.data.repository.ProviderRepository
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class EtaBackupRepositoryTest {
+class CnBackupRepositoryTest {
     private val context = RuntimeEnvironment.getApplication()
 
     @Before
     fun setUp() {
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
         SettingsDataStore.init(context)
         runBlocking {
             SettingsDataStore.setSelection(null, null)
@@ -68,21 +68,21 @@ class EtaBackupRepositoryTest {
             id = "oauth-backup", name = "订阅", baseUrl = "https://api.openai.com/v1",
             authMode = ProviderAuthModes.OPENAI_CHATGPT,
         ))
-        val dao = EtaDatabase.get(context).providerDao()
+        val dao = CnDatabase.get(context).providerDao()
         val stored = requireNotNull(dao.providerById("oauth-backup")).provider
         dao.updateProvider(stored.copy(apiKey = "fixture-secret-in-legacy-column"))
         val output = ByteArrayOutputStream()
-        EtaBackupRepository.export(context, output)
+        CnBackupRepository.export(context, output)
         val raw = output.toString(Charsets.UTF_8.name())
         assertFalse(raw.contains("fixture-secret-in-legacy-column"))
-        val exported = Json.decodeFromString<EtaBackupDocument>(raw)
+        val exported = Json.decodeFromString<CnBackupDocument>(raw)
         assertEquals(ProviderAuthModes.OPENAI_CHATGPT,
             exported.providers.single { it.provider.id == "oauth-backup" }.provider.authMode)
 
-        val imported = EtaBackupDocument(exportedAt = 0, providers = listOf(
-            EtaBackupProvider(stored.copy(apiKey = "fixture-secret-from-backup")),
+        val imported = CnBackupDocument(exportedAt = 0, providers = listOf(
+            CnBackupProvider(stored.copy(apiKey = "fixture-secret-from-backup")),
         ))
-        EtaBackupRepository.import(context, ByteArrayInputStream(Json.encodeToString(imported).toByteArray()))
+        CnBackupRepository.import(context, ByteArrayInputStream(Json.encodeToString(imported).toByteArray()))
         val restored = requireNotNull(dao.providerById("oauth-backup")).provider
         assertEquals(ProviderAuthModes.OPENAI_CHATGPT, restored.authMode)
         assertEquals("", restored.apiKey)
@@ -96,17 +96,17 @@ class EtaBackupRepositoryTest {
             models = listOf(Model(id = "oauth-restored-model", modelId = "fixture-model", displayName = "测试模型")),
         )
         ProviderRepository.addProvider(provider)
-        val dao = EtaDatabase.get(context).providerDao()
+        val dao = CnDatabase.get(context).providerDao()
         val stored = requireNotNull(dao.providerById(provider.id))
-        val document = EtaBackupDocument(
+        val document = CnBackupDocument(
             exportedAt = 0,
-            providers = listOf(EtaBackupProvider(stored.provider.copy(name = "导入连接"), stored.models)),
+            providers = listOf(CnBackupProvider(stored.provider.copy(name = "导入连接"), stored.models)),
             selectedProviderId = provider.id,
             selectedModelId = provider.models.single().id,
         )
         var committed = false
         val credentials = mutableMapOf(provider.id to "fixture-existing-credential")
-        EtaBackupRepository.import(
+        CnBackupRepository.import(
             context, ByteArrayInputStream(Json.encodeToString(document).toByteArray()),
             onCommitted = { committed = true },
             forgetCredentials = { id ->
@@ -137,14 +137,14 @@ class EtaBackupRepositoryTest {
         )
         ProviderRepository.addProvider(provider)
         AgentMemoryRepository.replaceAll("旧记忆")
-        val dao = EtaDatabase.get(context).providerDao()
+        val dao = CnDatabase.get(context).providerDao()
         val stored = requireNotNull(dao.providerById(provider.id))
-        val document = EtaBackupDocument(exportedAt = 0, memoryMd = "导入记忆", providers = listOf(
-            EtaBackupProvider(stored.provider.copy(name = "导入连接")),
+        val document = CnBackupDocument(exportedAt = 0, memoryMd = "导入记忆", providers = listOf(
+            CnBackupProvider(stored.provider.copy(name = "导入连接")),
         ))
         var committed = false
         val failure = runCatching {
-            EtaBackupRepository.import(
+            CnBackupRepository.import(
                 context, ByteArrayInputStream(Json.encodeToString(document).toByteArray()),
                 onCommitted = { committed = true },
                 forgetCredentials = { throw java.io.IOException("fixture cleanup failure") },
@@ -172,14 +172,14 @@ class EtaBackupRepositoryTest {
             authMode = ProviderAuthModes.OPENAI_CHATGPT,
         )
         ProviderRepository.addProvider(provider)
-        val dao = EtaDatabase.get(context).providerDao()
+        val dao = CnDatabase.get(context).providerDao()
         val stored = requireNotNull(dao.providerById(provider.id))
-        val document = EtaBackupDocument(exportedAt = 0, providers = listOf(EtaBackupProvider(stored.provider)))
+        val document = CnBackupDocument(exportedAt = 0, providers = listOf(CnBackupProvider(stored.provider)))
         var committed = false
         val cleared = mutableListOf<String>()
         val operation = launch {
             val importJob = coroutineContext.job
-            EtaBackupRepository.import(
+            CnBackupRepository.import(
                 context, ByteArrayInputStream(Json.encodeToString(document).toByteArray()),
                 onCommitted = { committed = true; importJob.cancel() },
                 forgetCredentials = { cleared += it },
@@ -208,7 +208,7 @@ class EtaBackupRepositoryTest {
             createdAt = 1L,
             updatedAt = 2L,
         )
-        EtaDatabase.get(context).conversationDao().replaceAll(
+        CnDatabase.get(context).conversationDao().replaceAll(
             conversations = listOf(conversation),
             messages = listOf(
                 ConversationMessageEntity(
@@ -229,21 +229,21 @@ class EtaBackupRepositoryTest {
         )
 
         val output = ByteArrayOutputStream()
-        val exported = EtaBackupRepository.export(context, output)
+        val exported = CnBackupRepository.export(context, output)
         assertEquals(1, exported.conversationCount)
         assertTrue(exported.providerCount > 0)
         assertEquals("# 核心记忆\n喜欢 Kotlin", AgentMemoryRepository.snapshot().content)
 
         ProviderRepository.updateProvider(provider.withApiKey("changed"))
         AgentMemoryRepository.replaceAll("changed")
-        EtaDatabase.get(context).conversationDao().replaceAll(
+        CnDatabase.get(context).conversationDao().replaceAll(
             conversations = emptyList(),
             messages = emptyList(),
             contextCheckpoints = emptyList(),
             state = null,
         )
 
-        val imported = EtaBackupRepository.import(
+        val imported = CnBackupRepository.import(
             context,
             ByteArrayInputStream(output.toByteArray()),
         )
@@ -251,7 +251,7 @@ class EtaBackupRepositoryTest {
         assertEquals("# 核心记忆\n喜欢 Kotlin", AgentMemoryRepository.snapshot().content)
         assertEquals(
             "保留这条消息",
-            EtaDatabase.get(context).conversationDao().messages().single().content,
+            CnDatabase.get(context).conversationDao().messages().single().content,
         )
         val restoredSettings = SettingsDataStore.settings()
         assertEquals(provider.id, restoredSettings.selectedProviderId)
@@ -260,9 +260,9 @@ class EtaBackupRepositoryTest {
         assertEquals(ModelSource.CATALOG, ProviderRepository.providerById(provider.id)?.models?.first()?.source)
     }
 
-    @Test(expected = EtaBackupException::class)
+    @Test(expected = CnBackupException::class)
     fun rejectsUnknownBackupFormatBeforeChangingData(): Unit = runBlocking {
-        EtaBackupRepository.inspect(context,
+        CnBackupRepository.inspect(context,
             ByteArrayInputStream("{\"format\":\"other\",\"schemaVersion\":1,\"exportedAt\":0}".toByteArray())
         )
     }
@@ -281,23 +281,23 @@ class EtaBackupRepositoryTest {
             links = mapOf("role-message" to RoleplayMessageLink("role-message")),
             revisions = mapOf("role-message" to RoleplayReplyRevision("原版", listOf("原版", "版本".repeat(40_000)), 1)),
         ))
-        EtaDatabase.get(context).conversationDao().insertConversations(listOf(
+        CnDatabase.get(context).conversationDao().insertConversations(listOf(
             ConversationEntity("role-session", "剧情", false, roleplayJson = Json.encodeToString(binding),
                 revisionsJson = revisions, createdAt = 1, updatedAt = 1),
         ))
-        EtaDatabase.get(context).conversationDao().insertMessages(listOf(
+        CnDatabase.get(context).conversationDao().insertMessages(listOf(
             ConversationMessageEntity("role-message", "role-session", 0, "assistant", "版本".repeat(40_000)),
         ))
         val output = ByteArrayOutputStream()
-        assertEquals(1, EtaBackupRepository.export(context, output).characterCount)
+        assertEquals(1, CnBackupRepository.export(context, output).characterCount)
         CharacterRepository.save(profile.copy(card = profile.card.withEdits(description = "改动")))
         CharacterMemoryRepository.replaceAll(context, profile.id, "改动")
         CharacterRepository.savePersona(UserPersona("其他", ""))
-        EtaBackupRepository.import(context, ByteArrayInputStream(output.toByteArray()))
+        CnBackupRepository.import(context, ByteArrayInputStream(output.toByteArray()))
         assertEquals("设定".repeat(40_000), CharacterRepository.get(profile.id)?.card?.description)
         assertEquals("旅人", CharacterRepository.persona().name)
         assertEquals("# 剧情\n到过山中", CharacterMemoryRepository.snapshot(context, profile.id).content)
-        val row = EtaDatabase.get(context).conversationDao().conversationEntities().single()
+        val row = CnDatabase.get(context).conversationDao().conversationEntities().single()
         assertEquals(revisions, row.revisionsJson)
         val restoredBinding = Json.decodeFromString<RoleplayBinding>(row.roleplayJson)
         assertTrue(java.io.File(restoredBinding.avatarPath!!).isFile)
@@ -306,8 +306,8 @@ class EtaBackupRepositoryTest {
 
     @Test
     fun versionOneBackupRemainsReadable() = runBlocking {
-        val summary = EtaBackupRepository.inspect(context, ByteArrayInputStream(
-            """{"format":"eta-backup","schemaVersion":1,"exportedAt":0}""".toByteArray(),
+        val summary = CnBackupRepository.inspect(context, ByteArrayInputStream(
+            """{"format":"cn-backup","schemaVersion":1,"exportedAt":0}""".toByteArray(),
         ))
         assertEquals(0, summary.characterCount)
     }
@@ -315,16 +315,16 @@ class EtaBackupRepositoryTest {
     @Test
     fun oldBackupReceivesOnlyModelsAddedAfterItsCatalogRevision() = runBlocking {
         ProviderRepository.ensureBuiltInsMerged()
-        val providers = EtaDatabase.get(context).providerDao().providers().map { row ->
+        val providers = CnDatabase.get(context).providerDao().providers().map { row ->
             val models = if (row.provider.id == BuiltinProviders.OPENAI_ID) {
                 row.models.filterNot { it.modelId == "gpt-6.1-sol" }
             } else {
                 row.models
             }
-            EtaBackupProvider(row.provider, models)
+            CnBackupProvider(row.provider, models)
         }
-        val oldBackup = EtaBackupDocument(exportedAt = 0, providers = providers)
-        EtaBackupRepository.import(context, ByteArrayInputStream(Json.encodeToString(oldBackup).toByteArray()))
+        val oldBackup = CnBackupDocument(exportedAt = 0, providers = providers)
+        CnBackupRepository.import(context, ByteArrayInputStream(Json.encodeToString(oldBackup).toByteArray()))
 
         val restored = ProviderRepository.providerById(BuiltinProviders.OPENAI_ID)!!.models
         assertTrue(restored.any { it.modelId == "gpt-6-astra" })
@@ -340,13 +340,13 @@ class EtaBackupRepositoryTest {
         val removed = provider.models.first { it.modelId == "gpt-6.1-sol" }
         ModelRepository.deleteModel(provider.id, removed.id)
         val output = ByteArrayOutputStream()
-        EtaBackupRepository.export(context, output)
-        val document = Json.decodeFromString<EtaBackupDocument>(output.toString(Charsets.UTF_8.name()))
+        CnBackupRepository.export(context, output)
+        val document = Json.decodeFromString<CnBackupDocument>(output.toString(Charsets.UTF_8.name()))
         assertEquals("cndrih-backup", document.format)
-        assertEquals(EtaBackupDocument.FORMAT, document.format)
+        assertEquals(CnBackupDocument.FORMAT, document.format)
         assertEquals(OfficialModelCatalog.CURRENT_REVISION, document.catalogRevision)
 
-        EtaBackupRepository.import(context, ByteArrayInputStream(output.toByteArray()))
+        CnBackupRepository.import(context, ByteArrayInputStream(output.toByteArray()))
 
         assertTrue(ProviderRepository.providerById(provider.id)!!.models.none { it.modelId == removed.modelId })
         assertEquals(OfficialModelCatalog.CURRENT_REVISION, SettingsDataStore.officialModelCatalogRevision())
@@ -363,11 +363,11 @@ class EtaBackupRepositoryTest {
         val blocked = CharacterRepository.create(CharacterCardCodec.create("阻塞角色"))
         CharacterMemoryRepository.replaceAll(context, first.id, "原剧情记忆")
         AgentMemoryRepository.replaceAll("原现实记忆")
-        val database = EtaDatabase.get(context)
+        val database = CnDatabase.get(context)
         val records = database.characterDao().characters().map { row ->
             if (row.id == first.id) row.copy(cardJson = CharacterCardCodec.encodeJson(first.card.withEdits(name = "备份角色"))) else row
         }
-        val document = EtaBackupDocument(exportedAt = 0, memoryMd = "新的现实记忆",
+        val document = CnBackupDocument(exportedAt = 0, memoryMd = "新的现实记忆",
             roleplay = CharacterBackupData(characters = records, assets = listOf(
                 CharacterBackupAsset(first.id, memoryMd = "新的剧情记忆"),
                 CharacterBackupAsset(blocked.id, memoryMd = "写入失败"),
@@ -381,7 +381,7 @@ class EtaBackupRepositoryTest {
         try {
             var failed = false
             try {
-                EtaBackupRepository.import(
+                CnBackupRepository.import(
                     context, ByteArrayInputStream(Json.encodeToString(document).toByteArray()),
                     onCommitted = { committed = true },
                     forgetCredentials = { credentials.remove(it) },
@@ -402,7 +402,7 @@ class EtaBackupRepositoryTest {
 
     @Test
     fun invalidRevisionBackupIsRejectedBeforeExistingConversationsAreChanged() = runBlocking {
-        val dao = EtaDatabase.get(context).conversationDao()
+        val dao = CnDatabase.get(context).conversationDao()
         val original = ConversationEntity("original", "原会话", false, createdAt = 1, updatedAt = 1)
         dao.insertConversations(listOf(original))
         val invalidStates = listOf(
@@ -414,14 +414,14 @@ class EtaBackupRepositoryTest {
             Json.encodeToString(RoleplayMessageState(pendingRewrites = mapOf("run" to "outside-conversation"))),
         )
         invalidStates.forEach { revisions ->
-            val document = EtaBackupDocument(exportedAt = 0,
+            val document = CnBackupDocument(exportedAt = 0,
                 conversations = listOf(ConversationEntity("new", "导入会话", false, revisionsJson = revisions, createdAt = 1, updatedAt = 1)),
                 messages = listOf(ConversationMessageEntity("reply", "new", 0, "assistant", "原版")),
             )
             var failed = false
             try {
-                EtaBackupRepository.import(context, ByteArrayInputStream(Json.encodeToString(document).toByteArray()))
-            } catch (_: EtaBackupException) {
+                CnBackupRepository.import(context, ByteArrayInputStream(Json.encodeToString(document).toByteArray()))
+            } catch (_: CnBackupException) {
                 failed = true
             }
             assertTrue(failed)
@@ -431,7 +431,7 @@ class EtaBackupRepositoryTest {
 
     @Test
     fun backupRoundTripPreservesProjectsAndConversationProjectAssignments() = runBlocking {
-        val database = EtaDatabase.get(context)
+        val database = CnDatabase.get(context)
         val project = ProjectEntity(
             id = "proj-roundtrip",
             name = "移动端开发",
@@ -463,14 +463,14 @@ class EtaBackupRepositoryTest {
             ),
         )
         val output = ByteArrayOutputStream()
-        val exportedSummary = EtaBackupRepository.export(context, output)
+        val exportedSummary = CnBackupRepository.export(context, output)
         assertEquals(1, exportedSummary.projectCount)
 
         database.projectDao().deleteAndDetach(project.id)
         database.conversationDao().deleteConversations()
         assertTrue(database.projectDao().projects().isEmpty())
 
-        val importedSummary = EtaBackupRepository.import(
+        val importedSummary = CnBackupRepository.import(
             context,
             ByteArrayInputStream(output.toByteArray()),
         )

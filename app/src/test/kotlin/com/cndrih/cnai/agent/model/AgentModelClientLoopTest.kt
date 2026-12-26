@@ -1203,7 +1203,7 @@ class AgentModelClientLoopTest {
         assertEquals(AgentUserTurnOrigin.STEERING, steered.origin)
         val projected = OpenAiRequestMessages.forChatCompletions(provider.requests[1])
         assertFalse(projected.toString().contains("STEERING"))
-        assertFalse(projected.toString().contains("_eta_steering"))
+        assertFalse(projected.toString().contains("_cn_steering"))
     }
 
     @Test

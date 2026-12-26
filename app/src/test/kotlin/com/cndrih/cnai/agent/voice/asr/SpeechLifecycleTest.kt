@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import com.cndrih.cnai.agent.voice.ui.EtaSpeechPhase
+import com.cndrih.cnai.agent.voice.ui.CnSpeechPhase
 import com.cndrih.cnai.agent.voice.audio.SpeechAudioCapture
 import com.cndrih.cnai.agent.voice.audio.SpeechAudioLease
 
@@ -253,11 +253,11 @@ class SpeechLifecycleTest {
         try {
             val holdSession = start(dictation, holdToTalk = true)
             assertTrue(dictation.state.value.holdToTalk)
-            assertEquals(EtaSpeechPhase.LISTENING, dictation.state.value.phase)
+            assertEquals(CnSpeechPhase.LISTENING, dictation.state.value.phase)
             dictation.finish()
             shadowOf(Looper.getMainLooper()).idle()
             assertTrue(dictation.state.value.holdToTalk)
-            assertEquals(EtaSpeechPhase.RECOGNIZING, dictation.state.value.phase)
+            assertEquals(CnSpeechPhase.RECOGNIZING, dictation.state.value.phase)
             holdSession.complete("按住直接发送")
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(listOf("按住直接发送"), holdResults)

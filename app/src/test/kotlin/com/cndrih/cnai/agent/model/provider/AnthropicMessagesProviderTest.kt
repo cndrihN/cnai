@@ -246,7 +246,7 @@ class AnthropicMessagesProviderTest {
         val toolResults = requestMessages.getJSONObject(2).getJSONArray("content")
         assertEquals("toolu_one", toolResults.getJSONObject(0).getString("tool_use_id"))
         assertEquals("toolu_two", toolResults.getJSONObject(1).getString("tool_use_id"))
-        assertFalse(requestBody.get().contains("_eta_anthropic_content_blocks"))
+        assertFalse(requestBody.get().contains("_cn_anthropic_content_blocks"))
     }
 
     @Test
@@ -550,7 +550,7 @@ class AnthropicMessagesProviderTest {
         val body = JSONObject(requestBody.get())
         assertTrue(requestBody.get().contains("FIRST_SIGNATURE"))
         assertTrue(requestBody.get().contains("SECOND_SIGNATURE"))
-        assertFalse(requestBody.get().contains("_eta_transient"))
+        assertFalse(requestBody.get().contains("_cn_transient"))
         val sentTools = body.getJSONArray("tools")
         assertFalse(sentTools.getJSONObject(0).has("cache_control"))
         assertTrue(sentTools.getJSONObject(1).has("cache_control"))
@@ -583,7 +583,7 @@ class AnthropicMessagesProviderTest {
         val raw = requestBody.get()
         assertTrue(raw.contains("FIRST_SIGNATURE"))
         assertTrue(raw.contains("SECOND_SIGNATURE"))
-        assertFalse(raw.contains("_eta_steering"))
+        assertFalse(raw.contains("_cn_steering"))
         val sentMessages = JSONObject(raw).getJSONArray("messages")
         val lastContent = sentMessages.getJSONObject(sentMessages.length() - 1).getJSONArray("content")
         assertEquals("tool_result", lastContent.getJSONObject(0).getString("type"))

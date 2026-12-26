@@ -53,7 +53,7 @@ import com.cndrih.cnai.agent.terminal.files.DiffLineKind
 import com.cndrih.cnai.agent.terminal.files.FileActivityPayload
 import com.cndrih.cnai.ui.app.LocalAppearanceSettings
 import com.cndrih.cnai.ui.components.ChoiceChip
-import com.cndrih.cnai.ui.components.EtaMonospace
+import com.cndrih.cnai.ui.components.CnMonospace
 import com.cndrih.cnai.ui.components.StatusError
 import com.cndrih.cnai.ui.components.StatusSuccess
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
@@ -112,7 +112,7 @@ internal fun ToolRowTrailingBadge(
 ) {
     val palette = rememberDiffPalette()
     val monoStyle = MiuixTheme.textStyles.footnote2.copy(
-        fontFamily = EtaMonospace,
+        fontFamily = CnMonospace,
         fontSize = 11.5.sp,
         lineHeight = 15.sp,
         fontWeight = FontWeight.Medium,
@@ -266,7 +266,7 @@ internal fun FileActivityInlineCard(
                     Text(
                         text = "Linux",
                         style = MiuixTheme.textStyles.footnote2.copy(
-                            fontFamily = EtaMonospace,
+                            fontFamily = CnMonospace,
                             fontSize = 10.sp,
                             lineHeight = 13.sp,
                         ),
@@ -278,7 +278,7 @@ internal fun FileActivityInlineCard(
             Text(
                 text = headerLabel.ifBlank { payload.tool },
                 style = MiuixTheme.textStyles.footnote2.copy(
-                    fontFamily = EtaMonospace,
+                    fontFamily = CnMonospace,
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp,
                 ),
@@ -484,7 +484,7 @@ private fun FileActivitySheetHeader(
                 Text(
                     text = payload.path,
                     style = MiuixTheme.textStyles.footnote2.copy(
-                        fontFamily = EtaMonospace,
+                        fontFamily = CnMonospace,
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
                     ),
@@ -728,7 +728,7 @@ private fun DiffCodeRow(
         Text(
             text = lineNoText,
             style = MiuixTheme.textStyles.footnote2.copy(
-                fontFamily = EtaMonospace,
+                fontFamily = CnMonospace,
                 fontSize = 10.5.sp,
                 lineHeight = 17.sp,
                 fontFeatureSettings = "tnum",
@@ -741,7 +741,7 @@ private fun DiffCodeRow(
         Text(
             text = signChar,
             style = MiuixTheme.textStyles.footnote2.copy(
-                fontFamily = EtaMonospace,
+                fontFamily = CnMonospace,
                 fontSize = 11.5.sp,
                 lineHeight = 17.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -754,7 +754,7 @@ private fun DiffCodeRow(
         Text(
             text = expandedText.ifEmpty { " " },
             style = MiuixTheme.textStyles.footnote2.copy(
-                fontFamily = EtaMonospace,
+                fontFamily = CnMonospace,
                 fontSize = 11.5.sp,
                 lineHeight = 17.sp,
             ),
@@ -803,7 +803,7 @@ private fun TextLinesBlock(
                             Text(
                                 text = lineNoText,
                                 style = MiuixTheme.textStyles.footnote2.copy(
-                                    fontFamily = EtaMonospace,
+                                    fontFamily = CnMonospace,
                                     fontSize = 10.5.sp,
                                     lineHeight = 17.sp,
                                     fontFeatureSettings = "tnum",
@@ -817,7 +817,7 @@ private fun TextLinesBlock(
                         Text(
                             text = expandedText.ifEmpty { " " },
                             style = MiuixTheme.textStyles.footnote2.copy(
-                                fontFamily = EtaMonospace,
+                                fontFamily = CnMonospace,
                                 fontSize = 11.5.sp,
                                 lineHeight = 17.sp,
                             ),
@@ -889,7 +889,7 @@ private fun FoldDividerRow(
         Text(
             text = if (label.isBlank()) "···" else "···  $label  ···",
             style = MiuixTheme.textStyles.footnote2.copy(
-                fontFamily = EtaMonospace,
+                fontFamily = CnMonospace,
                 fontSize = 10.5.sp,
                 lineHeight = 14.sp,
                 fontFeatureSettings = "tnum",
@@ -995,7 +995,7 @@ private fun GrepResultBlock(
                         Text(
                             text = ":${item.line}",
                             style = MiuixTheme.textStyles.footnote2.copy(
-                                fontFamily = EtaMonospace,
+                                fontFamily = CnMonospace,
                                 fontSize = 10.5.sp,
                                 lineHeight = 16.sp,
                                 fontFeatureSettings = "tnum",
@@ -1006,7 +1006,7 @@ private fun GrepResultBlock(
                         Text(
                             text = annotated,
                             style = MiuixTheme.textStyles.footnote2.copy(
-                                fontFamily = EtaMonospace,
+                                fontFamily = CnMonospace,
                                 fontSize = 11.5.sp,
                                 lineHeight = 16.sp,
                             ),
@@ -1062,7 +1062,7 @@ private fun FileEntriesBlock(items: List<InlineEntryItem>) {
                         Text(
                             text = if (isDir && !entry.name.endsWith('/')) "${entry.name}/" else entry.name,
                             style = MiuixTheme.textStyles.footnote2.copy(
-                                fontFamily = EtaMonospace,
+                                fontFamily = CnMonospace,
                                 fontSize = 11.5.sp,
                                 lineHeight = 16.sp,
                             ),
@@ -1075,7 +1075,7 @@ private fun FileEntriesBlock(items: List<InlineEntryItem>) {
                             Text(
                                 text = FileActivityPayload.formatByteSize(bytes),
                                 style = MiuixTheme.textStyles.footnote2.copy(
-                                    fontFamily = EtaMonospace,
+                                    fontFamily = CnMonospace,
                                     fontSize = 10.5.sp,
                                     fontFeatureSettings = "tnum",
                                 ),
@@ -1139,7 +1139,7 @@ private fun StatMetadataBlock(payload: FileActivityPayload) {
                 Text(
                     text = value,
                     style = MiuixTheme.textStyles.footnote2.copy(
-                        fontFamily = if (value.contains('/')) EtaMonospace else MiuixTheme.textStyles.footnote2.fontFamily,
+                        fontFamily = if (value.contains('/')) CnMonospace else MiuixTheme.textStyles.footnote2.fontFamily,
                     ),
                     color = colors.onSurface,
                     maxLines = 2,

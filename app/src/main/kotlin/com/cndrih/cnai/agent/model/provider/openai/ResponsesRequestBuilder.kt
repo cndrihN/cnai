@@ -42,7 +42,7 @@ internal object ResponsesRequestBuilder {
         mergeExtraBody(request, config.extraBodyJson)
         RequestBodyMerge.mergeCustomBody(request, config.customBody)
 
-        // 这些字段决定协议正确性、隐私边界和 Eta 本轮行为，必须由运行时最终写入。
+        // 这些字段决定协议正确性、隐私边界和 Cn 本轮行为，必须由运行时最终写入。
         if (purpose == ProviderRequestPurpose.COMPACTION) {
             listOf("messages", "system", "system_instruction").forEach(request::remove)
         }

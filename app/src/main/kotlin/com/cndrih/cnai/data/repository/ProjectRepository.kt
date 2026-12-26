@@ -5,7 +5,7 @@ import com.cndrih.cnai.agent.terminal.TerminalDirectoryBrowser
 import com.cndrih.cnai.agent.terminal.TerminalExecutionContext
 import com.cndrih.cnai.agent.terminal.TerminalRuntime
 import com.cndrih.cnai.agent.terminal.linux.SharedFolderMounts
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.model.Project
 import com.cndrih.cnai.data.model.ProjectWorkingDirKind
 import com.cndrih.cnai.data.model.toDomain
@@ -25,11 +25,11 @@ internal object ProjectRepository {
     private val INVALID_SEGMENT_CHARS = Regex("[\\u0000\\r\\n]")
 
     suspend fun list(context: Context): List<Project> = withContext(Dispatchers.IO) {
-        EtaDatabase.get(context.applicationContext).projectDao().projects().map { it.toDomain() }
+        CnDatabase.get(context.applicationContext).projectDao().projects().map { it.toDomain() }
     }
 
     suspend fun get(context: Context, projectId: String): Project? = withContext(Dispatchers.IO) {
-        EtaDatabase.get(context.applicationContext).projectDao().projectById(projectId)?.toDomain()
+        CnDatabase.get(context.applicationContext).projectDao().projectById(projectId)?.toDomain()
     }
 
     suspend fun create(
@@ -54,7 +54,7 @@ internal object ProjectRepository {
             createdAt = now,
             updatedAt = now,
         )
-        EtaDatabase.get(context.applicationContext).projectDao().upsert(project.toEntity())
+        CnDatabase.get(context.applicationContext).projectDao().upsert(project.toEntity())
         project
     }
 
@@ -75,17 +75,17 @@ internal object ProjectRepository {
             workingDirPath = resolvedPath,
             updatedAt = now,
         )
-        EtaDatabase.get(context.applicationContext).projectDao().upsert(updated.toEntity())
+        CnDatabase.get(context.applicationContext).projectDao().upsert(updated.toEntity())
         updated
     }
 
     suspend fun deleteAndDetach(context: Context, projectId: String) = withContext(Dispatchers.IO) {
-        EtaDatabase.get(context.applicationContext).projectDao().deleteAndDetach(projectId)
+        CnDatabase.get(context.applicationContext).projectDao().deleteAndDetach(projectId)
     }
 
     suspend fun touch(context: Context, projectId: String, now: Long = System.currentTimeMillis()) =
         withContext(Dispatchers.IO) {
-            EtaDatabase.get(context.applicationContext).projectDao().touch(projectId, now)
+            CnDatabase.get(context.applicationContext).projectDao().touch(projectId, now)
         }
 
     /** 规范化工作区相对路径；拒绝绝对路径、空字符与父目录穿越。 */

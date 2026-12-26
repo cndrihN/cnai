@@ -123,7 +123,7 @@ class RuntimeRunRegistryTest {
     fun externalReplacementWaitsUntilCancelledPredecessorHasDrained() {
         val registry = RuntimeRunRegistry()
         fun external(id: String) = request(id, "unused").copy(handoff = AgentRuntimeWire.EntryHandoff(
-            id, "eta_voice", AgentExternalArchivePayload(userText = "测试", conversationKey = "voice-conversation", title = "测试会话").toJson(),
+            id, "cn_voice", AgentExternalArchivePayload(userText = "测试", conversationKey = "voice-conversation", title = "测试会话").toJson(),
         ))
         val firstRequest = external("first")
         val first = (registry.admit(firstRequest) {
@@ -155,7 +155,7 @@ class RuntimeRunRegistryTest {
         val registry = RuntimeRunRegistry()
         fun external(id: String): RuntimeRunRegistry.Admission.Accepted {
             val request = request(id, "unused").copy(handoff = AgentRuntimeWire.EntryHandoff(
-                id, "eta_voice", AgentExternalArchivePayload("测试", "same-voice-conversation", "测试会话").toJson(),
+                id, "cn_voice", AgentExternalArchivePayload("测试", "same-voice-conversation", "测试会话").toJson(),
             ))
             return registry.admit(request) { RuntimeRunRegistry.Run(request, AgentRuntimeSession(id)) }
                 as RuntimeRunRegistry.Admission.Accepted

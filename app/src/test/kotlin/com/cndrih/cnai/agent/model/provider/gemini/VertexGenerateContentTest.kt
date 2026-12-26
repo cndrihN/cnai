@@ -474,7 +474,7 @@ class VertexGenerateContentTest {
 
         // 模拟上下文压缩后已无 isRunStart=true 的初始用户消息，仅剩摘要、继续指令与当轮工具链 + steering。
         val messages = listOf(
-            AgentMessage.assistant(content = "[Eta 上下文摘要] 已完成前置步骤"),
+            AgentMessage.assistant(content = "[Cn 上下文摘要] 已完成前置步骤"),
             AgentMessage.userText("继续下一步", origin = AgentUserTurnOrigin.STEERING),
             assistant,
             AgentMessage.ToolResult(toolCallId = callId, content = """{"ok":true,"val":"ok"}"""),

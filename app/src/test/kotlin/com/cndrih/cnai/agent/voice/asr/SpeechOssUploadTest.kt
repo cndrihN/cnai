@@ -22,16 +22,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = Application::class)
 class SpeechOssUploadTest {
     private val context: Context get() = RuntimeEnvironment.getApplication()
-    private val config = SpeechOssConfig(bucket = "eta-test")
+    private val config = SpeechOssConfig(bucket = "cn-test")
     private val secrets = SpeechCredentials(ossAccessKeyId = "test-id", ossAccessKeySecret = "test-secret")
-    private fun pending() = context.getSharedPreferences("eta_speech_oss_cleanup", Context.MODE_PRIVATE).getStringSet("pending", emptySet())!!
-    @Before fun reset() { context.getSharedPreferences("eta_speech_oss_cleanup", Context.MODE_PRIVATE).edit().clear().commit() }
+    private fun pending() = context.getSharedPreferences("cn_speech_oss_cleanup", Context.MODE_PRIVATE).getStringSet("pending", emptySet())!!
+    @Before fun reset() { context.getSharedPreferences("cn_speech_oss_cleanup", Context.MODE_PRIVATE).edit().clear().commit() }
 
     @Test fun successfulTranscriptionDeletesUploadedObject() = runBlocking {
         val methods = mutableListOf<String>()
         val upload = SpeechOssUpload(context) { methods += it.method }
         val text = upload.withAudio(config, secrets, byteArrayOf(1, 2)) { url ->
-            assertTrue(url.startsWith("https://eta-test.oss-cn-beijing.aliyuncs.com/eta-speech/"))
+            assertTrue(url.startsWith("https://cn-test.oss-cn-beijing.aliyuncs.com/cn-speech/"))
             assertEquals(1, pending().size)
             "转写结果"
         }

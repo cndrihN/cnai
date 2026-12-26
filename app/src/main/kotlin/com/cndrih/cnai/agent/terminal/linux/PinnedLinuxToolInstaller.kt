@@ -75,9 +75,9 @@ internal class PinnedLinuxToolInstaller(
 
     private suspend fun activateRootless(tool: ManagedLinuxTool, artifact: VerifiedArtifact, archive: File, rootfs: File): Boolean {
         val name = tool.name.lowercase()
-        val versions = File(rootfs, "opt/eta/$name")
+        val versions = File(rootfs, "opt/cn/$name")
         val target = File(versions, artifact.version)
-        val staging = File(rootfs, "opt/eta/$name.installing")
+        val staging = File(rootfs, "opt/cn/$name.installing")
         try {
             if (staging.exists() && !staging.deleteRecursively()) return false
             RootlessLinuxInstaller.extract(archive, staging, xz = tool == ManagedLinuxTool.NODE, stripComponents = 1)
@@ -106,8 +106,8 @@ internal class PinnedLinuxToolInstaller(
         archive: File,
         rootfs: File,
     ): String {
-        val target = File(rootfs, "opt/eta/uv/${artifact.version}")
-        val staging = File(rootfs, "opt/eta/uv.installing")
+        val target = File(rootfs, "opt/cn/uv/${artifact.version}")
+        val staging = File(rootfs, "opt/cn/uv.installing")
         val versionsRoot = target.parentFile!!
         val uvWrapper = uvWrapper(artifact.version, "uv")
         val uvxWrapper = uvWrapper(artifact.version, "uvx")
@@ -148,8 +148,8 @@ internal class PinnedLinuxToolInstaller(
         archive: File,
         rootfs: File,
     ): String {
-        val target = File(rootfs, "opt/eta/node/${artifact.version}")
-        val staging = File(rootfs, "opt/eta/node.installing")
+        val target = File(rootfs, "opt/cn/node/${artifact.version}")
+        val staging = File(rootfs, "opt/cn/node.installing")
         val versionsRoot = target.parentFile!!
         val localBin = File(rootfs, "usr/local/bin")
         return """

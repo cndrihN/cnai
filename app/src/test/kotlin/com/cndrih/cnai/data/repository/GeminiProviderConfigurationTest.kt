@@ -5,7 +5,7 @@ import com.cndrih.cnai.agent.model.provider.ProviderClientFactory
 import com.cndrih.cnai.agent.model.provider.gemini.VertexGenerateContentProvider
 import com.cndrih.cnai.agent.runtime.ipc.AgentRuntimeWire
 import com.cndrih.cnai.data.datastore.SettingsDataStore
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.model.CustomBody
 import com.cndrih.cnai.data.model.CustomHeader
 import com.cndrih.cnai.data.model.CustomProviderSetting
@@ -40,8 +40,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import com.cndrih.cnai.data.repository.backup.EtaBackupDocument
-import com.cndrih.cnai.data.repository.backup.EtaBackupRepository
+import com.cndrih.cnai.data.repository.backup.CnBackupDocument
+import com.cndrih.cnai.data.repository.backup.CnBackupRepository
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -50,8 +50,8 @@ class GeminiProviderConfigurationTest {
 
     @Before
     fun setUp() {
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
         SettingsDataStore.init(context)
         ProviderRepository.init(context)
         AgentMemoryRepository.init(context)
@@ -221,9 +221,9 @@ class GeminiProviderConfigurationTest {
         assertEquals("us-central1", roundTripped.config.vertexLocation)
 
         val output = ByteArrayOutputStream()
-        EtaBackupRepository.export(context, output)
+        CnBackupRepository.export(context, output)
         ProviderRepository.deleteProvider(vertex.id)
-        EtaBackupRepository.import(context, ByteArrayInputStream(output.toByteArray()))
+        CnBackupRepository.import(context, ByteArrayInputStream(output.toByteArray()))
         val restored = requireNotNull(ProviderRepository.providerById(vertex.id)) as GeminiProviderSetting
         assertTrue(restored.isVertexAi)
         assertEquals("my-gcp-project", restored.vertexProject)
@@ -235,15 +235,15 @@ class GeminiProviderConfigurationTest {
         val source = GeminiProviderSetting(id = "backup-gemini", name = "备份 Gemini", hostedWebSearchEnabled = true)
         ProviderRepository.addProvider(source)
         val output = ByteArrayOutputStream()
-        EtaBackupRepository.export(context, output)
+        CnBackupRepository.export(context, output)
         val raw = output.toString(Charsets.UTF_8.name())
-        val document = Json.decodeFromString<EtaBackupDocument>(raw)
+        val document = Json.decodeFromString<CnBackupDocument>(raw)
         assertEquals(4, document.schemaVersion)
         assertTrue(document.schemaVersion > 3)
         assertEquals(ProviderTypes.GEMINI, document.providers.single { it.provider.id == source.id }.provider.type)
         ProviderRepository.deleteProvider(source.id)
         assertNull(ProviderRepository.providerById(source.id))
-        EtaBackupRepository.import(context, ByteArrayInputStream(output.toByteArray()))
+        CnBackupRepository.import(context, ByteArrayInputStream(output.toByteArray()))
         val restored = ProviderRepository.providerById(source.id)
         assertTrue(restored is GeminiProviderSetting)
         assertTrue(requireNotNull(restored).hostedWebSearchEnabled)

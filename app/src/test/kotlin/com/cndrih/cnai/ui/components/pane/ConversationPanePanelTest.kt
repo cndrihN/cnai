@@ -94,7 +94,7 @@ class ConversationPanePanelTest {
                     ConversationSummaryUi(
                         id = "conv-today",
                         title = "你好，你是谁呀",
-                        preview = "我是 Eta",
+                        preview = "我是 Cn",
                         timeLabel = "今天",
                         updatedAtMillis = System.currentTimeMillis(),
                         mode = ConversationModeUi.Chat,
@@ -653,7 +653,7 @@ class ConversationPanePanelTest {
                 updatedAtMillis = System.currentTimeMillis(),
                 mode = ConversationModeUi.Chat,
                 projectId = "proj-1",
-                projectName = "Eta 客户端",
+                projectName = "Cn 客户端",
             ),
             ConversationSummaryUi(
                 id = "conv-plain",
@@ -672,8 +672,8 @@ class ConversationPanePanelTest {
                 projects = listOf(
                     ProjectSummaryUi(
                         id = "proj-1",
-                        name = "Eta 客户端",
-                        workingDirLabel = "/workspace/eta",
+                        name = "Cn 客户端",
+                        workingDirLabel = "/workspace/cn",
                         conversationCount = 1,
                     ),
                 ),
@@ -716,7 +716,7 @@ class ConversationPanePanelTest {
 
             val initialTexts = collectAllTexts(activity)
             assertTrue("Expected project section", initialTexts.contains(activity.getString(R.string.project_section_title)))
-            assertTrue("Expected project item", initialTexts.contains("Eta 客户端"))
+            assertTrue("Expected project item", initialTexts.contains("Cn 客户端"))
             assertTrue("Expected standalone chat in history", initialTexts.contains("日常随手问"))
             assertFalse("Collapsed project chat should stay hidden until expanded", initialTexts.contains("项目内开发讨论"))
 
@@ -725,7 +725,7 @@ class ConversationPanePanelTest {
             assertEquals(true, createProjectClicked)
 
             // 点击项目行右侧 + 直接在该项目下新建对话
-            clickByLabel(activity, activity.getString(R.string.project_new_chat_desc, "Eta 客户端"))
+            clickByLabel(activity, activity.getString(R.string.project_new_chat_desc, "Cn 客户端"))
             repeat(6) { pumpFrames(activity, frameClock) }
             assertEquals("proj-1", newProjectChatId)
 
@@ -736,7 +736,7 @@ class ConversationPanePanelTest {
             assertEquals("conv-project", selectedConversationId)
 
             // 再次点击项目行折叠子对话
-            clickByLabel(activity, "Eta 客户端")
+            clickByLabel(activity, "Cn 客户端")
             repeat(6) { pumpFrames(activity, frameClock) }
             assertFalse("Re-collapsed project chat should hide again", collectAllTexts(activity).contains("项目内开发讨论"))
 
@@ -754,7 +754,7 @@ class ConversationPanePanelTest {
             repeat(6) { pumpFrames(activity, frameClock) }
             val searchTexts = collectAllTexts(activity)
             assertTrue("Project chat must appear in search results", searchTexts.contains("项目内开发讨论"))
-            assertTrue("Project label must appear in search results", searchTexts.contains("Eta 客户端"))
+            assertTrue("Project label must appear in search results", searchTexts.contains("Cn 客户端"))
         } finally {
             recomposer.cancel()
             recomposeScope.cancel()

@@ -12,7 +12,7 @@ import com.cndrih.cnai.agent.terminal.linuxPathOf
 import com.cndrih.cnai.agent.terminal.linux.SharedFolderMounts
 import com.cndrih.cnai.agent.terminal.runOneShotShell
 import com.cndrih.cnai.agent.terminal.shellQuote
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import com.cndrih.cnai.data.model.Project
 import com.cndrih.cnai.data.model.ProjectWorkingDirKind
 import com.cndrih.cnai.data.model.toDomain
@@ -269,7 +269,7 @@ internal data class ProjectRunContext(
             conversationId: String,
             baseExecutionContext: TerminalExecutionContext,
         ): ProjectRunContext? {
-            val database = EtaDatabase.get(context.applicationContext)
+            val database = CnDatabase.get(context.applicationContext)
             val projectId = database.conversationDao().conversationProjectId(conversationId)
                 ?.takeIf { it.isNotBlank() } ?: return null
             val project = database.projectDao().projectById(projectId)?.toDomain() ?: return null

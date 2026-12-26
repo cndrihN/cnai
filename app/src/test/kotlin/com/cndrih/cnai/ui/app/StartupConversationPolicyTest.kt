@@ -1,7 +1,7 @@
 package com.cndrih.cnai.ui.app
 
 import android.os.Bundle
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.data.datastore.SettingsDataStore
 import com.cndrih.cnai.data.model.StartupConversationMode
 import com.cndrih.cnai.data.repository.RuntimeConfigRepository
@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = EtaApp::class, sdk = [36])
+@Config(application = CnApp::class, sdk = [36])
 class StartupConversationPolicyTest {
 
     @Test

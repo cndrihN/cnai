@@ -25,13 +25,13 @@ class OpenAiCompatibleSpeechSynthesisTest {
                 instructions = " 语气温和、吐字清晰 ",
             ),
             " test-key ",
-            "你好，Eta。",
+            "你好，Cn。",
         )
         assertEquals("https://gateway.example.invalid/proxy/v1/audio/speech", request.url.toString())
         assertEquals("Bearer test-key", request.header("Authorization"))
         val body = body(request)
         assertEquals("gpt-4o-mini-tts", body.getString("model"))
-        assertEquals("你好，Eta。", body.getString("input"))
+        assertEquals("你好，Cn。", body.getString("input"))
         assertEquals("coral", body.getString("voice"))
         assertEquals("pcm", body.getString("response_format"))
         assertEquals(1.25, body.getDouble("speed"), 0.0)

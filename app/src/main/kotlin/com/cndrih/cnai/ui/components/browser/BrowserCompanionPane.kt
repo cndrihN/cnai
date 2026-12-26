@@ -56,7 +56,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 平板与折叠屏展开态（>= 840dp）右侧伴随浏览器工作台。
  *
  * 与左侧聊天流并行呈现实时活体网页与 120fps AI 操作轨迹；
- * 支持手指直接在右侧网页原位滑动/点击接管，完成后一键交还 Eta 继续执行。
+ * 支持手指直接在右侧网页原位滑动/点击接管，完成后一键交还 Cn 继续执行。
  */
 @Composable
 internal fun BrowserCompanionPane(
@@ -240,7 +240,7 @@ internal fun BrowserCompanionPane(
                 )
             }
 
-            // 底部控制状态栏：展示当前语义动作与一键「接管 / 交还 Eta」切换
+            // 底部控制状态栏：展示当前语义动作与一键「接管 / 交还 Cn」切换
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

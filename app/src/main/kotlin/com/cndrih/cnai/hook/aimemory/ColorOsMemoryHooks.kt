@@ -58,7 +58,7 @@ internal object ColorOsMemoryHooks {
                 applicationInfo.sourceDir,
                 classLoader,
                 hooks.logger,
-                File(applicationInfo.dataDir, "cache/eta-dexkit"),
+                File(applicationInfo.dataDir, "cache/cn-dexkit"),
                 moduleNativeLibraryDirectory = module.moduleApplicationInfo.nativeLibraryDir,
                 moduleApkPath = module.moduleApplicationInfo.sourceDir,
             ).use { ColorOsMemoryHostDatabase.resolve(classLoader, it, hooks.logger) }

@@ -110,7 +110,7 @@ enum class CompactionOutcome(val wireValue: String) {
     }
 }
 
-/** Eta 自己生成的消息只保存稳定状态码，展示时再按当前语言解析。 */
+/** Cn 自己生成的消息只保存稳定状态码，展示时再按当前语言解析。 */
 @Immutable
 data class SystemNoticeMessageUi(
     override val id: String,

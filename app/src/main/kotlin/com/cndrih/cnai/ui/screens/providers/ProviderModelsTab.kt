@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.auth.ProviderAuthException
 import com.cndrih.cnai.data.model.Model
@@ -190,7 +190,7 @@ internal fun ProviderModelsTab(
             accountBinding = fetched.accountBinding,
         )
         ModelRepository.syncRemoteCatalog(refreshedCatalog, emptySet())
-        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+        RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
         refreshedCatalog to updated
     }
 
@@ -225,7 +225,7 @@ internal fun ProviderModelsTab(
                 }
                 if (ProviderAuthModes.isOAuth(provider.authMode)) {
                     val sync = ModelRepository.syncRemoteCatalog(catalog)
-                    RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                    RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
                     message = context.resources.getQuantityString(
                         R.plurals.provider_i18n_synced_remote_models,
                         sync.fetchedCount,
@@ -468,7 +468,7 @@ internal fun ProviderModelsTab(
                                 scope.launch {
                                     try {
                                         RuntimeConfigRepository.setSelectedModelId(model.id)
-                                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                                        RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (failure: ProviderAuthException) {
@@ -530,7 +530,7 @@ internal fun ProviderModelsTab(
             isMutatingModel = true
             try {
                 ModelRepository.deleteModels(provider.id, selectedModelIds)
-                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
                 message = context.resources.getQuantityString(
                     R.plurals.provider_models_deleted,
                     deletedCount,
@@ -580,7 +580,7 @@ internal fun ProviderModelsTab(
                 try {
                     val sync = ModelRepository.syncRemoteCatalog(pending.catalog, adopted)
                     if (sync.applied) {
-                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                        RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
                     }
                     message = when {
                         !sync.applied -> context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)

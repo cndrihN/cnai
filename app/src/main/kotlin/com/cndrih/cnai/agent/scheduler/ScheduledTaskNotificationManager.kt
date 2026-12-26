@@ -23,8 +23,8 @@ import com.cndrih.cnai.ui.MainActivity
  * - 需物理主屏解锁执行的 GUI 任务发出可交互的“立即执行”提醒，不半夜强闯锁屏。
  */
 internal object ScheduledTaskNotificationManager {
-    private const val CHANNEL_RESULTS = "eta_scheduled_results"
-    private const val CHANNEL_ALERTS = "eta_scheduled_alerts"
+    private const val CHANNEL_RESULTS = "cn_scheduled_results"
+    private const val CHANNEL_ALERTS = "cn_scheduled_alerts"
     private const val BRAND_COLOR = 0xFF4285F4.toInt()
 
     fun ensureChannels(context: Context) {

@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.browser.BrowserSessionRegistry
 import com.cndrih.cnai.agent.overlay.AgentOverlayPhase
@@ -98,7 +98,7 @@ import com.cndrih.cnai.ui.state.CommunityCatalogStore
 import com.cndrih.cnai.ui.state.description
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = EtaApp::class, sdk = [36])
+@Config(application = CnApp::class, sdk = [36])
 @LooperMode(LooperMode.Mode.PAUSED)
 class AppThemeAndScreensTest {
 

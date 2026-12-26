@@ -9,7 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
-import com.cndrih.cnai.EtaApp
+import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.device.RootAccess
 import com.cndrih.cnai.agent.model.AgentFileReference
@@ -48,8 +48,8 @@ import com.cndrih.cnai.data.model.ProviderSetting
 import com.cndrih.cnai.data.model.ReasoningEffort
 import com.cndrih.cnai.data.model.enabledModel
 import com.cndrih.cnai.data.repository.ProjectRepository
-import com.cndrih.cnai.data.repository.backup.EtaBackupRepository
-import com.cndrih.cnai.data.repository.backup.EtaBackupSummary
+import com.cndrih.cnai.data.repository.backup.CnBackupRepository
+import com.cndrih.cnai.data.repository.backup.CnBackupSummary
 import com.cndrih.cnai.data.repository.ProviderRepository
 import com.cndrih.cnai.data.repository.RuntimeConfigRepository
 import com.cndrih.cnai.ui.IncomingShareRequest
@@ -440,10 +440,10 @@ internal class AgentAppState(
         }
     }
 
-    suspend fun exportBackup(output: OutputStream): EtaBackupSummary =
-        EtaBackupRepository.export(appContext, output)
+    suspend fun exportBackup(output: OutputStream): CnBackupSummary =
+        CnBackupRepository.export(appContext, output)
 
-    suspend fun importBackup(input: InputStream): EtaBackupSummary {
+    suspend fun importBackup(input: InputStream): CnBackupSummary {
         val locallyBusy = withContext(Dispatchers.Main.immediate) {
             branchingConversationId != null || runStore.hasActiveRuns || conversationsById.values.any { it.isStreaming }
         }
@@ -478,7 +478,7 @@ internal class AgentAppState(
             pendingPersistence?.join()
             return conversationLoadMutex.withLock {
                 try {
-                    val summary = EtaBackupRepository.import(appContext, input, onCommitted = { imported = true })
+                    val summary = CnBackupRepository.import(appContext, input, onCommitted = { imported = true })
                     reloadConversationsAfterBackup()
                     reloaded = true
                     summary
@@ -867,7 +867,7 @@ internal class AgentAppState(
     }
 
     suspend fun openAssistantConversation(conversationKey: String): Boolean =
-        openArchivedConversation(AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE, conversationKey)
+        openArchivedConversation(AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE, conversationKey)
 
     /** 打开外部入口按 [source] 与 [conversationKey] 归档的会话；先导入尚未入库的归档结果。 */
     suspend fun openArchivedConversation(source: String, conversationKey: String): Boolean {
@@ -1079,7 +1079,7 @@ internal class AgentAppState(
         scope.launch(Dispatchers.IO) {
             try {
                 RuntimeConfigRepository.setSelectedModelId(modelId)
-                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                RuntimeConfigRepository.syncToRemotePreferences(CnApp.serviceInstance)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
@@ -3165,7 +3165,7 @@ internal class AgentAppState(
     private companion object {
         const val MAX_TITLE_CHARS = 24
         const val LEGACY_STOPPED_ERROR = "已停止"
-        const val SYNTHETIC_STATUS_STOPPED = "eta_status:stopped"
+        const val SYNTHETIC_STATUS_STOPPED = "cn_status:stopped"
 
         fun emptyChatState(thinkingEnabled: Boolean): AgentChatHomeUiState =
             emptyChatState(ReasoningEffort.fromLegacy(thinkingEnabled))

@@ -64,8 +64,8 @@ internal class McpExternalSession(
     }
 
     /**
-     * 外部 Agent 常常忘记 release_gui；空闲超时后代为释放，避免锁住 Eta 自己的对话。
-     * 外部会话没有"运行结束"时机，因此同时回收本会话用过的后台虚拟屏，对齐 Eta 运行结束时的清理。
+     * 外部 Agent 常常忘记 release_gui；空闲超时后代为释放，避免锁住 Cn 自己的对话。
+     * 外部会话没有"运行结束"时机，因此同时回收本会话用过的后台虚拟屏，对齐 Cn 运行结束时的清理。
      */
     fun releaseGuiIfIdle(idleMs: Long) {
         if (SystemClock.elapsedRealtime() - lastGuiAtMs < idleMs) return
@@ -83,13 +83,13 @@ internal class McpExternalSession(
         }
     }
 
-    // shortcut: 检查与回收之间 Eta 自身运行可能恰好取得操作权，届时它会收到 DISPLAY_UNAVAILABLE 并重新启动应用；需要严格互斥时改为在协调器锁内回收。
+    // shortcut: 检查与回收之间 Cn 自身运行可能恰好取得操作权，届时它会收到 DISPLAY_UNAVAILABLE 并重新启动应用；需要严格互斥时改为在协调器锁内回收。
     private fun releaseVirtualDisplayIfUnowned() {
         val gui = GuiControlCoordinator.shared
         val state = gui.state.value
         if (!usedVirtualDisplay || state.ownerRunId != null || state.userPaused) return
         usedVirtualDisplay = false
-        // 之后有 Eta 自身运行接手过手机时，虚拟屏可能仍在其阶段间使用，交由它结束时回收
+        // 之后有 Cn 自身运行接手过手机时，虚拟屏可能仍在其阶段间使用，交由它结束时回收
         if (gui.lastOwnerRunId != runId) return
         VirtualDisplayController.release(appContext, rootAvailable)
     }

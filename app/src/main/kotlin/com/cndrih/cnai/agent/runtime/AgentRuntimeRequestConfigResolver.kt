@@ -10,7 +10,7 @@ internal object AgentRuntimeRequestConfigResolver {
         usesDefaultRuntimeConfig(request) || ProviderAuthModes.isOAuth(request.config.authMode)
 
     fun usesDefaultRuntimeConfig(request: AgentRuntimeWire.RunRequest): Boolean =
-        request.handoff?.source == AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE
+        request.handoff?.source == AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE
 
     /**
      * 只用 Runtime 侧的模型与凭据替换入口配置；工具开关保留入口请求的值，

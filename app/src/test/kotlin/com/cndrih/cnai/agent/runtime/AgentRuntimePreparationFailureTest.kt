@@ -2,7 +2,7 @@ package com.cndrih.cnai.agent.runtime
 
 import android.app.Application
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
-import com.cndrih.cnai.data.db.EtaDatabase
+import com.cndrih.cnai.data.db.CnDatabase
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
@@ -23,8 +23,8 @@ class AgentRuntimePreparationFailureTest {
     @Test
     fun failureWithoutCheckpointIsPersistedBeforeTerminalDelivery() {
         val context = RuntimeEnvironment.getApplication()
-        EtaDatabase.closeForTests()
-        context.deleteDatabase("eta.db")
+        CnDatabase.closeForTests()
+        context.deleteDatabase("cn.db")
         val serviceController = Robolectric.buildService(AgentRuntimeService::class.java).create()
         try {
             val delivered = CountDownLatch(1)
@@ -51,7 +51,7 @@ class AgentRuntimePreparationFailureTest {
             assertTrue(AgentRuntimeResultStore.list(context).isEmpty())
         } finally {
             serviceController.destroy()
-            EtaDatabase.closeForTests()
+            CnDatabase.closeForTests()
         }
     }
 }

@@ -108,7 +108,7 @@ class McpOAuthClientTest {
         }
         server.createContext("/backend/oauth/register") { exchange ->
             val body = JSONObject(exchange.requestBody.bufferedReader().readText())
-            assertEquals("Eta", body.getString("client_name"))
+            assertEquals("Cn", body.getString("client_name"))
             assertEquals("none", body.getString("token_endpoint_auth_method"))
             val redirectUri = body.getJSONArray("redirect_uris").getString(0)
             assertTrue(redirectUri.startsWith("http://127.0.0.1:"))
