@@ -82,17 +82,34 @@ jobs:
           ls -l /dev/binderfs
           echo "=== Restart only CNAI Redroid test container ==="
           sudo docker restart cnai-redroid-e2e
-          echo "=== Poll ADB on Oracle localhost ==="
+          echo "=== Reapply Binder permissions while Android services restart ==="
           adb kill-server >/dev/null 2>&1 || true
           adb start-server
-          adb connect 127.0.0.1:5555 || true
           BOOTED=false
-          for attempt in $(seq 1 90); do
+          for attempt in $(seq 1 120); do
+            # Redroid creates binderfs nodes as root:0600 during its own init.
+            # Reapply Android's expected 0666 device access after every container start.
+            sudo docker exec -u 0 cnai-redroid-e2e sh -c \
+              'chmod 666 /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder /dev/binderfs/binder-control 2>/dev/null || true' \
+              >/dev/null 2>&1 || true
+            for node in binder hwbinder vndbinder binder-control; do
+              [ ! -e "/dev/binderfs/$node" ] || sudo chmod 666 "/dev/binderfs/$node" 2>/dev/null || true
+            done
+            # Restart framework Binder services once the driver nodes are accessible.
+            sudo docker exec -u 0 cnai-redroid-e2e sh -c \
+              'setprop ctl.restart servicemanager; setprop ctl.restart hwservicemanager' \
+              >/dev/null 2>&1 || true
+            adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true
             if adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then
               BOOTED=true
               break
             fi
-            sleep 3
+            if (( attempt % 15 == 0 )); then
+              echo "ReDroid boot attempt $attempt/120; Binder permissions:"
+              sudo docker exec -u 0 cnai-redroid-e2e sh -c 'ls -l /dev/binderfs 2>/dev/null' || true
+              sudo docker logs --tail 40 cnai-redroid-e2e 2>&1 || true
+            fi
+            sleep 1
           done
           echo "=== Android Binder state after restart ==="
           sudo docker exec cnai-redroid-e2e sh -c 'ls -l /dev/binderfs; ps -A | grep -E "servicemanager|system_server" || true' || true
