@@ -1,6 +1,7 @@
 package com.cndrih.cnai.agent.terminal
 
 import com.cndrih.cnai.core.logFailure
+import com.cndrih.cnai.core.CnNamingCompatibility
 
 import java.io.File
 import java.io.IOException
@@ -410,7 +411,337 @@ internal class ShellProcessSupervisor(
             "cn_rootfs=$rootfs; " +
             prootFallbackGuard + "; " +
             readyMarkerGuard +
-            "[ -n \"${'$' }cn_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
+            "[ -n \"${'\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
+            "{ [ -x \"${'$'}cn_rootfs/bin/sh\" ] || [ -h \"${'$'}cn_rootfs/bin/sh\" ]; } && " +
+            "( [ -x \"${'$'}cn_rootfs/usr/bin/env\" ] || [ -x \"${'$'}cn_rootfs/bin/busybox\" ] ) || " +
+            "{ echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; }; " +
+            hostWorkspacePrep +
+            "\"${'$'}cn_busybox\" unshare -m --propagation private " +
+            "\"${'$'}cn_busybox\" ash -c ${shellQuote(innerScript)} cn-linux " +
+            "\"${'$'}cn_rootfs\" \"${'$'}cn_busybox\" $mode $payload"
+    }
+
+    internal fun buildLinuxChrootMountScript(): String {
+        val mountFailedPrefix = LinuxLaunchDiagnostics.MOUNT_FAILED_PREFIX
+        val mountExit = LinuxLaunchDiagnostics.LAUNCH_SETUP_FAILED_EXIT_CODE
+        return """
+            cn_rootfs=${'$'}1
+            cn_busybox=${'$'}2
+            cn_mode=${'$'}3
+            cn_payload=${'$'}4
+            cn_fail_mount() {
+              printf '$mountFailedPrefix%s\n' "${'$'}1" >&2
+              exit $mountExit
+            }
+            cn_mount_required() {
+              cn_source=${'$'}1
+              cn_target=${'$'}2
+              cn_options=${'$'}3
+              cn_stage=${'$'}4
+              "${'$'}cn_busybox" mkdir -p "${'$'}cn_target" || cn_fail_mount "${'$'}{cn_stage}_mkdir"
+              "${'$'}cn_busybox" mount -o "${'$'}cn_options" "${'$'}cn_source" "${'$'}cn_target" || cn_fail_mount "${'$'}{cn_stage}_mount"
+            }
+            cn_mount_optional() {
+              cn_source=${'$'}1
+              cn_target=${'$'}2
+              cn_options=${'$'}3
+              "${'$'}cn_busybox" mkdir -p "${'$'}cn_target" 2>/dev/null || return 0
+              "${'$'}cn_busybox" mount -o "${'$'}cn_options" "${'$'}cn_source" "${'$'}cn_target" 2>/dev/null || true
+            }
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_rootfs/proc" || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_PROC_MKDIR}
+            "${'$'}cn_busybox" mount -t proc proc "${'$'}cn_rootfs/proc" || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_PROC_MOUNT}
+            "${'$'}cn_busybox" mkdir -p "${'$'}cn_rootfs/dev" || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_DEV_MKDIR}
+            if ! "${'$'}cn_busybox" mount -o rbind /dev "${'$'}cn_rootfs/dev"; then
+              "${'$'}cn_busybox" mount -o bind /dev "${'$'}cn_rootfs/dev" || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_DEV_MOUNT}
+              if [ -d /dev/pts ]; then
+                cn_mount_optional /dev/pts "${'$'}cn_rootfs/dev/pts" bind
+              fi
+            fi
+            cn_mount_optional /sys "${'$'}cn_rootfs/sys" rbind
+            if [ -d /storage/emulated/0 ]; then
+              cn_mount_optional /storage/emulated/0 "${'$'}cn_rootfs/storage/emulated/0" bind
+            fi
+            [ -d /data/local/tmp ] || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_LOCAL_TMP_MKDIR}
+            cn_mount_required /data/local/tmp "${'$'}cn_rootfs/data/local/tmp" bind local_tmp
+            [ -d /data/local/tmp/cn ] || cn_fail_mount ${LinuxLaunchDiagnostics.STAGE_WORKSPACE_MKDIR}
+            cn_mount_required /data/local/tmp/cn "${'$'}cn_rootfs/workspace" bind workspace
+        """.trimIndent()
+    }
+
+    internal fun buildLinuxChrootExecScript(termType: String): String = """
+        if [ "${'$'}cn_mode" = command ]; then
+          if [ -x "${'$'}cn_rootfs/usr/bin/env" ]; then
+            exec "${'$'}cn_busybox" chroot "${'$'}cn_rootfs" /usr/bin/env -i \
+              HOME=/root USER=root LOGNAME=root SHELL=/bin/sh TERM=$termType NO_COLOR=1 \
+              LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+              PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+              /bin/sh -lc "${'$'}cn_payload"
+          fi
+          exec "${'$'}cn_busybox" chroot "${'$'}cn_rootfs" /bin/busybox env -i \
+            HOME=/root USER=root LOGNAME=root SHELL=/bin/sh TERM=$termType NO_COLOR=1 \
+            LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+            PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            /bin/sh -lc "${'$'}cn_payload"
+        fi
+        cn_shell=/bin/sh
+        if [ "${'$'}cn_mode" = interactive ]; then
+          if [ -x "${'$'}cn_rootfs/bin/bash" ] || [ -h "${'$'}cn_rootfs/bin/bash" ]; then
+            cn_shell=/bin/bash
+          elif [ -x "${'$'}cn_rootfs/usr/bin/bash" ] || [ -h "${'$'}cn_rootfs/usr/bin/bash" ]; then
+            cn_shell=/usr/bin/bash
+          fi
+        fi
+        if [ -x "${'$'}cn_rootfs/usr/bin/env" ]; then
+          exec "${'$'}cn_busybox" chroot "${'$'}cn_rootfs" /usr/bin/env -i \
+            HOME=/root USER=root LOGNAME=root SHELL="${'$'}cn_shell" TERM=$termType \
+            LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+            PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            "${'$'}cn_shell"
+        fi
+        exec "${'$'}cn_busybox" chroot "${'$'}cn_rootfs" /bin/busybox env -i \
+          HOME=/root USER=root LOGNAME=root SHELL="${'$'}cn_shell" TERM=$termType \
+          LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+          PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+          "${'$'}cn_shell"
+    """.trimIndent()
+
+    private fun terminateProcessTree(
+        process: Process,
+        metadataOverride: ProcessMetadata?,
+    ) {
+        val metadata = metadataOverride ?: synchronized(activeProcesses) { processMetadata[process] }
+        val ownership = metadata?.let(::resolveProcessOwnership)
+        if (metadata != null && ownership != null) {
+            if (ownership.isolatedGroup) {
+                signalProcessGroup(metadata, ownership)
+            } else {
+                signalProcessTree(metadata, ownership)
+            }
+        }
+        runCatching { if (process.isAlive) process.destroy() }.logFailure("ShellProcessSupervisor", "if (process.isAlive) process.destroy()")
+        runCatching { if (process.isAlive) process.destroyForcibly() }.logFailure("ShellProcessSupervisor", "if (process.isAlive) process.destroyForcibly()")
+    }
+
+    private fun terminateAndReap(
+        process: Process,
+        metadataOverride: ProcessMetadata?,
+    ) {
+        terminateProcessTree(process, metadataOverride)
+        reapProcess(process)
+    }
+
+    private fun resolveProcessOwnership(metadata: ProcessMetadata): ProcessOwnership? {
+        metadata.ownership?.let { ownership -> return ownership }
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PROCESS_OWNERSHIP_WAIT_MS)
+        do {
+            metadata.ownership?.let { ownership -> return ownership }
+            val content = runCatching { metadata.ownershipFile.readText().trim() }.getOrNull().orEmpty()
+            if (content.isNotEmpty()) {
+                val ownership = parseProcessOwnership(content) ?: return null
+                metadata.ownership = ownership
+                metadata.ownershipFile.delete()
+                return ownership
+            }
+            if (System.nanoTime() >= deadline) return null
+            Thread.sleep(10)
+        } while (true)
+    }
+
+    private fun parseProcessOwnership(content: String): ProcessOwnership? {
+        val parts = content.split(Regex("\\s+"))
+        val pid = parts.getOrNull(0)?.toLongOrNull()?.takeIf { value -> value > 1 } ?: return null
+        val isolatedGroup = when (parts.getOrNull(1)) {
+            "group" -> true
+            "tree" -> false
+            else -> return null
+        }
+        return ProcessOwnership(pid = pid, isolatedGroup = isolatedGroup)
+    }
+
+    private fun signalProcessGroup(metadata: ProcessMetadata, ownership: ProcessOwnership) {
+        runSignalCommand(
+            metadata = metadata,
+            ownership = ownership,
+            command = "kill -9 -${ownership.pid} 2>/dev/null || true",
+            requireOwnershipProof = true,
+        )
+    }
+
+    private fun signalProcessTree(metadata: ProcessMetadata, ownership: ProcessOwnership) {
+        val script =
+            "kill_tree() { " +
+                "children=${'$'}(ps -axo pid=,ppid= | " +
+                "awk -v parent=\"${'$'}1\" '${'$'}2 == parent { print ${'$'}1 }'); " +
+                "for child in ${'$'}children; do kill_tree \"${'$'}child\"; done; " +
+                "kill -9 \"${'$'}1\" 2>/dev/null || true; " +
+                "}; kill_tree ${ownership.pid}"
+        runSignalCommand(
+            metadata = metadata,
+            ownership = ownership,
+            command = script,
+            requireOwnershipProof = false,
+        )
+    }
+
+    private fun runSignalCommand(
+        metadata: ProcessMetadata,
+        ownership: ProcessOwnership,
+        command: String,
+        requireOwnershipProof: Boolean,
+    ) {
+        val procPath = "/proc/${ownership.pid}"
+        val expectedOwner = shellQuote("$CN_PROCESS_OWNER_ENV=${metadata.ownershipToken}")
+        val expectedLegacyOwner = shellQuote(
+            "${CnNamingCompatibility.legacyProcessOwnerEnv}=${metadata.ownershipToken}",
+        )
+        val guardedCommand = if (requireOwnershipProof) {
+            "[ -e $procPath ] || exit 0; " +
+                "[ -r $procPath/environ ] || exit 0; " +
+                "tr '\\000' '\\n' < $procPath/environ | " +
+                "grep -Fqx -e $expectedOwner -e $expectedLegacyOwner || exit 0; " +
+                command
+        } else {
+            command
+        }
+        val process = runCatching {
+            val builder = if (metadata.identity == "root") {
+                ProcessBuilder("su", "-c", guardedCommand)
+            } else {
+                ProcessBuilder("sh", "-c", guardedCommand)
+            }
+            builder
+                .redirectOutput(File("/dev/null"))
+                .redirectError(File("/dev/null"))
+                .start()
+        }.getOrNull() ?: return
+        runCatching { process.outputStream.close() }.logFailure("ShellProcessSupervisor", "process.outputStream.close()")
+        val finished = runCatching {
+            process.waitFor(PROCESS_SIGNAL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        }.getOrDefault(false)
+        if (!finished) runCatching { process.destroyForcibly() }.logFailure("ShellProcessSupervisor", "process.destroyForcibly()")
+    }
+
+    private class ProcessMetadata(
+        val identity: String,
+        val ownershipFile: File,
+        val ownershipToken: String,
+    ) {
+        @Volatile
+        var ownership: ProcessOwnership? = null
+    }
+
+    private data class ProcessOwnership(
+        val pid: Long,
+        val isolatedGroup: Boolean,
+    )
+}
+
+internal data class ShellProcessOwnership(val pid: Long, val token: String, val isolatedGroup: Boolean)
+
+/** 写入托管进程环境块的归属标记；巡检与停止前用它防止 PID 复用误杀。 */
+internal const val CN_PROCESS_OWNER_ENV = "CN_PROCESS_OWNER"
+
+internal fun shellQuote(value: String): String =
+    "'" + value.replace("'", "'\\''") + "'"
+
+internal data class OneShotShellResult(
+    val exitCode: Int,
+    val output: ByteArray,
+    val stderr: ByteArray,
+    val outputTruncated: Boolean = false,
+    val stderrTruncated: Boolean = false,
+)
+
+/** 控制台 PTY 的前提是随包原生组件已被安装器提取为可执行文件；不启动进程，可在入口直接调用。 */
+internal fun ptySupported(): Boolean = TerminalRuntime.nativeExecutable(PTY_EXECUTABLE) != null
+
+internal const val PTY_EXECUTABLE = "libcn_pty.so"
+internal const val SHELL_STDIN_FAILED_EXIT_CODE = -4
+
+/**
+ * 一次性 Shell 命令原语：带超时回收与有界输出收集。调用方负责命令构造与输出解释；
+ * 超时或 supervisor 关闭时整棵进程树由 [ShellProcessSupervisor] 回收。
+ */
+internal fun runOneShotShell(
+    processSupervisor: ShellProcessSupervisor,
+    identity: String,
+    command: String,
+    timeoutSeconds: Long,
+    stdin: ByteArray? = null,
+    environment: TerminalEnvironment = TerminalEnvironment.ANDROID,
+    linuxRootfsPath: String? = null,
+    linuxBackend: LinuxExecutionBackend? = null,
+    linuxSharedMounts: List<SharedFolderMount> = emptyList(),
+    maxOutputBytes: Int = Int.MAX_VALUE,
+): OneShotShellResult {
+    val process = processSupervisor.startShellProcess(
+        identity = identity,
+        command = command,
+        mergeStderr = false,
+        environment = environment,
+        linuxRootfsPath = linuxRootfsPath,
+        linuxBackend = linuxBackend,
+        linuxSharedMounts = linuxSharedMounts,
+    ) ?: return OneShotShellResult(
+        if (processSupervisor.isClosing) -3 else -1,
+        ByteArray(0),
+        if (processSupervisor.isClosing) "操作已取消".toByteArray() else "无法启动进程".toByteArray(),
+    )
+
+    try {
+        val output = ByteArrayOutputCollector()
+        val stderr = ByteArrayOutputCollector()
+        val outputThread = thread(name = "agent-terminal-stdout") {
+            process.inputStream.use { input -> output.readFrom(input, maxOutputBytes) }
+        }
+        val stderrThread = thread(name = "agent-terminal-stderr") {
+            process.errorStream.use { input -> stderr.readFrom(input, minOf(maxOutputBytes, 64 * 1024)) }
+        }
+        val stdinFailed = AtomicBoolean(false)
+        val stdinThread = thread(name = "agent-terminal-stdin") {
+            try {
+                process.outputStream.use { out ->
+                    if (stdin != null) out.write(stdin)
+                }
+            } catch (_: IOException) {
+                // 校验失败或取消可能先关闭读端；由调用线程结合退出码处理，不能让写线程异常终止 Runtime。
+                stdinFailed.set(true)
+            }
+        }
+
+        val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+        if (!finished) {
+            processSupervisor.terminateProcessTree(process)
+            outputThread.join(500)
+            stderrThread.join(500)
+            stdinThread.join(500)
+            processSupervisor.reapProcess(process)
+            return OneShotShellResult(-2, output.bytes(), "命令执行超时".toByteArray(), output.isTruncated(), stderr.isTruncated())
+        }
+
+        outputThread.join(500)
+        stderrThread.join(500)
+        stdinThread.join(500)
+        val exitCode = process.exitValue()
+        // 子进程的失败保留原始语义；声称成功但输入传输失败时不能把不完整写入当作成功。
+        if (exitCode == 0 && stdin?.isNotEmpty() == true && stdinFailed.get()) {
+            return OneShotShellResult(
+                SHELL_STDIN_FAILED_EXIT_CODE, output.bytes(), "命令输入传输失败".toByteArray(),
+                output.isTruncated(),
+            )
+        }
+        return OneShotShellResult(
+            exitCode, output.bytes(), stderr.bytes(), output.isTruncated(), stderr.isTruncated(),
+        )
+    } finally {
+        if (processSupervisor.isClosing) {
+            processSupervisor.terminateAndReap(process)
+        } else {
+            processSupervisor.reapProcess(process)
+        }
+        processSupervisor.unregisterProcess(process)
+    }
+}}cn_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
             "{ [ -x \"${'$'}cn_rootfs/bin/sh\" ] || [ -h \"${'$'}cn_rootfs/bin/sh\" ]; } && " +
             "( [ -x \"${'$'}cn_rootfs/usr/bin/env\" ] || [ -x \"${'$'}cn_rootfs/bin/busybox\" ] ) || " +
             "{ echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; }; " +
