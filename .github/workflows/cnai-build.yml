@@ -30,6 +30,9 @@ jobs:
           PYTHONPYCACHEPREFIX: ${{ runner.temp }}/cnai-pycache
         run: python3 -m py_compile scripts/validate-ubuntu-rootfs.py
 
+      - name: Test global CN archive migration
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
       - name: Prepare CNAI source
         id: prepare
         run: |
