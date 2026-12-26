@@ -1,0 +1,126 @@
+name: CNAI - Oracle BinderFS container capability test
+
+on:
+  push:
+    branches: [ops/oracle-vm-preflight]
+    paths:
+      - ".github/workflows/cnai-oracle-binderfs-container-probe.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnai-oracle-binderfs-container-probe
+  cancel-in-progress: true
+
+jobs:
+  probe-binderfs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prepare Oracle SSH key
+        shell: bash
+        env:
+          ORACLE_PRIVATE_KEY: ${{ secrets.CN_ORACLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          set +x
+          mkdir -p "$RUNNER_TEMP/cnai-oracle"
+          RAW="$RUNNER_TEMP/cnai-oracle/key.raw"
+          KEY="$RUNNER_TEMP/cnai-oracle/key"
+          ESCAPED="$RUNNER_TEMP/cnai-oracle/key.escaped"
+          DECODED="$RUNNER_TEMP/cnai-oracle/key.base64"
+          printf '%s' "$ORACLE_PRIVATE_KEY" > "$RAW"
+          chmod 600 "$RAW"
+          if ! ssh-keygen -y -f "$RAW" >/dev/null 2>&1; then
+            python3 - "$RAW" "$ESCAPED" <<'PY'
+          import pathlib, sys
+          raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          raw = raw.strip().strip('"').replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "")
+          pathlib.Path(sys.argv[2]).write_text(raw + "\n", encoding="utf-8")
+          PY
+            if ssh-keygen -y -f "$ESCAPED" >/dev/null 2>&1; then
+              cp "$ESCAPED" "$RAW"
+            elif base64 --decode "$RAW" > "$DECODED" 2>/dev/null && ssh-keygen -y -f "$DECODED" >/dev/null 2>&1; then
+              cp "$DECODED" "$RAW"
+            else
+              echo "Unsupported Oracle SSH key format."
+              exit 1
+            fi
+          fi
+          cp "$RAW" "$KEY"
+          chmod 600 "$KEY"
+          echo "SSH_KEY=$KEY" >> "$GITHUB_ENV"
+
+      - name: Test host BinderFS bind mount and fresh in-container BinderFS mount
+        shell: bash
+        env:
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          ORACLE_USERNAME="$(printf '%s' "$ORACLE_USERNAME" | tr -d '\r\n')"
+          ORACLE_PORT="$(printf '%s' "$ORACLE_PORT" | tr -d '\r\n ')"
+          ORACLE_IP="$(printf '%s' "$ORACLE_IP" | tr -d '\r\n ')"
+          mkdir -p "$GITHUB_WORKSPACE/binderfs-container-probe"
+          cat > "$RUNNER_TEMP/cnai-oracle/probe.sh" <<'REMOTE'
+          set -euo pipefail
+          REPORT=/var/tmp/cnai-binderfs-container-probe
+          sudo mkdir -p "$REPORT"
+          sudo chown "$(id -u):$(id -g)" "$REPORT"
+          exec > >(tee "$REPORT/probe.log") 2>&1
+          echo "=== Host BinderFS ==="
+          mountpoint -q /dev/binderfs
+          cat /sys/module/binder_linux/parameters/devices 2>&1 || true
+          ls -l /dev/binderfs
+          echo "=== Image availability ==="
+          sudo docker pull busybox:1.37.0
+
+          echo "=== Test A: host BinderFS bind mount into container ==="
+          set +e
+          timeout 20s sudo docker run --rm --privileged \
+            --mount type=bind,source=/dev/binderfs,target=/dev/binderfs,bind-propagation=rshared \
+            --entrypoint /bin/busybox busybox:1.37.0 \
+            sh -c 'set -eu; grep binder /proc/self/mountinfo || true; ls -l /dev/binderfs; for n in binder hwbinder vndbinder; do echo "OPEN:$n"; ( : 3<> "/dev/binderfs/$n" ); echo "OPEN_OK:$n"; done' \
+            > "$REPORT/host-bind.stdout" 2> "$REPORT/host-bind.stderr"
+          BIND_STATUS=$?
+          set -e
+          echo "host_bind_exit=$BIND_STATUS" | tee "$REPORT/host-bind.status"
+          cat "$REPORT/host-bind.stdout"
+          cat "$REPORT/host-bind.stderr"
+
+          echo "=== Test B: fresh BinderFS mount inside privileged container ==="
+          set +e
+          timeout 20s sudo docker run --rm --privileged \
+            --entrypoint /bin/busybox busybox:1.37.0 \
+            sh -c 'set -eu; mkdir -p /tmp/binderfs; mount -t binder binder /tmp/binderfs; grep binder /proc/self/mountinfo || true; ls -l /tmp/binderfs; for n in binder hwbinder vndbinder; do echo "OPEN:$n"; ( : 3<> "/tmp/binderfs/$n" ); echo "OPEN_OK:$n"; done' \
+            > "$REPORT/fresh-mount.stdout" 2> "$REPORT/fresh-mount.stderr"
+          MOUNT_STATUS=$?
+          set -e
+          echo "fresh_mount_exit=$MOUNT_STATUS" | tee "$REPORT/fresh-mount.status"
+          cat "$REPORT/fresh-mount.stdout"
+          cat "$REPORT/fresh-mount.stderr"
+
+          echo "=== Host kernel messages ==="
+          sudo dmesg -T | grep -Ei 'binder|avc: denied|apparmor=.*denied' | tail -150 > "$REPORT/kernel-binder.log" 2>&1 || true
+          cat "$REPORT/kernel-binder.log"
+          echo "=== Probe completed ==="
+          REMOTE
+          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP" 'bash -s' < "$RUNNER_TEMP/cnai-oracle/probe.sh"
+          scp -i "$SSH_KEY" -P "$ORACLE_PORT" -r \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP:/var/tmp/cnai-binderfs-container-probe/." \
+            "$GITHUB_WORKSPACE/binderfs-container-probe/"
+
+      - name: Upload BinderFS container capability results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CNAI-Oracle-BinderFS-Container-Probe
+          path: binderfs-container-probe/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,184 @@
+name: CNAI - ReDroid BinderFS mount repair
+
+on:
+  push:
+    branches: [ops/oracle-vm-preflight]
+    paths:
+      - ".github/workflows/cnai-oracle-redroid-binderfs-mount.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnai-oracle-redroid-binderfs-mount
+  cancel-in-progress: true
+
+jobs:
+  mount-binderfs-and-boot:
+    name: Bind host BinderFS into ARM64 Magisk ReDroid
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Prepare Oracle SSH key
+        shell: bash
+        env:
+          ORACLE_PRIVATE_KEY: ${{ secrets.CN_ORACLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          set +x
+          mkdir -p "$RUNNER_TEMP/cnai-oracle"
+          RAW="$RUNNER_TEMP/cnai-oracle/key.raw"
+          KEY="$RUNNER_TEMP/cnai-oracle/key"
+          ESCAPED="$RUNNER_TEMP/cnai-oracle/key.escaped"
+          DECODED="$RUNNER_TEMP/cnai-oracle/key.base64"
+          printf '%s' "$ORACLE_PRIVATE_KEY" > "$RAW"
+          chmod 600 "$RAW"
+          if ! ssh-keygen -y -f "$RAW" >/dev/null 2>&1; then
+            python3 - "$RAW" "$ESCAPED" <<'PY'
+          import pathlib, sys
+          raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          raw = raw.strip().strip('"').replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "")
+          pathlib.Path(sys.argv[2]).write_text(raw + "\n", encoding="utf-8")
+          PY
+            if ssh-keygen -y -f "$ESCAPED" >/dev/null 2>&1; then
+              cp "$ESCAPED" "$RAW"
+            elif base64 --decode "$RAW" > "$DECODED" 2>/dev/null && ssh-keygen -y -f "$DECODED" >/dev/null 2>&1; then
+              cp "$DECODED" "$RAW"
+            else
+              echo "Unsupported Oracle SSH key format."
+              exit 1
+            fi
+          fi
+          cp "$RAW" "$KEY"
+          chmod 600 "$KEY"
+          echo "SSH_KEY=$KEY" >> "$GITHUB_ENV"
+
+      - name: Bind host BinderFS and boot ReDroid without wiping its data
+        shell: bash
+        env:
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          ORACLE_USERNAME="$(printf '%s' "$ORACLE_USERNAME" | tr -d '\r\n')"
+          ORACLE_PORT="$(printf '%s' "$ORACLE_PORT" | tr -d '\r\n ')"
+          ORACLE_IP="$(printf '%s' "$ORACLE_IP" | tr -d '\r\n ')"
+          mkdir -p "$GITHUB_WORKSPACE/redroid-binderfs-report"
+          cat > "$RUNNER_TEMP/cnai-oracle/repair.sh" <<'REMOTE'
+          set -euo pipefail
+          REPORT=/var/tmp/cnai-redroid-binderfs-report
+          sudo mkdir -p "$REPORT"
+          sudo chown "$(id -u):$(id -g)" "$REPORT"
+          exec > >(tee "$REPORT/repair.log") 2>&1
+
+          echo "=== Verify host BinderFS filesystem and device opens ==="
+          mountpoint -q /dev/binderfs
+          findmnt -T /dev/binderfs
+          grep -E 'binder|ashmem' /proc/filesystems /proc/modules /proc/self/mountinfo || true
+          ls -l /dev/binderfs
+          sudo python3 - <<'PY'
+          import os
+          for path in ("/dev/binderfs/binder", "/dev/binderfs/hwbinder", "/dev/binderfs/vndbinder"):
+              fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+              os.close(fd)
+              print("HOST_BINDER_OPEN_OK", path)
+          PY
+          test -d /var/tmp/cnai-redroid-e2e/data
+          echo "=== Preserve current container as rollback point ==="
+          if sudo docker inspect cnai-redroid-e2e-prev >/dev/null 2>&1; then
+            echo "Rollback container name already exists; refusing to overwrite it."
+            exit 1
+          fi
+          sudo docker stop cnai-redroid-e2e
+          sudo docker rename cnai-redroid-e2e cnai-redroid-e2e-prev
+
+          echo "=== Start replacement with the host BinderFS mount ==="
+          sudo docker run -d --name cnai-redroid-e2e --restart unless-stopped --privileged \
+            --mount type=bind,source=/dev/binderfs,target=/dev/binderfs,bind-propagation=rshared \
+            --device=/dev/ashmem:/dev/ashmem:rwm \
+            -v /var/tmp/cnai-redroid-e2e/data:/data \
+            -p 127.0.0.1:5555:5555 \
+            abing7k/redroid:a11_magisk_arm \
+            androidboot.redroid_fps=15 androidboot.redroid_gpu_mode=guest
+
+          echo "=== Verify bind mount and Android Binder node paths ==="
+          sudo docker inspect cnai-redroid-e2e --format 'Mounts={{json .Mounts}}'
+          for attempt in $(seq 1 30); do
+            if sudo docker exec -u 0 cnai-redroid-e2e sh -c 'test -d /dev/binderfs && test -c /dev/binderfs/binder'; then
+              break
+            fi
+            sleep 1
+          done
+          sudo docker exec -u 0 cnai-redroid-e2e sh -c '
+            echo "=== Binder mounts ==="
+            grep binder /proc/self/mountinfo || true
+            echo "=== BinderFS node inodes ==="
+            stat -Lc "%n %F %t:%T %a inode=%i" /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder
+            chmod 666 /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder
+            ln -sfn /dev/binderfs/binder /dev/binder
+            ln -sfn /dev/binderfs/hwbinder /dev/hwbinder
+            ln -sfn /dev/binderfs/vndbinder /dev/vndbinder
+            ls -l /dev/binder /dev/hwbinder /dev/vndbinder
+          '
+
+          echo "=== Wait for Android boot ==="
+          adb kill-server >/dev/null 2>&1 || true
+          adb start-server
+          BOOTED=false
+          for attempt in $(seq 1 60); do
+            adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true
+            if timeout 5s adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then
+              BOOTED=true
+              break
+            fi
+            if (( attempt % 10 == 0 )); then
+              echo "Android boot attempt $attempt/60"
+              sudo docker exec -u 0 cnai-redroid-e2e sh -c 'ls -l /dev/binderfs /dev/binder /dev/hwbinder /dev/vndbinder 2>&1 || true; grep binder /proc/self/mountinfo || true' || true
+            fi
+            sleep 2
+          done
+          echo "=== Container and Binder diagnostics ==="
+          sudo docker ps --filter name=cnai-redroid-e2e
+          sudo docker logs --tail 300 cnai-redroid-e2e 2>&1 || true
+          sudo dmesg -T | grep -E 'Binder driver|binder|servicemanager' | tail -100 || true
+          if [ "$BOOTED" != true ]; then
+            echo "ReDroid did not complete Android boot with host BinderFS mounted."
+            exit 1
+          fi
+
+          echo "=== Verify Android ABI and Magisk root ==="
+          adb -s 127.0.0.1:5555 shell getprop ro.build.version.release | tee "$REPORT/android-release.txt"
+          adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk | tee "$REPORT/android-sdk.txt"
+          adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi | tee "$REPORT/android-abi.txt"
+          adb -s 127.0.0.1:5555 shell 'magisk -v; su -c id' | tee "$REPORT/magisk-root.txt"
+          grep -q 'uid=0' "$REPORT/magisk-root.txt"
+
+          echo "=== Screenshot, logcat and runtime information ==="
+          adb -s 127.0.0.1:5555 shell input keyevent 3 || true
+          sleep 2
+          adb -s 127.0.0.1:5555 exec-out screencap -p > "$REPORT/redroid-home.png"
+          adb -s 127.0.0.1:5555 logcat -d -v threadtime > "$REPORT/android-logcat.txt"
+          sudo docker logs --tail 1000 cnai-redroid-e2e > "$REPORT/redroid-container.log" 2>&1
+          df -hT /
+          sudo docker system df
+          REMOTE
+
+          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP" 'bash -s' < "$RUNNER_TEMP/cnai-oracle/repair.sh"
+
+          scp -i "$SSH_KEY" -P "$ORACLE_PORT" -r \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP:/var/tmp/cnai-redroid-binderfs-report/." \
+            "$GITHUB_WORKSPACE/redroid-binderfs-report/"
+
+      - name: Upload ReDroid BinderFS mount diagnostics and screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CNAI-Oracle-ReDroid-BinderFS
+          path: redroid-binderfs-report/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,210 @@
+name: CNAI - Oracle ARM64 ReDroid setup
+
+on:
+  push:
+    branches: [ops/oracle-vm-preflight]
+    paths:
+      - ".github/workflows/cnai-oracle-redroid-setup.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnai-oracle-redroid-setup
+  cancel-in-progress: true
+
+jobs:
+  setup-redroid:
+    name: Clean old project payloads and boot ARM64 Magisk Redroid
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Prepare Oracle SSH credentials
+        shell: bash
+        env:
+          ORACLE_PRIVATE_KEY: ${{ secrets.CN_ORACLE_PRIVATE_KEY }}
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          set +x
+          [[ -n "$ORACLE_PRIVATE_KEY" && -n "$ORACLE_USERNAME" && -n "$ORACLE_PORT" && -n "$ORACLE_IP" ]]
+          [[ "$ORACLE_PORT" =~ ^[0-9]{1,5}$ ]]
+          mkdir -p "$RUNNER_TEMP/cnai-oracle"
+          RAW="$RUNNER_TEMP/cnai-oracle/key.raw"
+          KEY="$RUNNER_TEMP/cnai-oracle/key"
+          ESCAPED="$RUNNER_TEMP/cnai-oracle/key.escaped"
+          DECODED="$RUNNER_TEMP/cnai-oracle/key.base64"
+          printf '%s' "$ORACLE_PRIVATE_KEY" > "$RAW"
+          chmod 600 "$RAW"
+          if ! ssh-keygen -y -f "$RAW" >/dev/null 2>&1; then
+            python3 - "$RAW" "$ESCAPED" <<'PY'
+          import pathlib, sys
+          raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          raw = raw.strip().strip('"').replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "")
+          pathlib.Path(sys.argv[2]).write_text(raw + "\n", encoding="utf-8")
+          PY
+            if ssh-keygen -y -f "$ESCAPED" >/dev/null 2>&1; then
+              cp "$ESCAPED" "$RAW"
+            elif base64 --decode "$RAW" > "$DECODED" 2>/dev/null && ssh-keygen -y -f "$DECODED" >/dev/null 2>&1; then
+              cp "$DECODED" "$RAW"
+            else
+              echo "CN_ORACLE_PRIVATE_KEY is not a supported OpenSSH/PEM format."
+              exit 1
+            fi
+          fi
+          cp "$RAW" "$KEY"
+          chmod 600 "$KEY"
+          echo "SSH_KEY=$KEY" >> "$GITHUB_ENV"
+
+      - name: Clean requested old user payloads and unused Docker images, then install ReDroid
+        shell: bash
+        env:
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          ORACLE_USERNAME="$(printf '%s' "$ORACLE_USERNAME" | tr -d '\r\n')"
+          ORACLE_PORT="$(printf '%s' "$ORACLE_PORT" | tr -d '\r\n ')"
+          ORACLE_IP="$(printf '%s' "$ORACLE_IP" | tr -d '\r\n ')"
+          [[ -n "$ORACLE_USERNAME" && -n "$ORACLE_PORT" && -n "$ORACLE_IP" ]]
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/oracle-redroid-report"
+          cat > "$RUNNER_TEMP/cnai-oracle/remote-setup.sh" <<'REMOTE'
+          set -euo pipefail
+          REPORT="/var/tmp/cnai-redroid-e2e-report"
+          sudo mkdir -p "$REPORT"
+          sudo chmod 755 "$REPORT"
+          exec > >(tee "$REPORT/setup.log") 2>&1
+
+          echo "=== Oracle host ==="
+          date -Is
+          uname -a
+          getconf PAGE_SIZE
+          free -h
+          df -hT /
+          echo "=== ReDroid kernel features ==="
+          grep -Ei 'binder|ashmem' /proc/filesystems /proc/modules 2>/dev/null || true
+          ls -ld /dev/binderfs /dev/ashmem 2>/dev/null || true
+          ls -l /dev/binderfs 2>/dev/null || true
+          test -d /dev/binderfs
+          test -e /dev/ashmem
+          test "$(getconf PAGE_SIZE)" = "4096"
+          if [ -r /proc/sys/net/ipv6/conf/all/disable_ipv6 ]; then
+            test "$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6)" = "0"
+          fi
+          echo "=== Confirm old Ollama service/model state ==="
+          if command -v systemctl >/dev/null 2>&1; then
+            sudo systemctl stop ollama 2>/dev/null || true
+            sudo systemctl disable ollama 2>/dev/null || true
+            systemctl show ollama -p LoadState -p ActiveState 2>/dev/null || true
+          fi
+          command -v ollama || true
+          ps -ef | grep -E '[o]llama( |$)' || true
+          for p in "$HOME/.ollama" /root/.ollama /var/lib/ollama /usr/share/ollama /usr/local/share/ollama; do
+            if [ -e "$p" ]; then sudo du -sh "$p" || true; fi
+          done
+          echo "=== Home inventory before user-data cleanup ==="
+          HOME_DIR="$HOME"
+          du -sh "$HOME_DIR"
+          find "$HOME_DIR" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort
+          echo "=== Remove old project payloads from the login home ==="
+          # Keep SSH authorized_keys and the ADB host key so this VM remains manageable.
+          # Remove the old XAPK, screenshots, manifests, histories, user-local tools and caches.
+          find "$HOME_DIR" -mindepth 1 -maxdepth 1 \
+            ! -name '.ssh' ! -name '.android' \
+            ! -name '.bashrc' ! -name '.profile' ! -name '.bash_logout' \
+            -exec rm -rf -- {} +
+          rm -rf "$HOME_DIR/.ollama"
+          echo "=== Confirm no running containers and prune unused images ==="
+          sudo docker ps -a --no-trunc
+          test -z "$(sudo docker ps -aq)"
+          sudo docker volume ls
+          sudo docker image prune -a -f
+          sudo docker system df
+          echo "=== Pull ARM64 Magisk-enabled Redroid image ==="
+          sudo docker pull abing7k/redroid:a11_magisk_arm
+          sudo docker image inspect abing7k/redroid:a11_magisk_arm --format 'OS={{.Os}} ARCH={{.Architecture}} ID={{.Id}}'
+          test "$(sudo docker image inspect abing7k/redroid:a11_magisk_arm --format '{{.Architecture}}')" = "arm64"
+          echo "=== Prepare isolated emulator data directory ==="
+          sudo docker rm -f cnai-redroid-e2e 2>/dev/null || true
+          sudo rm -rf /var/tmp/cnai-redroid-e2e
+          sudo mkdir -p /var/tmp/cnai-redroid-e2e/data
+          sudo chown -R "$(id -u):$(id -g)" /var/tmp/cnai-redroid-e2e
+          echo "=== Start ReDroid ==="
+          set +e
+          sudo docker run -d --name cnai-redroid-e2e --restart unless-stopped --privileged \
+            --sysctl kernel.pid_max=65535 \
+            -v /var/tmp/cnai-redroid-e2e/data:/data \
+            -p 127.0.0.1:5555:5555 \
+            abing7k/redroid:a11_magisk_arm \
+            androidboot.redroid_fps=15 androidboot.redroid_gpu_mode=guest
+          START_STATUS=$?
+          set -e
+          if [ "$START_STATUS" -ne 0 ]; then
+            echo "Container start with PID namespace sysctl failed; retrying without the optional sysctl."
+            sudo docker rm -f cnai-redroid-e2e 2>/dev/null || true
+            sudo docker run -d --name cnai-redroid-e2e --restart unless-stopped --privileged \
+              -v /var/tmp/cnai-redroid-e2e/data:/data \
+              -p 127.0.0.1:5555:5555 \
+              abing7k/redroid:a11_magisk_arm \
+              androidboot.redroid_fps=15 androidboot.redroid_gpu_mode=guest
+          fi
+          echo "=== Wait for Android boot over local ADB ==="
+          adb start-server
+          adb connect 127.0.0.1:5555 || true
+          BOOTED=false
+          for n in $(seq 1 180); do
+            if adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | grep -q '^1'; then
+              BOOTED=true
+              break
+            fi
+            sleep 5
+          done
+          if [ "$BOOTED" != true ]; then
+            sudo docker logs --tail 300 cnai-redroid-e2e || true
+            sudo dmesg -T | tail -200 || true
+            exit 1
+          fi
+          echo "=== Android identity and Magisk verification ==="
+          adb -s 127.0.0.1:5555 shell getprop ro.build.version.release | tee "$REPORT/android-release.txt"
+          adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk | tee "$REPORT/android-sdk.txt"
+          adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi | tee "$REPORT/android-abi.txt"
+          adb -s 127.0.0.1:5555 shell id | tee "$REPORT/adb-shell-id.txt"
+          adb -s 127.0.0.1:5555 shell 'command -v magisk; magisk -v 2>/dev/null || true' | tee "$REPORT/magisk-version.txt"
+          adb -s 127.0.0.1:5555 shell 'su -c id' | tee "$REPORT/magisk-su-id.txt"
+          grep -q 'uid=0' "$REPORT/magisk-su-id.txt"
+          echo "=== Capture boot screenshot and Android logs ==="
+          adb -s 127.0.0.1:5555 shell input keyevent 3 || true
+          sleep 2
+          adb -s 127.0.0.1:5555 exec-out screencap -p > "$REPORT/redroid-boot.png"
+          adb -s 127.0.0.1:5555 logcat -d -v threadtime > "$REPORT/android-logcat.txt"
+          sudo docker logs --tail 1000 cnai-redroid-e2e > "$REPORT/redroid-container.log" 2>&1
+          echo "=== Cleaned home and remaining disk ==="
+          du -sh "$HOME_DIR"
+          df -hT /
+          sudo docker system df
+          echo "=== Redroid container status ==="
+          sudo docker ps --filter name=cnai-redroid-e2e
+          echo "=== Preflight completed successfully ==="
+          REMOTE
+
+          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP" 'bash -s' < "$RUNNER_TEMP/cnai-oracle/remote-setup.sh"
+
+          scp -i "$SSH_KEY" -P "$ORACLE_PORT" -r \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP:/var/tmp/cnai-redroid-e2e-report/." \
+            "$GITHUB_WORKSPACE/oracle-redroid-report/"
+
+      - name: Upload Oracle Redroid setup report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CNAI-Oracle-Redroid-Setup
+          path: oracle-redroid-report/
+          if-no-files-found: warn
+          retention-days: 14

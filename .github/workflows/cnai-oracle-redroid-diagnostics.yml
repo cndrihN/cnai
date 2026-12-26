@@ -1,0 +1,186 @@
+name: CNAI - Oracle Redroid diagnostics
+
+on:
+  push:
+    branches: [ops/oracle-vm-preflight]
+    paths:
+      - ".github/workflows/cnai-oracle-redroid-diagnostics.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnai-oracle-redroid-diagnostics
+  cancel-in-progress: true
+
+jobs:
+  inspect-redroid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Prepare Oracle SSH key
+        shell: bash
+        env:
+          ORACLE_PRIVATE_KEY: ${{ secrets.CN_ORACLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          set +x
+          mkdir -p "$RUNNER_TEMP/cnai-oracle"
+          RAW="$RUNNER_TEMP/cnai-oracle/key.raw"
+          KEY="$RUNNER_TEMP/cnai-oracle/key"
+          ESCAPED="$RUNNER_TEMP/cnai-oracle/key.escaped"
+          DECODED="$RUNNER_TEMP/cnai-oracle/key.base64"
+          printf '%s' "$ORACLE_PRIVATE_KEY" > "$RAW"
+          chmod 600 "$RAW"
+          if ! ssh-keygen -y -f "$RAW" >/dev/null 2>&1; then
+            python3 - "$RAW" "$ESCAPED" <<'PY'
+          import pathlib, sys
+          raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          raw = raw.strip().strip('"').replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "")
+          pathlib.Path(sys.argv[2]).write_text(raw + "\n", encoding="utf-8")
+          PY
+            if ssh-keygen -y -f "$ESCAPED" >/dev/null 2>&1; then
+              cp "$ESCAPED" "$RAW"
+            elif base64 --decode "$RAW" > "$DECODED" 2>/dev/null && ssh-keygen -y -f "$DECODED" >/dev/null 2>&1; then
+              cp "$DECODED" "$RAW"
+            else
+              echo "Unsupported SSH key format."
+              exit 1
+            fi
+          fi
+          cp "$RAW" "$KEY"
+          chmod 600 "$KEY"
+          echo "SSH_KEY=$KEY" >> "$GITHUB_ENV"
+
+      - name: Inspect current Redroid container without modifying it
+        shell: bash
+        env:
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          ORACLE_USERNAME="$(printf '%s' "$ORACLE_USERNAME" | tr -d '\r\n')"
+          ORACLE_PORT="$(printf '%s' "$ORACLE_PORT" | tr -d '\r\n ')"
+          ORACLE_IP="$(printf '%s' "$ORACLE_IP" | tr -d '\r\n ')"
+          mkdir -p "$GITHUB_WORKSPACE/redroid-diagnostics"
+          cat > "$RUNNER_TEMP/cnai-oracle/diagnose.sh" <<'REMOTE'
+          set -u
+          REPORT="/var/tmp/cnai-redroid-diagnostics"
+          sudo mkdir -p "$REPORT"
+          sudo chown "$(id -u):$(id -g)" "$REPORT"
+          exec > >(tee "$REPORT/diagnostics.log") 2>&1
+          echo "=== Host and kernel ==="
+          uname -a
+          getconf LONG_BIT
+          sysctl kernel.pid_max 2>/dev/null || true
+          getconf PAGE_SIZE
+          echo "=== ARM64 32-bit compatibility options ==="
+          for cfg in "/boot/config-$(uname -r)" /proc/config.gz; do
+            if [[ -r "$cfg" ]]; then
+              echo "CONFIG_SOURCE=$cfg"
+              if [[ "$cfg" == *.gz ]]; then
+                zcat "$cfg" 2>/dev/null | grep -E 'CONFIG_COMPAT=|CONFIG_COMPAT_32BIT_TIME=|CONFIG_AARCH32_EL0=|CONFIG_ARM64_32BIT_EL0=' || true
+              else
+                grep -E 'CONFIG_COMPAT=|CONFIG_COMPAT_32BIT_TIME=|CONFIG_AARCH32_EL0=|CONFIG_ARM64_32BIT_EL0=' "$cfg" || true
+              fi
+            fi
+          done
+          zcat /proc/config.gz 2>/dev/null | grep -E 'CONFIG_COMPAT=|CONFIG_COMPAT_32BIT_TIME=|CONFIG_AARCH32_EL0=|CONFIG_ARM64_32BIT_EL0=' || true
+          grep -Ei 'binder|ashmem' /proc/filesystems /proc/modules 2>/dev/null || true
+          echo "=== Host BinderFS mount and device allocation ==="
+          findmnt -T /dev/binderfs 2>&1 || true
+          grep -E 'binder|ashmem' /proc/self/mountinfo /proc/mounts 2>/dev/null || true
+          cat /sys/module/binder_linux/parameters/devices 2>&1 || true
+          grep -i binder /proc/devices 2>&1 || true
+          for p in /dev/binder /dev/hwbinder /dev/vndbinder /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder; do
+            ls -l "$p" 2>&1 || true
+            stat -Lc '%n type=%F major=%t minor=%T mode=%a inode=%i' "$p" 2>&1 || true
+          done
+          python3 - <<'PY'
+          import errno, os
+          for path in ("/dev/binderfs/binder", "/dev/binderfs/hwbinder", "/dev/binderfs/vndbinder"):
+              try:
+                  fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+                  os.close(fd)
+                  print(f"HOST_OPEN_OK {path}")
+              except OSError as exc:
+                  print(f"HOST_OPEN_FAILED {path} errno={exc.errno} name={errno.errorcode.get(exc.errno)} error={exc}")
+          PY
+          ls -l /dev/binderfs /dev/ashmem 2>/dev/null || true
+          echo "=== Original ReDroid image entrypoint and command ==="
+          sudo docker image inspect abing7k/redroid:a11_magisk_arm --format 'Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}} WorkingDir={{.Config.WorkingDir}} User={{.Config.User}} Env={{json .Config.Env}}' 2>&1 || true
+          echo "=== Actual container process entrypoint and command ==="
+          sudo docker inspect cnai-redroid-e2e --format 'Path={{.Path}} Args={{json .Args}} State={{json .State}} Mounts={{json .Mounts}} Restart={{.HostConfig.RestartPolicy.Name}} Ports={{json .NetworkSettings.Ports}} SecurityOpt={{json .HostConfig.SecurityOpt}} Devices={{json .HostConfig.Devices}}' 2>&1 || true
+          echo "=== Docker container state ==="
+          sudo docker ps -a --no-trunc
+          sudo docker inspect cnai-redroid-e2e --format 'State={{json .State}} Restart={{.HostConfig.RestartPolicy.Name}} Ports={{json .NetworkSettings.Ports}} SecurityOpt={{json .HostConfig.SecurityOpt}} Devices={{json .HostConfig.Devices}}' 2>&1 || true
+          echo "=== Rootfs bootstrap and 32-bit binary architecture in image ==="
+          TEMP_INSPECT="$(sudo docker create abing7k/redroid:a11_magisk_arm)"
+          for p in /init /init.rc /vendor/etc/init/hw/init.redroid.rc /vendor/bin/binder_alloc /vendor/bin/hwservicemanager /system/bin/servicemanager /system/bin/boringssl_self_test32 /system/bin/boringssl_self_test64; do
+            destination="$REPORT/$(printf '%s' "$p" | tr '/' '_')"
+            if sudo docker cp "$TEMP_INSPECT:$p" "$destination" >/dev/null 2>&1; then
+              echo "IMAGE_FILE_PRESENT $p"
+              file "$destination" 2>&1 || true
+              readelf -h "$destination" 2>&1 | grep -E 'Class:|Machine:|Type:' || true
+            fi
+          done
+          sudo docker rm "$TEMP_INSPECT" >/dev/null
+          echo "=== Host Binder device security context ==="
+          for p in /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder /dev/ashmem; do
+            ls -lZ "$p" 2>&1 || ls -l "$p" 2>&1 || true
+            getfacl -cp "$p" 2>&1 || true
+          done
+          command -v getenforce >/dev/null 2>&1 && getenforce || true
+          echo "=== Container logs ==="
+          sudo docker logs --tail 600 cnai-redroid-e2e 2>&1 || true
+          echo "=== Devices and processes in container ==="
+          timeout 10s sudo docker exec -u 0 cnai-redroid-e2e sh -c 'id; echo "=== Android Binder device paths and labels ==="; for p in /dev/binder /dev/hwbinder /dev/vndbinder /dev/binder-control /dev/ashmem; do ls -lZ "$p" 2>&1 || ls -l "$p" 2>&1 || true; readlink "$p" 2>/dev/null || true; done; echo "=== Direct shell device-open results ==="; for p in /dev/binder /dev/hwbinder /dev/vndbinder; do echo "OPEN_TEST:$p"; ( : 3<> "$p" ) && echo OPEN_OK || echo OPEN_FAILED; done; echo "=== BinderFS nodes and mount ==="; ls -lZ /dev/binderfs 2>&1 || ls -l /dev/binderfs 2>&1 || true; grep -E "binder|ashmem" /proc/self/mountinfo /proc/mounts 2>/dev/null || true; echo "=== SELinux state and process context ==="; cat /sys/fs/selinux/enforce 2>/dev/null || true; cat /proc/self/attr/current 2>/dev/null || true; echo "=== Init and Binder services ==="; ps -A | grep -E "init|servicemanager|system_server|adbd" || true' 2>&1 || true
+          echo "=== Host kernel messages ==="
+          echo "=== Kernel Binder and LSM denials ==="
+          sudo dmesg -T | grep -Ei 'binder|avc: denied|apparmor=.*denied|device policy' | tail -250 2>&1 || true
+          sudo dmesg -T | tail -120 2>&1 || true
+          echo "=== Host Binder paths ==="
+          for p in /dev/binder /dev/hwbinder /dev/vndbinder /dev/ashmem /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder; do
+            ls -l "$p" 2>&1 || true
+            readlink "$p" 2>/dev/null || true
+          done
+          echo "=== Listening ADB port ==="
+          sudo ss -lntp 2>&1 | grep -E '(:5555|State)' || true
+          echo "=== ADB result ==="
+          adb start-server
+          timeout 5s adb connect 127.0.0.1:5555 2>&1 || true
+          adb devices -l 2>&1 || true
+          timeout 5s adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>&1 || true
+          timeout 5s adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk 2>&1 || true
+          echo "=== Android and Magisk status ==="
+          if timeout 5s adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then
+            timeout 5s adb -s 127.0.0.1:5555 shell getprop ro.build.version.release | tee "$REPORT/android-release.txt" || true
+            timeout 5s adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi | tee "$REPORT/android-abi.txt" || true
+            timeout 8s adb -s 127.0.0.1:5555 shell 'magisk -v; su -c id' 2>&1 | tee "$REPORT/magisk-root.txt" || true
+            adb -s 127.0.0.1:5555 shell input keyevent 3 || true
+            sleep 2
+            adb -s 127.0.0.1:5555 exec-out screencap -p > "$REPORT/redroid-home.png" || true
+            adb -s 127.0.0.1:5555 logcat -d -v threadtime > "$REPORT/android-logcat.txt" || true
+          else
+            echo "Android has not completed boot; no screenshot or Magisk test yet."
+          fi
+          echo "=== End diagnostics ==="
+          REMOTE
+          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP" 'bash -s' < "$RUNNER_TEMP/cnai-oracle/diagnose.sh"
+          scp -i "$SSH_KEY" -P "$ORACLE_PORT" -r \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP:/var/tmp/cnai-redroid-diagnostics/." \
+            "$GITHUB_WORKSPACE/redroid-diagnostics/"
+
+      - name: Upload Redroid diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CNAI-Oracle-Redroid-Diagnostics
+          path: redroid-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
