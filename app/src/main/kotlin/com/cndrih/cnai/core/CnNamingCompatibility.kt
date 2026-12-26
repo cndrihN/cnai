@@ -1,6 +1,7 @@
 package com.cndrih.cnai.core
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -104,7 +105,13 @@ internal object CnNamingCompatibility {
                 Files.deleteIfExists(temporary)
                 Files.createSymbolicLink(temporary, newTarget)
                 Files.move(temporary, link, StandardCopyOption.REPLACE_EXISTING)
-            }.onFailure { runCatching { Files.deleteIfExists(temporary) } }
+            }.onFailure { migrationFailure ->
+                try {
+                    Files.deleteIfExists(temporary)
+                } catch (cleanupFailure: Exception) {
+                    migrationFailure.addSuppressed(cleanupFailure)
+                }
+            }
         }
 
         val managedFiles = mutableListOf<File>()
@@ -123,6 +130,12 @@ internal object CnNamingCompatibility {
         if (bytes.any { it == 0.toByte() }) return
         val source = runCatching { bytes.toString(Charsets.UTF_8) }.getOrNull() ?: return
         val rewritten = rewriteLegacyIdentifiers(source)
-        if (rewritten != source) runCatching { file.writeText(rewritten, Charsets.UTF_8) }
+        if (rewritten != source) {
+            try {
+                file.writeText(rewritten, Charsets.UTF_8)
+            } catch (failure: Exception) {
+                Log.w(TAG, "Unable to rewrite CNAI-managed migration file: ${file.name}", failure)
+            }
+        }
     }
 }
