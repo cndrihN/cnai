@@ -127,15 +127,26 @@ jobs:
           (cd "$TARGET_DIR" && sha256sum --check "$APK_ASSET.sha256")
           python3 scripts/validate-ubuntu-rootfs.py "$TARGET_DIR/$APK_ASSET"
 
+      - name: Enable KVM permissions for Android Emulator
+        run: |
+          set -euo pipefail
+          if [[ ! -c /dev/kvm ]]; then
+            echo "GitHub runner does not expose /dev/kvm; hardware-accelerated Android Emulator tests cannot run on this host."
+            exit 1
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+
       # API 35 x86_64 system images provide ARM64 ABI translation, which lets this
       # hosted x86_64 runner execute CNAI's ARM64-only APK/PRoot native payload.
       - name: Boot Android 15 emulator and run Linux/NVIDIA instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2.38.0
         env:
           CNAI_NVIDIA_KEY: ${{ secrets.CNAI_NVIDIA_KEY }}
-          # GitHub-hosted Linux VMs do not expose KVM. Android Emulator 37
-          # requires this explicit opt-in before it will use TCG software CPU emulation.
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
@@ -144,12 +155,11 @@ jobs:
           cores: 2
           ram-size: 4096M
           heap-size: 512M
-          # Hosted runners have finite free space; a 16G userdata image can fail
-          # before the emulator registers with ADB. Keep the guest partition at 6G.
+          # Keep the guest partition modest on hosted runners.
           disk-size: 6G
           avd-name: cnai-e2e-api35
-          emulator-boot-timeout: 1200
-          disable-linux-hw-accel: true
+          emulator-boot-timeout: 600
+          disable-linux-hw-accel: false
           emulator-options: >-
             -no-window
             -gpu swiftshader_indirect
@@ -160,6 +170,7 @@ jobs:
             -no-snapshot-load
             -no-snapshot-save
             -no-metrics
+            -accel on
           disable-animations: true
           pre-emulator-launch-script: |
             set -euo pipefail
@@ -171,7 +182,9 @@ jobs:
             echo '=== AVD partition and memory configuration ==='
             grep -E '^(hw.ramSize|hw.cpu.ncore|disk.dataPartition.size)=' "$HOME/.android/avd/cnai-e2e-api35.avd/config.ini" || true
             echo '=== Hardware acceleration availability ==='
-            if [[ -e /dev/kvm ]]; then ls -l /dev/kvm; else echo '/dev/kvm unavailable; emulator will use software acceleration'; fi
+            ls -l /dev/kvm
+            test -r /dev/kvm && test -w /dev/kvm
+            "$ANDROID_HOME/emulator/emulator" -accel-check
           script: |
             set -euo pipefail
             adb wait-for-device
