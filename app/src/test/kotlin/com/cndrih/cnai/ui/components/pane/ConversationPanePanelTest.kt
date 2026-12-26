@@ -470,8 +470,7 @@ class ConversationPanePanelTest {
             val searchInput = collectSemanticsNodes(activity.window.decorView).first { node ->
                 node.config.contains(SemanticsActions.SetText)
             }
-            @Suppress("UNUSED_RESULT")
-            searchInput.config[SemanticsActions.OnClick].action?.invoke()
+            assertEquals(true, searchInput.config[SemanticsActions.OnClick].action?.invoke())
             repeat(12) { pumpFrames(activity, frameClock) }
 
             val expandedTexts = collectAllTexts(activity)
@@ -494,8 +493,7 @@ class ConversationPanePanelTest {
             val searchInputAgain = collectSemanticsNodes(activity.window.decorView).first { node ->
                 node.config.contains(SemanticsActions.SetText)
             }
-            @Suppress("UNUSED_RESULT")
-            searchInputAgain.config[SemanticsActions.OnClick].action?.invoke()
+            assertEquals(true, searchInputAgain.config[SemanticsActions.OnClick].action?.invoke())
             repeat(12) { pumpFrames(activity, frameClock) }
             activity.onBackPressedDispatcher.onBackPressed()
             repeat(12) { pumpFrames(activity, frameClock) }
