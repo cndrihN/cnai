@@ -410,7 +410,7 @@ internal class ShellProcessSupervisor(
             "cn_rootfs=$rootfs; " +
             prootFallbackGuard + "; " +
             readyMarkerGuard +
-            "[ -n \"${'\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
+            "[ -n \"${'$' }cn_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
             "{ [ -x \"${'$'}cn_rootfs/bin/sh\" ] || [ -h \"${'$'}cn_rootfs/bin/sh\" ]; } && " +
             "( [ -x \"${'$'}cn_rootfs/usr/bin/env\" ] || [ -x \"${'$'}cn_rootfs/bin/busybox\" ] ) || " +
             "{ echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; }; " +
