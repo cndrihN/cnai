@@ -131,7 +131,7 @@ jobs:
 
           echo "=== Wait for Android boot ==="
           adb kill-server >/dev/null 2>&1 || true
-          adb start-server
+          adb start-server </dev/null
           BOOTED=false
           for attempt in $(seq 1 90); do
             adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true
