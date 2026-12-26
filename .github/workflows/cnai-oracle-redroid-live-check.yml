@@ -74,7 +74,7 @@ jobs:
           sudo docker ps --filter name=cnai-redroid-e2e
           echo "=== Start ADB and connect ==="
           adb kill-server >/dev/null 2>&1 || true
-          adb start-server
+          adb start-server </dev/null
           adb connect 127.0.0.1:5555 || true
           BOOTED=false
           for attempt in $(seq 1 30); do
