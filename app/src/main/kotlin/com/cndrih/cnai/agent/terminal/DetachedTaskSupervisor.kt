@@ -305,7 +305,7 @@ internal class DetachedTaskSupervisor(
     }
 
     private fun commandPayload(command: String, exitPath: String): String {
-        val payload = "$command\neta_command_status=${'$'}?\nwait\nexit ${'$'}cn_command_status"
+        val payload = "$command\ncn_command_status=${'$'}?\nwait\nexit ${'$'}cn_command_status"
         // 命令自身可调用 exit；在子壳执行后由宿主壳原子记录退出码，App 重启后仍可确认结果。
         return "{ sh -c ${shellQuote(payload)}; cn_status=$?; " +
             "printf '%s\\n' \"${'$'}cn_status\" > ${shellQuote("$exitPath.tmp")} && " +
