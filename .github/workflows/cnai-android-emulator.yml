@@ -133,6 +133,9 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2.38.0
         env:
           CNAI_NVIDIA_KEY: ${{ secrets.CNAI_NVIDIA_KEY }}
+          # GitHub-hosted Linux VMs do not expose KVM. Android Emulator 37
+          # requires this explicit opt-in before it will use TCG software CPU emulation.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
@@ -145,7 +148,8 @@ jobs:
           # before the emulator registers with ADB. Keep the guest partition at 6G.
           disk-size: 6G
           avd-name: cnai-e2e-api35
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 1200
+          disable-linux-hw-accel: true
           emulator-options: >-
             -no-window
             -gpu swiftshader_indirect
