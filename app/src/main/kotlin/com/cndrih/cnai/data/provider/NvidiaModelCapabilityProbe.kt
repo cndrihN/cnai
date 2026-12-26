@@ -287,7 +287,7 @@ internal object NvidiaModelCapabilityProbe {
             }
             NvidiaModelCapabilityDiscovery.OPENAI_REASONING_EFFORT -> body.put("reasoning_effort", "high")
         }
-        val response = execute(client, endpoint, provider, model, body) ?: return null
+        val response = execute(client, endpoint, provider, model, body)
         if (!response.successful) return null
         val message = response.message ?: return null
         for (field in Model.KNOWN_REASONING_FIELDS) {
