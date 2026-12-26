@@ -221,8 +221,13 @@ internal class DetachedTaskSupervisor(
             else -> daemonDir
         }
         val logPath = "$wireDir/$id.log"
-        val script = "mkdir -p ${shellQuote(wireDir)} && { cd ${shellQuote(cwd)} && " +
-            commandPayload(command, "$wireDir/$id.exit") + "; } > ${shellQuote(logPath)} 2>&1"
+        val exitPath = "$wireDir/$id.exit"
+        val exitTemp = "$exitPath.tmp"
+        val script = "mkdir -p ${shellQuote(wireDir)} && { " +
+            "if cd ${shellQuote(cwd)}; then ${commandPayload(command, exitPath)}; " +
+            "else cn_status=\$?; printf '%s\\n' \"\$cn_status\" > ${shellQuote(exitTemp)} && " +
+            "mv ${shellQuote(exitTemp)} ${shellQuote(exitPath)}; exit \"\$cn_status\"; fi; " +
+            "} > ${shellQuote(logPath)} 2>&1"
         val process = oneShotSupervisor.startShellProcess(identity, script, true, environment,
             linuxRootfsPath = rootfsPath(environment), linuxSharedMounts = linuxSharedMountsProvider())
             ?: return DaemonStartResult.Failed("PROCESS_START_FAILED", "无法启动后台命令")
