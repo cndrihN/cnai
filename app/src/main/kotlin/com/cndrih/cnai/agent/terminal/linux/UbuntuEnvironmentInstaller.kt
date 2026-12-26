@@ -352,7 +352,7 @@ internal class UbuntuEnvironmentInstaller(
             unset SESSION_MANAGER
             unset DBUS_SESSION_BUS_ADDRESS
             exec dbus-launch --exit-with-session startxfce4 >>/root/.config/tigervnc/xfce.log 2>&1
-        """.trimIndent() + "\\n"
+        """.trimIndent() + "\n"
         listOf(
             File(configDir, "xstartup"),
             File(legacyDir, "xstartup"),
