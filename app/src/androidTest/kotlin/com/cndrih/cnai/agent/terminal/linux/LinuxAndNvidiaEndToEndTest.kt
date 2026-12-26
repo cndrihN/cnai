@@ -14,6 +14,8 @@ import com.cndrih.cnai.agent.terminal.terminalEnvironment
 import com.cndrih.cnai.agent.tool.AgentToolCapabilities
 import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ModelSource
+import com.cndrih.cnai.data.model.ModelReasoningCapabilities
+import com.cndrih.cnai.data.model.ReasoningEffort
 import com.cndrih.cnai.data.model.OpenAiCompatibleProviderSetting
 import com.cndrih.cnai.data.model.ProviderSourceTypes
 import com.cndrih.cnai.data.model.ProviderTypes
@@ -350,8 +352,31 @@ class LinuxAndNvidiaEndToEndTest {
                 toolCapable.joinToString { it.model.modelId },
         )
 
-        fun nvidiaTerminalConfig(model: Model): AgentModelClient.ModelConfig =
-            AgentModelClient.ModelConfig(
+        fun nvidiaTerminalConfig(model: Model): AgentModelClient.ModelConfig {
+            val normalizedId = model.modelId.lowercase()
+            // NVIDIA documents this request-level control for Nemotron 3.5 Lightning
+            // and Qwen4. Both default to hidden reasoning, which can consume the entire
+            // tool-call completion budget before a function call is emitted.
+            val supportsThinkingToggle = normalizedId in setOf(
+                "nvidia/nemotron-3.5-lightning-30b-a3b",
+                "qwen/qwen4-35b-a3b",
+            )
+            val reasoningRequestFormat = if (supportsThinkingToggle) {
+                NvidiaModelCapabilityDiscovery.NVIDIA_CHAT_TEMPLATE_THINKING
+            } else {
+                model.reasoningRequestFormat
+            }
+            val disableThinking = supportsThinkingToggle
+            val extraBody = if (normalizedId == "nvidia/nemotron-3.5-lightning-30b-a3b") {
+                // NVIDIA recommends force_nonempty_content for coding-agent tool turns.
+                JSONObject().put(
+                    "chat_template_kwargs",
+                    JSONObject().put("force_nonempty_content", true),
+                ).toString()
+            } else {
+                ""
+            }
+            return AgentModelClient.ModelConfig(
                 providerId = provider.id,
                 providerName = provider.name,
                 providerType = ProviderTypes.OPENAI_COMPATIBLE,
@@ -361,11 +386,19 @@ class LinuxAndNvidiaEndToEndTest {
                 model = model.modelId,
                 modelDisplayName = model.displayName,
                 supportsToolCalling = true,
-                // Keep the completion budget large enough for one terminal call and a
-                // short final answer. Do not force tool_choice here: this config is reused
-                // on every agent round, and forcing "terminal" would prevent the model from
-                // returning its final text after the tool result.
-                maxOutputTokens = 2_048,
+                // NVIDIA's API documents up to 32K for Nemotron 3.5 Lightning. Thinking
+                // is disabled for these tool-first E2E calls so useful function output gets
+                // the completion budget, rather than a hidden reasoning trace.
+                maxOutputTokens = 8_192,
+                reasoningRequestFormat = reasoningRequestFormat,
+                reasoningCapabilities = if (disableThinking) {
+                    ModelReasoningCapabilities(defaultEnabled = true, canDisable = true)
+                } else {
+                    model.effectiveReasoningCapabilities
+                },
+                reasoningEffort = if (disableThinking) ReasoningEffort.OFF else ReasoningEffort.DEFAULT,
+                thinkingEnabled = !disableThinking,
+                extraBodyJson = extraBody,
                 systemPrompt = "You are an Android/Linux development assistant. Use available tools when asked.",
                 terminalTools = true,
                 browserTools = false,
@@ -375,6 +408,7 @@ class LinuxAndNvidiaEndToEndTest {
                 autoCompactionEnabled = false,
                 subagentTools = false,
             )
+        }
 
         // Prefer general chat models for the multi-turn tool round-trip. Reasoning-only
         // variants can spend the whole completion budget on hidden reasoning after the
@@ -538,15 +572,18 @@ class LinuxAndNvidiaEndToEndTest {
                 "sh", "bash", "tar", "grep", "git", "curl", "jq", "ssh", "scp",
                 "find", "file", "sed", "gawk", "ps", "gzip", "unzip", "xz", "zip", "openssl",
             )
-            val binaryChecks = requiredBinaries.joinToString("; ") { binary ->
-                "command -v $binary >/dev/null 2>&1 || { echo TOOL_MISSING:$binary; exit 127; }; " +
-                    "printf 'TOOL_OK:$binary\\n'"
-            }
+            // A compact loop avoids forcing the model to emit a long repeated command string.
+            // The command still verifies every required binary and fails on the first missing tool.
+            val binaryList = requiredBinaries.joinToString(" ")
+            val verificationCommand =
+                "printf '%s\\n' '$marker'; for tool in $binaryList; do " +
+                    "if command -v \\"\\$tool\\" >/dev/null 2>&1; then " +
+                    "printf 'TOOL_OK:%s\\n' \\"\\$tool\\"; " +
+                    "else printf 'TOOL_MISSING:%s\\n' \\"\\$tool\\"; exit 127; fi; done"
             val prompt =
-                "Call terminal exactly once with action=exec and environment=linux. The command must print '$marker' " +
-                    "and then run these checks: $binaryChecks. After the terminal result is returned, reply only DONE. " +
-                    "Do not call another tool."
-            Log.i(TAG, "NVIDIA live tool E2E starting model=${selectedDemoModel.modelId} linux=${distribution.wireName}")
+                "Call terminal once with action=exec, environment=linux, and command exactly: " +
+                    "$verificationCommand. After the command result, reply only DONE. Do not call another tool."
+            Log.i(TAG, "NVIDIA live tool E2E starting model=${selectedDemoModel.modelId} linux=${distribution.wireName} thinking=${config.effectiveReasoningEffort} maxOutput=${config.maxOutputTokens}")
             val response = try {
                 AgentModelClient.complete(
                     config = config,
