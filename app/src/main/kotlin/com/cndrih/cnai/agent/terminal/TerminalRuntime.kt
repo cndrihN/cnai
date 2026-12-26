@@ -2,6 +2,7 @@ package com.cndrih.cnai.agent.terminal
 
 import android.content.Context
 import com.cndrih.cnai.core.AndroidAgentLogger
+import com.cndrih.cnai.core.CnNamingCompatibility
 import com.cndrih.cnai.agent.device.RootAccess
 import com.cndrih.cnai.agent.runtime.AgentExecutionService
 import java.io.File
@@ -15,6 +16,7 @@ internal enum class LinuxExecutionBackend(val wireName: String) {
 /** App 进程的终端运行条件；读取能力不会触发 su 授权。 */
 internal object TerminalRuntime {
     const val ROOT_WORKSPACE_PATH = "/data/local/tmp/cn"
+    val legacyRootWorkspacePath: String get() = CnNamingCompatibility.legacyRootWorkspacePath
     const val LINUX_WORKSPACE_PATH = "/workspace"
 
     @Volatile private var appContext: Context? = null
