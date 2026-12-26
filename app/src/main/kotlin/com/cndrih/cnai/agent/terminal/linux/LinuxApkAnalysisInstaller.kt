@@ -2,6 +2,7 @@ package com.cndrih.cnai.agent.terminal.linux
 
 import android.content.Context
 import com.cndrih.cnai.core.AndroidAgentLogger
+import com.cndrih.cnai.core.CnNamingCompatibility
 import com.cndrih.cnai.core.safeLogType
 import java.io.File
 import java.util.zip.ZipInputStream
@@ -43,6 +44,7 @@ internal sealed interface ApkAnalysisInstallResult {
 }
 
 internal fun linuxApkAnalysisReady(rootfs: File): Boolean {
+    CnNamingCompatibility.migrateLinuxRootfs(rootfs)
     val marker = File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER)
     if (!marker.isFile) return false
     return marker.useLines { lines ->
