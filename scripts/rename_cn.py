@@ -110,6 +110,15 @@ def transform_archive(data: bytes, archive_name: str) -> tuple[bytes, bool]:
                 member.name = new_name
                 member.linkname = new_link
 
+            # PAX extended headers override TarInfo.name/linkname when the archive is read.
+            # Keep their path metadata synchronized with the rewritten member fields.
+            if member.pax_headers:
+                member.pax_headers = dict(member.pax_headers)
+                if "path" in member.pax_headers:
+                    member.pax_headers["path"] = new_name
+                if "linkpath" in member.pax_headers:
+                    member.pax_headers["linkpath"] = new_link
+
             payload: bytes | None = None
             if original.isfile():
                 stream = source.extractfile(original)
@@ -295,6 +304,12 @@ def audit_archive(path: Path, data: bytes, errors: list[str]) -> None:
         for member in archive.getmembers():
             if contains_legacy_token(member.name) or contains_legacy_token(member.linkname or ""):
                 errors.append(f"{path.relative_to(ROOT)}: legacy token in archive path {member.name}")
+            for header_name in ("path", "linkpath"):
+                header_value = member.pax_headers.get(header_name, "")
+                if contains_legacy_token(header_value):
+                    errors.append(
+                        f"{path.relative_to(ROOT)}: legacy token in PAX {header_name} for {member.name}"
+                    )
             if member.isfile():
                 stream = archive.extractfile(member)
                 payload = stream.read() if stream is not None else b""
