@@ -128,7 +128,9 @@ jobs:
           echo "=== Preserve current failed container and reuse existing data ==="
           if sudo docker inspect cnai-redroid-e2e >/dev/null 2>&1; then
             sudo docker stop cnai-redroid-e2e || true
-            sudo docker rename cnai-redroid-e2e cnai-redroid-e2e-static-preinit-previous
+            BACKUP_NAME="cnai-redroid-e2e-backup-$(date +%s)"
+            sudo docker rename cnai-redroid-e2e "$BACKUP_NAME"
+            echo "Preserved previous container as $BACKUP_NAME"
           fi
 
           echo "=== Start ReDroid with pre-init wrapper ==="
