@@ -73,12 +73,9 @@ jobs:
           exec > >(tee "$REPORT/static-preinit.log") 2>&1
 
           echo "=== Verify BinderFS host devices ==="
-          mountpoint -q /dev/binderfs
-          findmnt -T /dev/binderfs
-          for node in binder hwbinder vndbinder; do
-            test -c "/dev/binderfs/$node"
-            ls -l "/dev/binderfs/$node"
-          done
+          cat /sys/module/binder_linux/parameters/devices 2>&1 | tee "$REPORT/binder-module-devices.txt"
+          grep -q 'binder,hwbinder,vndbinder' "$REPORT/binder-module-devices.txt"
+          test -c /dev/ashmem
 
           echo "=== Install a static ARM64 BusyBox helper on Oracle ==="
           if ! command -v busybox >/dev/null 2>&1 || readelf -l "$(command -v busybox)" 2>/dev/null | grep -q 'Requesting program interpreter'; then
@@ -112,6 +109,9 @@ jobs:
           #!/busybox sh
           set -eu
           mkdir -p /dev/binderfs
+          mkdir -p /dev/binderfs
+          mount -t binder binder /dev/binderfs
+          ls -l /dev/binderfs
           ln -sfn /dev/binderfs/binder /dev/binder
           ln -sfn /dev/binderfs/hwbinder /dev/hwbinder
           ln -sfn /dev/binderfs/vndbinder /dev/vndbinder
@@ -135,7 +135,6 @@ jobs:
 
           echo "=== Start ReDroid with pre-init wrapper ==="
           sudo docker run -d --name cnai-redroid-e2e --restart unless-stopped --privileged \
-            --mount type=bind,source=/dev/binderfs,target=/dev/binderfs,bind-propagation=rshared \
             --mount type=bind,source="$BASE/busybox-static",target=/busybox,readonly \
             --mount type=bind,source="$BASE/preinit.sh",target=/cnai-preinit.sh,readonly \
             --device=/dev/ashmem:/dev/ashmem:rwm \
