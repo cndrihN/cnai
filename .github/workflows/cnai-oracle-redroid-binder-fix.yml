@@ -90,7 +90,7 @@ jobs:
             # Redroid creates binderfs nodes as root:0600 during its own init.
             # Reapply Android's expected 0666 device access after every container start.
             sudo docker exec -u 0 cnai-redroid-e2e sh -c \
-              'chmod 666 /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder /dev/binderfs/binder-control 2>/dev/null || true' \
+              'chmod 666 /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder /dev/binderfs/binder-control 2>/dev/null || true; ln -sfn /dev/binderfs/binder /dev/binder; ln -sfn /dev/binderfs/hwbinder /dev/hwbinder; ln -sfn /dev/binderfs/vndbinder /dev/vndbinder' \
               >/dev/null 2>&1 || true
             for node in binder hwbinder vndbinder binder-control; do
               [ ! -e "/dev/binderfs/$node" ] || sudo chmod 666 "/dev/binderfs/$node" 2>/dev/null || true
