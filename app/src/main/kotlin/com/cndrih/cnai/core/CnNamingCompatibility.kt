@@ -18,6 +18,7 @@ internal object CnNamingCompatibility {
     val legacyDatabaseName: String get() = previousName + ".db"
     val legacyBackupFormat: String get() = previousName + "-backup"
     val legacyEnvironmentReadyMarker: String get() = "." + previousName + "-environment-ready"
+    val legacyCnEnvironmentReadyMarker: String get() = ".cn-environment-ready"
     val legacyRootWorkspacePath: String get() = "/data/local/tmp/" + previousName
     val legacyVoiceHandoffSource: String get() = previousName + "_voice"
 
@@ -67,9 +68,11 @@ internal object CnNamingCompatibility {
     fun migrateLinuxRootfs(rootfs: File) {
         if (!rootfs.isDirectory) return
 
-        val previousMarker = File(rootfs, legacyEnvironmentReadyMarker)
         val currentMarker = File(rootfs, ".cnai-environment-ready")
-        if (previousMarker.isFile && !currentMarker.exists()) previousMarker.renameTo(currentMarker)
+        listOf(legacyEnvironmentReadyMarker, legacyCnEnvironmentReadyMarker).forEach { markerName ->
+            val previousMarker = File(rootfs, markerName)
+            if (previousMarker.isFile && !currentMarker.exists()) previousMarker.renameTo(currentMarker)
+        }
 
         val previousProfile = File(rootfs, "opt/" + previousName + "/apk-analysis")
         val currentProfile = File(rootfs, "opt/cn/apk-analysis")
