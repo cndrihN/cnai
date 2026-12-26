@@ -95,9 +95,21 @@ jobs:
                   print(f"HOST_OPEN_FAILED {path} errno={exc.errno} name={errno.errorcode.get(exc.errno)} error={exc}")
           PY
           ls -l /dev/binderfs /dev/ashmem 2>/dev/null || true
+          echo "=== Original ReDroid image entrypoint and command ==="
+          sudo docker image inspect abing7k/redroid:a11_magisk_arm --format 'Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}} WorkingDir={{.Config.WorkingDir}} User={{.Config.User}} Env={{json .Config.Env}}' 2>&1 || true
+          echo "=== Actual container process entrypoint and command ==="
+          sudo docker inspect cnai-redroid-e2e --format 'Path={{.Path}} Args={{json .Args}} State={{json .State}} Mounts={{json .Mounts}} Restart={{.HostConfig.RestartPolicy.Name}} Ports={{json .NetworkSettings.Ports}} SecurityOpt={{json .HostConfig.SecurityOpt}} Devices={{json .HostConfig.Devices}}' 2>&1 || true
           echo "=== Docker container state ==="
           sudo docker ps -a --no-trunc
           sudo docker inspect cnai-redroid-e2e --format 'State={{json .State}} Restart={{.HostConfig.RestartPolicy.Name}} Ports={{json .NetworkSettings.Ports}} SecurityOpt={{json .HostConfig.SecurityOpt}} Devices={{json .HostConfig.Devices}}' 2>&1 || true
+          echo "=== Rootfs bootstrap files in image ==="
+          TEMP_INSPECT="$(sudo docker create abing7k/redroid:a11_magisk_arm)"
+          for p in /init /init.rc /vendor/etc/init/hw/init.redroid.rc /vendor/bin/binder_alloc /vendor/bin/hwservicemanager /system/bin/servicemanager; do
+            if sudo docker cp "$TEMP_INSPECT:$p" "$REPORT/$(printf '%s' "$p" | tr '/' '_')" >/dev/null 2>&1; then
+              echo "IMAGE_FILE_PRESENT $p"
+            fi
+          done
+          sudo docker rm "$TEMP_INSPECT" >/dev/null
           echo "=== Host Binder device security context ==="
           for p in /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder /dev/ashmem; do
             ls -lZ "$p" 2>&1 || ls -l "$p" 2>&1 || true
