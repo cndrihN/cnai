@@ -171,6 +171,10 @@ jobs:
             fi
             sleep 2
           done
+          # Stop any pre-existing runner-local emulator; this workflow must test Oracle only.
+          adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
+          adb disconnect >/dev/null 2>&1 || true
+          adb kill-server >/dev/null 2>&1 || true
           adb start-server </dev/null
           adb connect 127.0.0.1:5555
           adb -s 127.0.0.1:5555 wait-for-device
@@ -179,6 +183,14 @@ jobs:
             sleep 3
           done
           [[ "$(adb -s 127.0.0.1:5555 shell getprop sys.boot_completed | tr -d '\r')" == "1" ]]
+          adb devices -l | tee "$RUNNER_TEMP/cnai-oracle/adb-devices.txt"
+          CONNECTED_DEVICES="$(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')"
+          if [[ "$CONNECTED_DEVICES" != "127.0.0.1:5555" ]]; then
+            echo "Expected exactly one connected device (Oracle Redroid), found:"
+            printf '%s\n' "$CONNECTED_DEVICES"
+            exit 1
+          fi
+          echo "ANDROID_SERIAL=127.0.0.1:5555" >> "$GITHUB_ENV"
           ANDROID_SDK="$(adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk | tr -d '\r')"
           ANDROID_ABI="$(adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi | tr -d '\r')"
           echo "Redroid Android SDK=$ANDROID_SDK ABI=$ANDROID_ABI"
@@ -195,9 +207,12 @@ jobs:
       - name: Run CNAI instrumentation tests on Oracle Redroid
         env:
           CNAI_NVIDIA_KEY: ${{ secrets.CNAI_NVIDIA_KEY }}
+          ANDROID_SERIAL: 127.0.0.1:5555
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --no-configuration-cache :app:connectedDebugAndroidTest
+          echo "Instrumentation device: $ANDROID_SERIAL"
+          adb devices -l
+          ./gradlew --no-daemon --no-configuration-cache --max-workers=1 :app:connectedDebugAndroidTest
 
       - name: Collect Redroid screenshot, Android logs and container diagnostics
         if: always()
@@ -213,8 +228,10 @@ jobs:
             adb -s 127.0.0.1:5555 shell input keyevent 3 || true
             sleep 2
             adb -s 127.0.0.1:5555 exec-out screencap -p > "$RUNNER_TEMP/cnai-oracle-results/redroid-final.png" || true
-            adb -s 127.0.0.1:5555 logcat -d -v threadtime > "$RUNNER_TEMP/cnai-oracle-results/android-logcat.txt" || true
+            adb -s 127.0.0.1:5555 logcat -b all -d -v threadtime > "$RUNNER_TEMP/cnai-oracle-results/android-logcat-all.txt" || true
+            adb -s 127.0.0.1:5555 logcat -b events -d -v threadtime > "$RUNNER_TEMP/cnai-oracle-results/android-events-logcat.txt" || true
             adb -s 127.0.0.1:5555 shell dumpsys activity activities > "$RUNNER_TEMP/cnai-oracle-results/android-activities.txt" || true
+            adb -s 127.0.0.1:5555 shell dumpsys meminfo > "$RUNNER_TEMP/cnai-oracle-results/android-meminfo.txt" || true
           fi
           ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
             -o BatchMode=yes -o ConnectTimeout=10 \
@@ -226,8 +243,8 @@ jobs:
             -o BatchMode=yes -o ConnectTimeout=10 \
             -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
             "$ORACLE_USERNAME@$ORACLE_IP" \
-            "df -hT /; sudo docker system df; sudo docker ps --filter name=cnai-redroid-e2e" \
-            > "$RUNNER_TEMP/cnai-oracle-results/oracle-resource-summary.txt" || true
+            "echo '=== Host memory ==='; free -h; echo '=== Container stats ==='; sudo docker stats --no-stream cnai-redroid-e2e; echo '=== Container memory config ==='; sudo docker inspect cnai-redroid-e2e --format 'Memory={{.HostConfig.Memory}} MemorySwap={{.HostConfig.MemorySwap}} PidsLimit={{.HostConfig.PidsLimit}} State={{json .State}}'; echo '=== Kernel OOM records ==='; sudo dmesg -T | grep -Ei 'oom|out of memory|killed process|memory cgroup|binder' | tail -200 || true; echo '=== Host resource summary ==='; df -hT /; sudo docker system df; sudo docker ps --filter name=cnai-redroid-e2e" \
+            > "$RUNNER_TEMP/cnai-oracle-results/oracle-resource-summary.txt" 2>&1 || true
 
       - name: Upload CNAI instrumentation XML/HTML, screenshot and logs
         if: always()
