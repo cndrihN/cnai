@@ -125,6 +125,18 @@ jobs:
           adb devices -l 2>&1 || true
           timeout 5s adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>&1 || true
           timeout 5s adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk 2>&1 || true
+          echo "=== Android and Magisk status ==="
+          if timeout 5s adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then
+            timeout 5s adb -s 127.0.0.1:5555 shell getprop ro.build.version.release | tee "$REPORT/android-release.txt" || true
+            timeout 5s adb -s 127.0.0.1:5555 shell getprop ro.product.cpu.abi | tee "$REPORT/android-abi.txt" || true
+            timeout 8s adb -s 127.0.0.1:5555 shell 'magisk -v; su -c id' 2>&1 | tee "$REPORT/magisk-root.txt" || true
+            adb -s 127.0.0.1:5555 shell input keyevent 3 || true
+            sleep 2
+            adb -s 127.0.0.1:5555 exec-out screencap -p > "$REPORT/redroid-home.png" || true
+            adb -s 127.0.0.1:5555 logcat -d -v threadtime > "$REPORT/android-logcat.txt" || true
+          else
+            echo "Android has not completed boot; no screenshot or Magisk test yet."
+          fi
           echo "=== End diagnostics ==="
           REMOTE
           ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
