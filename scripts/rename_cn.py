@@ -27,21 +27,29 @@ RULES = (
     (re.compile(rf"(?<=[a-z0-9]){TITLE}(?=[A-Z0-9_]|$)"), "Cn"),
     (re.compile(rf"(?<=[a-z0-9]){UPPER}(?=[A-Z0-9_]|$)"), "CN"),
 )
+# Kotlin source may contain the literal two-character escape sequence \\n before an identifier.
+ESCAPED_NEWLINE_RULES = (
+    (re.compile(rf"(?<=\\\\n){UPPER}(?=$|[^a-z])"), "CN"),
+    (re.compile(rf"(?<=\\\\n){TITLE}(?=$|[^a-z])"), "Cn"),
+    (re.compile(rf"(?<=\\\\n){LOWER}(?=$|[^a-z])"), "cn"),
+)
 LIB_PREFIX_PATTERN = re.compile(rf"(?<![A-Za-z0-9]){re.escape(LIB_PREFIX)}(?=_)")
+ESCAPED_LIB_PREFIX_PATTERN = re.compile(rf"(?<=\\\\n){re.escape(LIB_PREFIX)}(?=_)")
 ELF_MAGIC = b"\x7fELF"
 
 
 def transform_text(value: str) -> str:
     value = LIB_PREFIX_PATTERN.sub(NEW_LIB_PREFIX, value)
-    for pattern, replacement in RULES:
+    value = ESCAPED_LIB_PREFIX_PATTERN.sub(NEW_LIB_PREFIX, value)
+    for pattern, replacement in (*RULES, *ESCAPED_NEWLINE_RULES):
         value = pattern.sub(replacement, value)
     return value
 
 
 def contains_legacy_token(value: str) -> bool:
-    if LIB_PREFIX_PATTERN.search(value):
+    if LIB_PREFIX_PATTERN.search(value) or ESCAPED_LIB_PREFIX_PATTERN.search(value):
         return True
-    return any(pattern.search(value) for pattern, _ in RULES)
+    return any(pattern.search(value) for pattern, _ in (*RULES, *ESCAPED_NEWLINE_RULES))
 
 
 def transform_elf(data: bytes) -> bytes:
@@ -58,7 +66,7 @@ def transform_elf(data: bytes) -> bytes:
         lambda match: new_prefix + (b"\x00" * (len(match.group(0)) - len(new_prefix))),
         data,
     )
-    for pattern, replacement_text in RULES:
+    for pattern, replacement_text in (*RULES, *ESCAPED_NEWLINE_RULES):
         byte_pattern = re.compile(pattern.pattern.encode("ascii"))
         replacement = replacement_text.encode("ascii")
         data = byte_pattern.sub(
@@ -72,7 +80,7 @@ def has_legacy_bytes(data: bytes) -> bool:
     old_prefix = LIB_PREFIX.encode("ascii")
     if re.search(rb"(?<![A-Za-z0-9])" + re.escape(old_prefix) + rb"(?=_)", data):
         return True
-    for pattern, _ in RULES:
+    for pattern, _ in (*RULES, *ESCAPED_NEWLINE_RULES):
         if re.search(pattern.pattern.encode("ascii"), data):
             return True
     return False
