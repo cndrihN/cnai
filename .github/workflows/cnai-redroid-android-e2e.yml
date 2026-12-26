@@ -214,7 +214,7 @@ jobs:
           set -euo pipefail
           echo "Instrumentation device: $ANDROID_SERIAL"
           adb devices -l
-          ./gradlew --no-daemon --no-configuration-cache --max-workers=1 :app:connectedDebugAndroidTest
+          bash scripts/gradle-retry.sh ./gradlew --no-daemon --no-configuration-cache --max-workers=1 :app:connectedDebugAndroidTest
 
       - name: Collect Redroid screenshot, Android logs and container diagnostics
         if: always()
