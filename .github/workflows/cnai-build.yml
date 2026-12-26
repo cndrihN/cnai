@@ -59,7 +59,31 @@ jobs:
 
       - name: Install Android SDK 37.2
         if: steps.prepare.outputs.skip_build != 'true'
-        run: sdkmanager --channel=3 "platforms;android-37.2"
+        run: sdkmanager --channel=3 "platforms;android-37.2" "ndk;30.0.16248370"
+
+      - name: Apply and verify global CN naming migration
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR"
+          python3 scripts/rename_cn.py --apply
+          git add -A
+          python3 scripts/rename_cn.py --verify
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git commit -m "Rename remaining project identifiers to CN"
+            git push origin HEAD:main
+          fi
+
+      - name: Verify CN naming migration on pull requests
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR"
+          python3 scripts/rename_cn.py --apply
+          git add -A
+          python3 scripts/rename_cn.py --verify
 
       - name: Restore cached Ubuntu ARM64 desktop rootfs
         if: steps.prepare.outputs.skip_build != 'true'
