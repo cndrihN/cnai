@@ -4,6 +4,7 @@ import com.cndrih.cnai.core.logFailure
 
 import com.cndrih.cnai.core.AgentLogger
 import com.cndrih.cnai.core.CnNamingCompatibility
+import com.cndrih.cnai.core.CnNamingCompatibility
 
 import android.content.Context
 import java.io.File
@@ -369,7 +370,10 @@ internal class DetachedTaskSupervisor(
             "if [ -d /proc ]; then " +
                 "[ -d /proc/\$1 ] && [ -r /proc/\$1/environ ] || return 1; " +
                 "tr '\\000' '\\n' < /proc/\$1/environ 2>/dev/null | grep -Fqx \"\$2\" && return 0; " +
-                "cn_legacy_owner=${shellQuote(CnNamingCompatibility.legacyProcessOwnerEnv)}=\${'
+                "cn_legacy_owner=${shellQuote(CnNamingCompatibility.legacyProcessOwnerEnv)}=${'$'}{2#*=}; " +
+                "tr '\\000' '\\n' < /proc/\$1/environ 2>/dev/null | grep -Fqx \"\$cn_legacy_owner\"; " +
+            "else kill -0 \"\$1\" 2>/dev/null; fi; " +
+            "}"
 
     private fun ownerProof(task: DetachedTask): String = "$CN_PROCESS_OWNER_ENV=${task.token}"
 
