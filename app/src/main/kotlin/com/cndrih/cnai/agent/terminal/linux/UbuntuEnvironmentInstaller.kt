@@ -95,8 +95,8 @@ internal class UbuntuEnvironmentInstaller(
     ): Boolean = installMutex.withLockIo {
         installationError = null
         if (status().baseReady) return@withLockIo true
-        if (!Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
-            installationError = "Ubuntu 26.04.1 requires a 64-bit ARM (arm64-v8a) Android device."
+        if (!supportsArm64Rootfs(Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT)) {
+            installationError = "Ubuntu 26.04.1 requires ARM64 execution support. Android 15/API 35 x86_64 emulators with ARM64 ABI translation are supported."
             return@withLockIo false
         }
         if (!ProotCommandBuilder.available()) {
@@ -388,6 +388,10 @@ internal class UbuntuEnvironmentInstaller(
         esac
     """.trimIndent().replace('§', 36.toChar()) + "\n"
     companion object {
+        internal fun supportsArm64Rootfs(supportedAbis: List<String>, apiLevel: Int): Boolean =
+            "arm64-v8a" in supportedAbis ||
+                (apiLevel >= 35 && "x86_64" in supportedAbis)
+
         internal fun statusForEmbeddedBundle(baseReady: Boolean): UbuntuEnvironmentStatus =
             UbuntuEnvironmentStatus(
                 baseReady = baseReady,
