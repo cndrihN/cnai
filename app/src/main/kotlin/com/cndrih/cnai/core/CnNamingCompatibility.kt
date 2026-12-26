@@ -23,19 +23,18 @@ internal object CnNamingCompatibility {
 
     fun rewriteLegacyIdentifiers(value: String): String {
         var result = value
+        val escapedNewline = "\\" + "n"
         val variants = listOf(previousUpper to "CN", previousTitle to "Cn", previousName to "cn")
         for ((oldName, newName) in variants) {
             val normal = Regex("(?<![A-Za-z0-9])" + Regex.escape(oldName) + "(?=$|[^a-z])")
-            val escapedNewline = Regex("(?<=\\\\n)" + Regex.escape(oldName) + "(?=$|[^a-z])")
             result = normal.replace(result, newName)
-            result = escapedNewline.replace(result, newName)
+            result = result.replace(escapedNewline + oldName, escapedNewline + newName)
         }
         val oldLibrary = "lib" + previousName
         val newLibrary = "libcn"
         val libraryPattern = Regex("(?<![A-Za-z0-9])" + Regex.escape(oldLibrary) + "(?=_)")
-        val escapedLibraryPattern = Regex("(?<=\\\\n)" + Regex.escape(oldLibrary) + "(?=_)")
         result = libraryPattern.replace(result, newLibrary)
-        result = escapedLibraryPattern.replace(result, newLibrary)
+        result = result.replace(escapedNewline + oldLibrary, escapedNewline + newLibrary)
         return result
     }
 
