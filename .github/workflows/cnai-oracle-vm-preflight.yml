@@ -97,9 +97,24 @@ jobs:
           df -i
           if command -v lsblk >/dev/null 2>&1; then lsblk -e7 -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS; fi
           echo "=== Virtualization and KVM ==="
-          for f in /dev/kvm /dev/vhost-net; do
-            if [ -e "$f" ]; then ls -l "$f"; else echo "$f: unavailable"; fi
+          for f in /dev/kvm /dev/vhost-net /dev/binder /dev/hwbinder /dev/vndbinder /dev/binderfs /dev/ashmem; do
+            if [ -e "$f" ]; then ls -ld "$f"; else echo "$f: unavailable"; fi
           done
+          echo "=== ReDroid kernel feature availability (read-only) ==="
+          grep -Ei 'binder|ashmem' /proc/filesystems /proc/modules 2>/dev/null || true
+          find /dev -maxdepth 3 \( -iname '*binder*' -o -iname '*ashmem*' \) -print 2>/dev/null | head -50 || true
+          CONFIG="/boot/config-$(uname -r)"
+          if [ -r "$CONFIG" ]; then grep -E 'CONFIG_ANDROID_BINDER|CONFIG_ASHMEM|CONFIG_ANDROID_BINDERFS' "$CONFIG" || true; fi
+          if [ -r /proc/config.gz ] && command -v zcat >/dev/null 2>&1; then
+            zcat /proc/config.gz 2>/dev/null | grep -E 'CONFIG_ANDROID_BINDER|CONFIG_ASHMEM|CONFIG_ANDROID_BINDERFS' || true
+          fi
+          for module in binder_linux ashmem_linux; do
+            if command -v modinfo >/dev/null 2>&1; then modinfo "$module" 2>/dev/null | head -8 || true; fi
+            if command -v modprobe >/dev/null 2>&1; then modprobe -n "$module" 2>&1 || true; fi
+          done
+          echo "=== PID and cgroup settings ==="
+          sysctl kernel.pid_max 2>/dev/null || true
+          findmnt -T /sys/fs/cgroup 2>/dev/null || true
           if command -v systemd-detect-virt >/dev/null 2>&1; then systemd-detect-virt || true; fi
           echo "=== Privilege and system services ==="
           id
@@ -119,7 +134,8 @@ jobs:
           for p in /home/*; do
             [ -d "$p" ] || continue
             printf 'HOME_DIR=%s\\n' "$p"
-            du -h -d 1 -- "$p" 2>/dev/null | sort -h | tail -25 || true
+            du -ah --max-depth=2 "$p" 2>/dev/null | sort -h | tail -30 || true
+            find "$p" -mindepth 1 -maxdepth 1 -type f -printf 'HOME_FILE_SIZE=%s NAME=%f\\n' 2>/dev/null | sort -nr | head -25 || true
             for q in "$p"/.ollama "$p"/.cache "$p"/.local/share "$p"/.config; do
               if [ -e "$q" ]; then du -sh -- "$q" 2>/dev/null || true; fi
             done
@@ -131,7 +147,8 @@ jobs:
           echo "=== Container runtime footprint ==="
           if command -v docker >/dev/null 2>&1; then
             docker ps -a --format 'table {{.Names}}\\t{{.Image}}\\t{{.Status}}' 2>&1 || true
-            docker image ls --digests --no-trunc --format 'table {{.Repository}}\\t{{.Tag}}\\t{{.ID}}\\t{{.Size}}' 2>&1 || true
+            docker image ls -a --digests --no-trunc --format 'table {{.Repository}}\\t{{.Tag}}\\t{{.ID}}\\t{{.Size}}' 2>&1 || true
+            docker info --format 'Architecture={{.Architecture}} CgroupVersion={{.CgroupVersion}} Driver={{.Driver}} RootDir={{.DockerRootDir}} SecurityOptions={{json .SecurityOptions}}' 2>&1 || true
             docker system df 2>&1 || true
           fi
           if command -v podman >/dev/null 2>&1; then podman ps -a --format 'table {{.Names}}\\t{{.Image}}\\t{{.Status}}' 2>&1 || true; fi
