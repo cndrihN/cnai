@@ -1,0 +1,172 @@
+name: CNAI - Android Emulator E2E
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/libs.versions.toml"
+      - ".github/ubuntu/**"
+      - ".github/workflows/cnai-android-emulator.yml"
+      - "scripts/validate-ubuntu-rootfs.py"
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/libs.versions.toml"
+      - ".github/ubuntu/**"
+      - ".github/workflows/cnai-android-emulator.yml"
+      - "scripts/validate-ubuntu-rootfs.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnai-android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-linux-nvidia-e2e:
+    name: ARM64 PRoot Linux and NVIDIA chat-tool E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Configure Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+
+      - name: Install Android SDK and NDK used by CNAI
+        run: sdkmanager --channel=3 "platforms;android-37.2" "ndk;30.0.16248370"
+
+      - name: Restore cached Ubuntu ARM64 desktop rootfs
+        id: ubuntu-rootfs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: app/src/ubuntu/assets/ubuntu
+          key: cnai-ubuntu-rootfs-26.04.1-${{ hashFiles('.github/ubuntu/**') }}
+
+      - name: Validate cached Ubuntu rootfs
+        id: ubuntu-rootfs-check
+        run: |
+          set -euo pipefail
+          ROOTFS_DIR="$GITHUB_WORKSPACE/app/src/ubuntu/assets/ubuntu"
+          ARCHIVE="ubuntu-26.04.1-arm64-rootfs.tar.gz"
+          CHECKSUM="$ARCHIVE.sha256"
+          if [[ -s "$ROOTFS_DIR/$ARCHIVE" && -s "$ROOTFS_DIR/$CHECKSUM" ]] && \
+             (cd "$ROOTFS_DIR" && sha256sum --status --check "$CHECKSUM"); then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+            echo "Using the verified cached Ubuntu ARM64 image."
+          else
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            rm -rf "$ROOTFS_DIR"
+            mkdir -p "$ROOTFS_DIR"
+          fi
+
+      - name: Enable ARM64 rootfs container builds
+        if: steps.ubuntu-rootfs-check.outputs.valid != 'true'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Build Ubuntu ARM64 rootfs when cache is absent
+        if: steps.ubuntu-rootfs-check.outputs.valid != 'true'
+        run: |
+          set -euo pipefail
+          docker buildx create --name cnai-ubuntu-e2e-builder --use
+          docker buildx build --platform linux/arm64 --load \
+            --tag cnai-ubuntu-rootfs:26.04.1 \
+            --file .github/ubuntu/Dockerfile .github/ubuntu
+          CONTAINER_ID="$(docker create cnai-ubuntu-rootfs:26.04.1)"
+          docker export "$CONTAINER_ID" | gzip -1 \
+            > app/src/ubuntu/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.tar.gz
+          docker rm "$CONTAINER_ID" >/dev/null
+          (cd app/src/ubuntu/assets/ubuntu && \
+            sha256sum ubuntu-26.04.1-arm64-rootfs.tar.gz \
+              > ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256)
+
+      - name: Verify Ubuntu rootfs archive and checksum
+        run: |
+          set -euo pipefail
+          cd app/src/ubuntu/assets/ubuntu
+          test -s ubuntu-26.04.1-arm64-rootfs.tar.gz
+          test -s ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256
+          sha256sum --check ubuntu-26.04.1-arm64-rootfs.tar.gz.sha256
+
+      - name: Save Ubuntu ARM64 rootfs cache
+        if: steps.ubuntu-rootfs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/src/ubuntu/assets/ubuntu
+          key: cnai-ubuntu-rootfs-26.04.1-${{ hashFiles('.github/ubuntu/**') }}
+
+      - name: Stage the same gzip-preserving Ubuntu asset used by release builds
+        run: |
+          set -euo pipefail
+          ROOTFS_DIR="$GITHUB_WORKSPACE/app/src/ubuntu/assets/ubuntu"
+          TARGET_DIR="$GITHUB_WORKSPACE/app/src/main/assets/ubuntu"
+          ARCHIVE="ubuntu-26.04.1-arm64-rootfs.tar.gz"
+          APK_ASSET="ubuntu-26.04.1-arm64-rootfs.rootfs"
+          mkdir -p "$TARGET_DIR"
+          install -m 0644 "$ROOTFS_DIR/$ARCHIVE" "$TARGET_DIR/$APK_ASSET"
+          cmp "$ROOTFS_DIR/$ARCHIVE" "$TARGET_DIR/$APK_ASSET"
+          (cd "$TARGET_DIR" && sha256sum "$APK_ASSET" > "$APK_ASSET.sha256")
+          (cd "$TARGET_DIR" && sha256sum --check "$APK_ASSET.sha256")
+          python3 scripts/validate-ubuntu-rootfs.py "$TARGET_DIR/$APK_ASSET"
+
+      # API 35 x86_64 system images provide ARM64 ABI translation, which lets this
+      # hosted x86_64 runner execute CNAI's ARM64-only APK/PRoot native payload.
+      - name: Boot Android 15 emulator and run Linux/NVIDIA instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        env:
+          CNAI_NVIDIA_KEY: ${{ secrets.CNAI_NVIDIA_KEY }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 6144M
+          heap-size: 512M
+          disk-size: 16G
+          emulator-boot-timeout: 900
+          emulator-options: >-
+            -no-window
+            -gpu swiftshader_indirect
+            -noaudio
+            -no-boot-anim
+            -camera-back none
+            -camera-front none
+            -no-snapshot-load
+            -no-snapshot-save
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            adb shell getprop ro.build.version.sdk
+            adb shell getprop ro.product.cpu.abi
+            ./gradlew --no-daemon --no-configuration-cache :app:connectedDebugAndroidTest
+
+      - name: Upload Android instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CNAI-Android-Emulator-E2E-Reports
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+          if-no-files-found: ignore
+          retention-days: 14
