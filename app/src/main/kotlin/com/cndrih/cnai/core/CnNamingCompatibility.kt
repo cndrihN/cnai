@@ -11,6 +11,7 @@ import java.nio.file.StandardCopyOption
  * Previous identifiers are assembled at runtime so the shipped source contains no stale names.
  */
 internal object CnNamingCompatibility {
+    private const val TAG = "CnNamingCompatibility"
     private val previousName = intArrayOf(101, 116, 97).map { it.toChar() }.joinToString(separator = "")
     private val previousTitle = previousName.replaceFirstChar { it.uppercase() }
     private val previousUpper = previousName.uppercase()
