@@ -82,17 +82,17 @@ jobs:
           echo "=== Container logs ==="
           sudo docker logs --tail 600 cnai-redroid-e2e 2>&1 || true
           echo "=== Devices and processes in container ==="
-          sudo docker exec cnai-redroid-e2e sh -c 'id; ls -l /dev/binder* /dev/ashmem 2>&1; ps -A | head -80' 2>&1 || true
+          timeout 5s sudo docker exec -u 0 cnai-redroid-e2e sh -c 'id; ls -l /dev/binderfs /dev/binder* /dev/ashmem 2>&1; ps -A | grep -E "servicemanager|system_server|adbd" || true' 2>&1 || true
           echo "=== Host kernel messages ==="
           sudo dmesg -T | tail -200 2>&1 || true
           echo "=== Listening ADB port ==="
           sudo ss -lntp 2>&1 | grep -E '(:5555|State)' || true
           echo "=== ADB result ==="
           adb start-server
-          adb connect 127.0.0.1:5555 2>&1 || true
+          timeout 5s adb connect 127.0.0.1:5555 2>&1 || true
           adb devices -l 2>&1 || true
-          adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>&1 || true
-          adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk 2>&1 || true
+          timeout 5s adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>&1 || true
+          timeout 5s adb -s 127.0.0.1:5555 shell getprop ro.build.version.sdk 2>&1 || true
           echo "=== End diagnostics ==="
           REMOTE
           ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
