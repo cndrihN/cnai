@@ -57,13 +57,18 @@ jobs:
           cp "$RAW" "$KEY"
           chmod 600 "$KEY"
           echo "SSH_KEY=$KEY" >> "$GITHUB_ENV"
-          echo "ORACLE_USERNAME=$ORACLE_USERNAME" >> "$GITHUB_ENV"
-          echo "ORACLE_PORT=$ORACLE_PORT" >> "$GITHUB_ENV"
-          echo "ORACLE_IP=$ORACLE_IP" >> "$GITHUB_ENV"
 
       - name: Clean requested old user payloads and unused Docker images, then install ReDroid
         shell: bash
+        env:
+          ORACLE_USERNAME: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP: ${{ secrets.CN_ORACLE_IP }}
         run: |
+          ORACLE_USERNAME="$(printf '%s' "$ORACLE_USERNAME" | tr -d '\r\n')"
+          ORACLE_PORT="$(printf '%s' "$ORACLE_PORT" | tr -d '\r\n ')"
+          ORACLE_IP="$(printf '%s' "$ORACLE_IP" | tr -d '\r\n ')"
+          [[ -n "$ORACLE_USERNAME" && -n "$ORACLE_PORT" && -n "$ORACLE_IP" ]]
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/oracle-redroid-report"
           cat > "$RUNNER_TEMP/cnai-oracle/remote-setup.sh" <<'REMOTE'
