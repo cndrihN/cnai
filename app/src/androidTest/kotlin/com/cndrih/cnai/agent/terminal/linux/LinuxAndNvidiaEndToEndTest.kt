@@ -57,25 +57,34 @@ import org.junit.runners.MethodSorters
 class LinuxAndNvidiaEndToEndTest {
     @Test
     fun test01_ubuntuEmbeddedInstallAndDesktopLaunch() {
+        Log.i(TAG, "UBUNTU_E2E_STAGE=START api=${Build.VERSION.SDK_INT} abis=${Build.SUPPORTED_ABIS.joinToString()}")
         assertTrue(
             "Ubuntu rootfs needs ARM64 execution support. API=${Build.VERSION.SDK_INT}, ABIs=${Build.SUPPORTED_ABIS.joinToString()}",
             UbuntuEnvironmentInstaller.supportsArm64Rootfs(Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT),
         )
         assertTrue("CNAI PRoot native runtime is unavailable", ProotCommandBuilder.available())
+        Log.i(TAG, "UBUNTU_E2E_STAGE=PROOT_AVAILABLE")
 
         val installer = UbuntuEnvironmentInstaller(context)
+        Log.i(TAG, "UBUNTU_E2E_STAGE=BASE_INSTALL_BEGIN")
         val installed = runBlocking(Dispatchers.IO) { installer.installBase() }
+        Log.i(TAG, "UBUNTU_E2E_STAGE=BASE_INSTALL_END installed=$installed")
         assertTrue("Embedded Ubuntu install failed: ${installer.lastErrorMessage()}", installed)
         assertTrue("Ubuntu rootfs readiness marker or guest shell is missing", installer.status().baseReady)
 
+        Log.i(TAG, "UBUNTU_E2E_STAGE=TOOLS_INSTALL_BEGIN")
         assertTrue("Ubuntu tools setup failed: ${installer.lastErrorMessage()}", runBlocking(Dispatchers.IO) {
             installer.installTools()
         })
+        Log.i(TAG, "UBUNTU_E2E_STAGE=TOOLS_INSTALL_END")
+        Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_INSTALL_BEGIN")
         assertTrue("Ubuntu desktop setup failed: ${installer.lastErrorMessage()}", runBlocking(Dispatchers.IO) {
             installer.installDesktop()
         })
+        Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_INSTALL_END")
 
         val rootfs = UbuntuEnvironmentPaths.rootfsDir(context)
+        Log.i(TAG, "UBUNTU_E2E_STAGE=SHELL_CHECK_BEGIN")
         val shellCheck = runBlocking(Dispatchers.IO) {
             InstallerShellRunner.run(
                 command = "set -eu; printf '%s\\n' CNAI_UBUNTU_PROOT_OK; command -v sh; command -v tar; command -v git; command -v curl",
@@ -86,14 +95,17 @@ class LinuxAndNvidiaEndToEndTest {
         }
         assertEquals("Ubuntu PRoot shell failed: ${shellCheck.output}", 0, shellCheck.exitCode)
         assertTrue(shellCheck.output.contains("CNAI_UBUNTU_PROOT_OK"))
+        Log.i(TAG, "UBUNTU_E2E_STAGE=SHELL_CHECK_END")
 
         try {
+            Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_LAUNCH_BEGIN")
             val launched = runBlocking(Dispatchers.IO) { UbuntuDesktopSessionManager.start(context) }
             assertTrue(
                 "Ubuntu XFCE/VNC/noVNC launch failed: ${UbuntuDesktopSessionManager.lastStartErrorMessage()}",
                 launched,
             )
             assertTrue("Desktop process exited or VNC/noVNC ports did not stay ready", UbuntuDesktopSessionManager.isRunning())
+            Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_LAUNCH_END")
         } finally {
             UbuntuDesktopSessionManager.stop()
         }
