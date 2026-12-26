@@ -4,7 +4,6 @@ import com.cndrih.cnai.core.logFailure
 
 import com.cndrih.cnai.core.AgentLogger
 import com.cndrih.cnai.core.CnNamingCompatibility
-import com.cndrih.cnai.core.CnNamingCompatibility
 
 import android.content.Context
 import java.io.File
