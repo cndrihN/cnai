@@ -56,7 +56,7 @@ jobs:
           import pathlib
           import sys
           raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-          raw = raw.strip().strip('"').replace("\\r\\n", "\\n").replace("\\n", "\\n").replace("\\r", "")
+          raw = raw.strip().strip('"').replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "")
           pathlib.Path(sys.argv[2]).write_text(raw + "\\n", encoding="utf-8")
           PY
             if ssh-keygen -y -f "$ESCAPED" >/dev/null 2>&1; then
