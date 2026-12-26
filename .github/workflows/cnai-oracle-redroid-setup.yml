@@ -103,13 +103,13 @@ jobs:
           echo "=== Home inventory before user-data cleanup ==="
           HOME_DIR="$HOME"
           du -sh "$HOME_DIR"
-          find "$HOME_DIR" -mindepth 1 -maxdepth 1 -printf '%f\\n' 2>/dev/null | sort
+          find "$HOME_DIR" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort
           echo "=== Remove old project payloads from the login home ==="
           # Keep SSH authorized_keys and the ADB host key so this VM remains manageable.
           # Remove the old XAPK, screenshots, manifests, histories, user-local tools and caches.
-          find "$HOME_DIR" -mindepth 1 -maxdepth 1 \\
-            ! -name '.ssh' ! -name '.android' \\
-            ! -name '.bashrc' ! -name '.profile' ! -name '.bash_logout' \\
+          find "$HOME_DIR" -mindepth 1 -maxdepth 1 \
+            ! -name '.ssh' ! -name '.android' \
+            ! -name '.bashrc' ! -name '.profile' ! -name '.bash_logout' \
             -exec rm -rf -- {} +
           rm -rf "$HOME_DIR/.ollama"
           echo "=== Confirm no running containers and prune unused images ==="
@@ -129,21 +129,21 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" /var/tmp/cnai-redroid-e2e
           echo "=== Start ReDroid ==="
           set +e
-          sudo docker run -d --name cnai-redroid-e2e --restart unless-stopped --privileged \\
-            --sysctl kernel.pid_max=65535 \\
-            -v /var/tmp/cnai-redroid-e2e/data:/data \\
-            -p 127.0.0.1:5555:5555 \\
-            abing7k/redroid:a11_magisk_arm \\
+          sudo docker run -d --name cnai-redroid-e2e --restart unless-stopped --privileged \
+            --sysctl kernel.pid_max=65535 \
+            -v /var/tmp/cnai-redroid-e2e/data:/data \
+            -p 127.0.0.1:5555:5555 \
+            abing7k/redroid:a11_magisk_arm \
             androidboot.redroid_fps=15 androidboot.redroid_gpu_mode=guest
           START_STATUS=$?
           set -e
           if [ "$START_STATUS" -ne 0 ]; then
             echo "Container start with PID namespace sysctl failed; retrying without the optional sysctl."
             sudo docker rm -f cnai-redroid-e2e 2>/dev/null || true
-            sudo docker run -d --name cnai-redroid-e2e --restart unless-stopped --privileged \\
-              -v /var/tmp/cnai-redroid-e2e/data:/data \\
-              -p 127.0.0.1:5555:5555 \\
-              abing7k/redroid:a11_magisk_arm \\
+            sudo docker run -d --name cnai-redroid-e2e --restart unless-stopped --privileged \
+              -v /var/tmp/cnai-redroid-e2e/data:/data \
+              -p 127.0.0.1:5555:5555 \
+              abing7k/redroid:a11_magisk_arm \
               androidboot.redroid_fps=15 androidboot.redroid_gpu_mode=guest
           fi
           echo "=== Wait for Android boot over local ADB ==="
@@ -185,14 +185,14 @@ jobs:
           echo "=== Preflight completed successfully ==="
           REMOTE
 
-          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \\
-            -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 \\
-            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \\
+          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
             "$ORACLE_USERNAME@$ORACLE_IP" 'bash -s' < "$RUNNER_TEMP/cnai-oracle/remote-setup.sh"
 
-          scp -i "$SSH_KEY" -P "$ORACLE_PORT" -r \\
-            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \\
-            "$ORACLE_USERNAME@$ORACLE_IP:/var/tmp/cnai-redroid-e2e-report/." \\
+          scp -i "$SSH_KEY" -P "$ORACLE_PORT" -r \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$ORACLE_USERNAME@$ORACLE_IP:/var/tmp/cnai-redroid-e2e-report/." \
             "$GITHUB_WORKSPACE/oracle-redroid-report/"
 
       - name: Upload Oracle Redroid setup report and screenshots
