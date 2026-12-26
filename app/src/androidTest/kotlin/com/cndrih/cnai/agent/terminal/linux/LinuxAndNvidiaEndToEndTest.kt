@@ -577,9 +577,9 @@ class LinuxAndNvidiaEndToEndTest {
             val binaryList = requiredBinaries.joinToString(" ")
             val verificationCommand =
                 "printf '%s\\n' '$marker'; for tool in $binaryList; do " +
-                    "if command -v \\"\\$tool\\" >/dev/null 2>&1; then " +
-                    "printf 'TOOL_OK:%s\\n' \\"\\$tool\\"; " +
-                    "else printf 'TOOL_MISSING:%s\\n' \\"\\$tool\\"; exit 127; fi; done"
+                    "if command -v \"\\$tool\" >/dev/null 2>&1; then " +
+                    "printf 'TOOL_OK:%s\\n' \"\\$tool\"; " +
+                    "else printf 'TOOL_MISSING:%s\\n' \"\\$tool\"; exit 127; fi; done"
             val prompt =
                 "Call terminal once with action=exec, environment=linux, and command exactly: " +
                     "$verificationCommand. After the command result, reply only DONE. Do not call another tool."
