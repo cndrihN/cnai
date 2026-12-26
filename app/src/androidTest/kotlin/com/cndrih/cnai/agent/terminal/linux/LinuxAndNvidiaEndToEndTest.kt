@@ -216,12 +216,14 @@ class LinuxAndNvidiaEndToEndTest {
         val metadataCandidates = models
             .filter { NvidiaModelCapabilityDiscovery.buildPageUrl(it.modelId) != null }
             .take(MAX_NVIDIA_METADATA_MODELS)
-        val metadataResults = coroutineScope {
-            metadataCandidates.map { model ->
-                async(Dispatchers.IO) {
-                    model.modelId to runCatching { NvidiaModelCapabilityDiscovery.discover(model.modelId) }
-                }
-            }.awaitAll()
+        val metadataResults = runBlocking(Dispatchers.IO) {
+            coroutineScope {
+                metadataCandidates.map { model ->
+                    async(Dispatchers.IO) {
+                        model.modelId to runCatching { NvidiaModelCapabilityDiscovery.discover(model.modelId) }
+                    }
+                }.awaitAll()
+            }
         }
         var hostedContextCount = 0
         var upstreamContextCount = 0
@@ -253,25 +255,27 @@ class LinuxAndNvidiaEndToEndTest {
         // legitimate capability result, not a Linux runtime failure.
         data class ProbeResult(val model: Model, val supportsTools: Boolean?, val error: String? = null)
         val probeSemaphore = Semaphore(PROBE_CONCURRENCY)
-        val probes = coroutineScope {
-            models.map { model ->
-                async(Dispatchers.IO) {
-                    probeSemaphore.withPermit {
-                        runCatching {
-                            NvidiaModelCapabilityProbe.probeToolCallingOnly(provider, model)
-                        }.fold(
-                            onSuccess = { ProbeResult(model, it) },
-                            onFailure = { failure ->
-                                ProbeResult(
-                                    model = model,
-                                    supportsTools = null,
-                                    error = "${failure.javaClass.simpleName}: ${failure.message.orEmpty().take(160)}",
-                                )
-                            },
-                        )
+        val probes = runBlocking(Dispatchers.IO) {
+            coroutineScope {
+                models.map { model ->
+                    async(Dispatchers.IO) {
+                        probeSemaphore.withPermit {
+                            runCatching {
+                                NvidiaModelCapabilityProbe.probeToolCallingOnly(provider, model)
+                            }.fold(
+                                onSuccess = { ProbeResult(model, it) },
+                                onFailure = { failure ->
+                                    ProbeResult(
+                                        model = model,
+                                        supportsTools = null,
+                                        error = "${failure.javaClass.simpleName}: ${failure.message.orEmpty().take(160)}",
+                                    )
+                                },
+                            )
+                        }
                     }
-                }
-            }.awaitAll()
+                }.awaitAll()
+            }
         }
         val toolCapable = probes.filter { it.supportsTools == true }
         val unsupported = probes.filter { it.supportsTools == false }
@@ -416,9 +420,10 @@ class LinuxAndNvidiaEndToEndTest {
         val result = runBlocking(Dispatchers.IO) {
             InstallerShellRunner.run(
                 command = "set -eu; printf '%s\\n' $marker; " +
-                    "for tool in sh bash tar grep git curl jq ssh scp find file sed gawk ps gzip unzip xz zip openssl; do " +
-                    "command -v \\"$tool\\" >/dev/null 2>&1 || { echo TOOL_MISSING:$tool; exit 127; }; " +
-                    "printf 'TOOL_OK:%s\\\\n' \\"$tool\\"; done",
+                    "command -v sh; command -v bash; command -v tar; command -v grep; command -v git; " +
+                    "command -v curl; command -v jq; command -v ssh; command -v scp; command -v find; " +
+                    "command -v file; command -v sed; command -v gawk; command -v ps; command -v gzip; " +
+                    "command -v unzip; command -v xz; command -v zip; command -v openssl",
                 timeoutSeconds = 60,
                 environment = distribution.terminalEnvironment,
                 linuxRootfsPath = rootfs.absolutePath,
