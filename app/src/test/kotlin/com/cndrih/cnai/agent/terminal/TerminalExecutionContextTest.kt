@@ -15,6 +15,20 @@ import com.cndrih.cnai.agent.terminal.linux.SharedFolderMount
 class TerminalExecutionContextTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    private fun makeReadyRootfs(rootfs: File) {
+        File(rootfs, "etc").mkdirs()
+        File(rootfs, "bin/sh").apply {
+            parentFile?.mkdirs()
+            writeText("#!/bin/sh\nexit 0\n")
+            setExecutable(true)
+        }
+        File(rootfs, "usr/bin/env").apply {
+            parentFile?.mkdirs()
+            writeText("#!/bin/sh\nexit 0\n")
+            setExecutable(true)
+        }
+    }
+
     @Test fun withoutLinuxEnvironmentBothIdentitiesUseThePrivateWorkspace() {
         val context = TerminalExecutionContext(TerminalEnvironment.DEBIAN, null, "/cn/workspace")
         assertEquals("root", context.identityFor(TerminalEnvironment.ANDROID, true))
@@ -75,6 +89,7 @@ class TerminalExecutionContextTest {
     @Test fun descriptionReportsSelectedEnvironmentAndEscapesPaths() {
         val rootfs = File(temporary.root, "terminal-user/proot/debian/rootfs").apply { mkdirs() }
         File(rootfs, LinuxEnvironmentPaths.READY_MARKER).writeText("ready")
+        makeReadyRootfs(rootfs)
         val workspace = File(temporary.root, "work\n\"space").path
         val context = TerminalExecutionContext(TerminalEnvironment.DEBIAN, rootfs.path, workspace)
 
@@ -101,6 +116,7 @@ class TerminalExecutionContextTest {
     @Test fun bundledUbuntuIsAReadyRootlessExecutionEnvironment() {
         val rootfs = File(temporary.root, "terminal-user/proot/ubuntu-26.04.1/rootfs").apply { mkdirs() }
         File(rootfs, ".cnai-ubuntu-ready").writeText("version=26.04.1\n")
+        makeReadyRootfs(rootfs)
         File(rootfs, ".cnai-ubuntu-tools-ready").writeText("toolset=prebundled\n")
         val context = TerminalExecutionContext(
             linuxEnvironment = TerminalEnvironment.UBUNTU,
@@ -118,6 +134,7 @@ class TerminalExecutionContextTest {
     @Test fun ubuntuContextReportsOnlyVerifiedBundledAndroidBuildTools() {
         val rootfs = temporary.newFolder("ubuntu-build-tools")
         File(rootfs, ".cnai-ubuntu-ready").writeText("version=26.04.1\n")
+        makeReadyRootfs(rootfs)
         File(rootfs, ".cnai-ubuntu-tools-ready").writeText("toolset=prebundled\n")
         val expectedPaths = listOf(
             "usr/bin/java", "usr/bin/javac", "usr/bin/qemu-x86_64",
@@ -168,6 +185,7 @@ class TerminalExecutionContextTest {
     @Test fun descriptionAdvertisesOnlyVerifiedLinuxCliCommands() {
         val rootfs = temporary.newFolder("ubuntu-network-cli")
         File(rootfs, ".cnai-ubuntu-ready").writeText("version=26.04.1\n")
+        makeReadyRootfs(rootfs)
         val installed = listOf(
             "usr/bin/gh", "usr/bin/git", "usr/bin/python3", "usr/bin/node",
             "usr/bin/ssh", "usr/bin/sftp", "usr/bin/ftp", "usr/bin/lftp",
