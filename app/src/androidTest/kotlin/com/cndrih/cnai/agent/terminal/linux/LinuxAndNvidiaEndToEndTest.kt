@@ -16,6 +16,7 @@ import com.cndrih.cnai.data.model.ModelSource
 import com.cndrih.cnai.data.model.OpenAiCompatibleProviderSetting
 import com.cndrih.cnai.data.model.ProviderSourceTypes
 import com.cndrih.cnai.data.model.ProviderTypes
+import com.cndrih.cnai.data.provider.NvidiaModelCapabilityProbe
 import com.cndrih.cnai.data.repository.LinuxEnvironmentSettingsRepository
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
