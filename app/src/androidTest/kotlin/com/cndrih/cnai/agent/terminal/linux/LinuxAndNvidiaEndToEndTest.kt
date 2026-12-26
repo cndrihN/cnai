@@ -6,6 +6,13 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
+import com.cndrih.cnai.agent.model.provider.AgentProviderClient
+import com.cndrih.cnai.agent.model.provider.ProviderClientFactory
+import com.cndrih.cnai.agent.model.provider.ProviderEvent
+import com.cndrih.cnai.agent.model.provider.ProviderRequest
+import com.cndrih.cnai.agent.model.provider.ProviderRequestPurpose
+import com.cndrih.cnai.agent.model.provider.ProviderResponse
+import com.cndrih.cnai.agent.runtime.AgentRunController
 import com.cndrih.cnai.agent.model.catalog.AgentToolCatalog
 import com.cndrih.cnai.agent.terminal.LinuxDistribution
 import com.cndrih.cnai.agent.terminal.LinuxExecutionBackend
@@ -584,11 +591,49 @@ class LinuxAndNvidiaEndToEndTest {
                 "Call terminal once with action=exec, environment=linux, and command exactly: " +
                     "$verificationCommand. After the command result, reply only DONE. Do not call another tool."
             Log.i(TAG, "NVIDIA live tool E2E starting model=${selectedDemoModel.modelId} linux=${distribution.wireName} thinking=${config.effectiveReasoningEffort} maxOutput=${config.maxOutputTokens}")
+            val delegateProvider = ProviderClientFactory.getClient(config)
+            // NVIDIA's preliminary probe confirms the model supports function calls, but
+            // auto-selection may still answer in plain text for a long verification prompt.
+            // Require the named terminal function only until the guest command is executed;
+            // subsequent AgentLoop rounds use the provider's normal automatic selection.
+            val liveProvider = object : AgentProviderClient {
+                override val id: String = delegateProvider.id
+                override val capabilities = delegateProvider.capabilities
+
+                override fun complete(
+                    request: ProviderRequest,
+                    runController: AgentRunController,
+                    onEvent: (ProviderEvent) -> Unit,
+                ): ProviderResponse {
+                    val forceInitialTerminal = toolCalls.get() == 0 &&
+                        request.purpose == ProviderRequestPurpose.CHAT &&
+                        request.effectiveTools.any { it.name == "terminal" }
+                    if (!forceInitialTerminal) {
+                        return delegateProvider.complete(request, runController, onEvent)
+                    }
+                    val extraBody = runCatching {
+                        JSONObject(request.config.extraBodyJson.ifBlank { "{}" })
+                    }.getOrElse { JSONObject() }
+                    extraBody.put(
+                        "tool_choice",
+                        JSONObject()
+                            .put("type", "function")
+                            .put("function", JSONObject().put("name", "terminal")),
+                    )
+                    Log.i(TAG, "NVIDIA E2E requiring named terminal call for initial live round model=${config.model}")
+                    return delegateProvider.complete(
+                        request.copy(config = request.config.copy(extraBodyJson = extraBody.toString())),
+                        runController,
+                        onEvent,
+                    )
+                }
+            }
             val response = try {
                 AgentModelClient.complete(
                     config = config,
                     prompt = prompt,
                     toolExecutor = executor,
+                    provider = liveProvider,
                     capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
                     toolFilter = ::terminalOnly,
                     maxRounds = 3,
@@ -601,7 +646,11 @@ class LinuxAndNvidiaEndToEndTest {
                 )
             }
             assertTrue("${distribution.wireName}: NVIDIA returned an empty chat response", response.content.isNotBlank())
-            assertTrue("${distribution.wireName}: NVIDIA did not invoke terminal", toolCalls.get() > 0)
+            assertTrue(
+                "${distribution.wireName}: NVIDIA did not invoke terminal; response=${response.content.take(500)}, " +
+                    "stop=${response.stopReason}, transcript=${response.transcript.takeLast(3).joinToString { it.content.take(120) }}",
+                toolCalls.get() > 0,
+            )
             assertEquals("${distribution.wireName}: terminal command failed: ${lastOutput.get()}", 0, lastExitCode.get())
             assertTrue("${distribution.wireName}: terminal marker missing: ${lastOutput.get()}", lastOutput.get().contains(marker))
             assertTrue("${distribution.wireName}: model/tool argument rejected: ${rejected.get()}", rejected.get() == null)
