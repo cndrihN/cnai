@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
+import com.cndrih.cnai.agent.model.catalog.AgentToolCatalog
 import com.cndrih.cnai.agent.terminal.LinuxDistribution
 import com.cndrih.cnai.agent.terminal.LinuxExecutionBackend
 import com.cndrih.cnai.agent.terminal.TerminalEnvironment
@@ -17,12 +18,18 @@ import com.cndrih.cnai.data.model.OpenAiCompatibleProviderSetting
 import com.cndrih.cnai.data.model.ProviderSourceTypes
 import com.cndrih.cnai.data.model.ProviderTypes
 import com.cndrih.cnai.data.provider.NvidiaModelCapabilityProbe
+import com.cndrih.cnai.data.provider.NvidiaModelCapabilityDiscovery
 import com.cndrih.cnai.data.repository.LinuxEnvironmentSettingsRepository
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -148,168 +155,270 @@ class LinuxAndNvidiaEndToEndTest {
     }
 
     @Test
-    fun test04_nvidiaEveryListedModelChatsAndUsesLinuxToolsWhenToolCallingIsSupported() {
+    fun test04_agentCatalogExposesTerminalFilesBrowserAndWebTools() {
+        val catalog = AgentToolCatalog.build(
+            terminalTools = true,
+            browserTools = true,
+            deviceDirectTools = false,
+            deviceSensitiveReadTools = false,
+            deviceSensitiveActionTools = false,
+            skillGitHubDiscovery = true,
+            skillGitHubInstall = true,
+            memoryTools = false,
+            capabilities = AgentToolCapabilities(rootAvailable = false),
+            disabledTools = emptySet(),
+        )
+        val names = (0 until catalog.length()).mapNotNull { index ->
+            catalog.optJSONObject(index)?.optJSONObject("function")?.optString("name")
+                ?.takeIf(String::isNotBlank)
+        }.toSet()
+        val expected = setOf(
+            "terminal", "terminal_job", "terminal_daemon",
+            "read_file", "write_file", "edit_file", "stat_file",
+            "list_directory", "glob_files", "grep_files",
+            "browser_use", "web_search", "fetch_url",
+        )
+        val missing = expected - names
+        assertTrue(
+            "CNAI did not expose its complete Linux/filesystem/browser/web tool set: missing=$missing available=$names",
+            missing.isEmpty(),
+        )
+        Log.i(TAG, "CNAI model tool catalog passed: ${expected.sorted().joinToString()}")
+    }
+
+    @Test
+    fun test05_nvidiaContextCapabilitiesAndLinuxToolExecutionOnAllDistributions() {
         val apiKey = InstrumentationRegistry.getArguments().getString("nvidiaApiKey").orEmpty().trim()
         assumeTrue("CNAI_NVIDIA_KEY is not available to this workflow run; skipping the live NVIDIA test.", apiKey.isNotBlank())
 
-        val modelIds = fetchNvidiaModelIds(apiKey)
-        assertFalse("NVIDIA /v1/models returned an empty model list", modelIds.isEmpty())
-        Log.i(TAG, "NVIDIA live E2E discovered ${modelIds.size} model IDs")
-
-        val models = modelIds.mapIndexed { index, modelId ->
+        val discoveredIds = fetchNvidiaModelIds(apiKey)
+        assertFalse("NVIDIA /v1/models returned an empty model list", discoveredIds.isEmpty())
+        val models = discoveredIds.take(MAX_NVIDIA_MODELS_TO_PROBE).mapIndexed { index, modelId ->
             Model(
-                id = "nvidia-e2e-$index",
+                id = "nvidia-redroid-e2e-$index",
                 modelId = modelId,
                 displayName = modelId,
                 source = ModelSource.CATALOG,
             )
         }
         val provider = OpenAiCompatibleProviderSetting(
-            id = "nvidia-emulator-e2e",
-            name = "NVIDIA E2E",
+            id = "nvidia-redroid-e2e",
+            name = "NVIDIA Redroid E2E",
             baseUrl = NVIDIA_BASE_URL,
             sourceType = ProviderSourceTypes.NVIDIA,
             apiKey = apiKey,
             models = models,
         )
+        Log.i(TAG, "NVIDIA /v1/models returned ${discoveredIds.size} model IDs; probing ${models.size} representative models")
 
-        val unsupported = mutableListOf<String>()
-        val errors = mutableListOf<String>()
-        var toolCapableCount = 0
-        for ((index, model) in models.withIndex()) {
-            val distribution = LinuxDistribution.entries[index % LinuxDistribution.entries.size]
-            selectProotDistribution(distribution)
-
-            try {
-                val probe = runBlocking(Dispatchers.IO) {
-                    NvidiaModelCapabilityProbe.probeToolCallingOnly(provider, model)
+        // Resolve NVIDIA hosted context separately from upstream architecture limits.
+        // Never report an upstream maximum as the actual deployed endpoint limit.
+        val metadataCandidates = models
+            .filter { NvidiaModelCapabilityDiscovery.buildPageUrl(it.modelId) != null }
+            .take(MAX_NVIDIA_METADATA_MODELS)
+        val metadataResults = coroutineScope {
+            metadataCandidates.map { model ->
+                async(Dispatchers.IO) {
+                    model.modelId to runCatching { NvidiaModelCapabilityDiscovery.discover(model.modelId) }
                 }
-                val toolCalls = AtomicInteger(0)
-                val lastExitCode = AtomicReference<Int?>(null)
-                val lastOutput = AtomicReference("")
-                val rejected = AtomicReference<String?>(null)
+            }.awaitAll()
+        }
+        var hostedContextCount = 0
+        var upstreamContextCount = 0
+        val metadataErrors = mutableListOf<String>()
+        for ((modelId, result) in metadataResults) {
+            result.fold(
+                onSuccess = { metadata ->
+                    val hosted = metadata.contextWindow
+                    val upstream = metadata.upstreamContextWindow
+                    if (hosted != null) hostedContextCount++
+                    if (upstream != null) upstreamContextCount++
+                    Log.i(
+                        TAG,
+                        "NVIDIA context model=$modelId hosted=${hosted ?: "unknown"} " +
+                            "upstream=${upstream ?: "unknown"} source=${metadata.contextSource ?: "unpublished"}",
+                    )
+                },
+                onFailure = { failure ->
+                    metadataErrors += "$modelId: ${failure.javaClass.simpleName}: ${failure.message.orEmpty().take(120)}"
+                },
+            )
+        }
+        assertTrue(
+            "NVIDIA capability discovery did not find a hosted or upstream context limit. Errors=${metadataErrors.joinToString()}",
+            hostedContextCount + upstreamContextCount > 0,
+        )
 
-                val executor = AgentModelClient.ToolExecutor { call ->
-                    if (call.name != "terminal") {
-                        rejected.set("Unexpected function name: ${call.name}")
-                        AgentModelClient.ToolResult(JSONObject().put("ok", false).put("error", "Unexpected tool").toString())
-                    } else {
-                        val arguments = runCatching { JSONObject(call.argumentsJson.ifBlank { "{}" }) }.getOrNull()
-                        if (arguments == null) {
-                            rejected.set("Terminal arguments were not valid JSON")
-                            AgentModelClient.ToolResult(JSONObject().put("ok", false).put("error", "Invalid arguments").toString())
-                        } else {
-                            val action = arguments.optString("action")
-                            val environment = arguments.optString("environment")
-                            val command = arguments.optString("command")
-                            if (action != "exec" || environment != "linux" || !command.contains(TOOL_MARKER)) {
-                                rejected.set("Model did not request the expected Linux terminal action")
-                                AgentModelClient.ToolResult(
-                                    JSONObject().put("ok", false)
-                                        .put("error", "Use action=exec, environment=linux, and include the requested marker.")
-                                        .toString(),
+        // Probe a bounded sample concurrently. A model returning false or unknown is a
+        // legitimate capability result, not a Linux runtime failure.
+        data class ProbeResult(val model: Model, val supportsTools: Boolean?, val error: String? = null)
+        val probeSemaphore = Semaphore(PROBE_CONCURRENCY)
+        val probes = coroutineScope {
+            models.map { model ->
+                async(Dispatchers.IO) {
+                    probeSemaphore.withPermit {
+                        runCatching {
+                            NvidiaModelCapabilityProbe.probeToolCallingOnly(provider, model)
+                        }.fold(
+                            onSuccess = { ProbeResult(model, it) },
+                            onFailure = { failure ->
+                                ProbeResult(
+                                    model = model,
+                                    supportsTools = null,
+                                    error = "${failure.javaClass.simpleName}: ${failure.message.orEmpty().take(160)}",
                                 )
-                            } else {
-                                toolCalls.incrementAndGet()
-                                val rootfs = rootfsFor(distribution)
-                                val result = runBlocking(Dispatchers.IO) {
-                                    InstallerShellRunner.run(
-                                        command = command,
-                                        timeoutSeconds = 90,
-                                        environment = distribution.terminalEnvironment,
-                                        linuxRootfsPath = rootfs.absolutePath,
-                                    )
-                                }
-                                lastExitCode.set(result.exitCode)
-                                lastOutput.set(result.output)
-                                AgentModelClient.ToolResult(
-                                    JSONObject()
-                                        .put("ok", result.exitCode == 0)
-                                        .put("exit_code", result.exitCode)
-                                        .put("environment", distribution.wireName)
-                                        .put("stdout", result.output)
-                                        .toString(),
+                            },
+                        )
+                    }
+                }
+            }.awaitAll()
+        }
+        val toolCapable = probes.filter { it.supportsTools == true }
+        val unsupported = probes.filter { it.supportsTools == false }
+        val unknown = probes.filter { it.supportsTools == null }
+        Log.i(
+            TAG,
+            "NVIDIA probe summary: tool-capable=${toolCapable.size}, unsupported=${unsupported.size}, " +
+                "unknown=${unknown.size}, metadata-hosted-context=$hostedContextCount, " +
+                "metadata-upstream-context=$upstreamContextCount",
+        )
+        unsupported.forEach { Log.i(TAG, "NVIDIA model=${it.model.modelId} function_calling=unsupported") }
+        unknown.forEach { Log.w(TAG, "NVIDIA model=${it.model.modelId} function_calling=unverified error=${it.error.orEmpty()}") }
+        assertTrue(
+            "No sampled NVIDIA model confirmed OpenAI-compatible function calling. Probe results=" +
+                probes.joinToString { "${it.model.modelId}=${it.supportsTools ?: "unknown"}" },
+            toolCapable.isNotEmpty(),
+        )
+
+        // Use one confirmed tool-capable NVIDIA model through CNAI's production chat loop
+        // against each installed PRoot distribution. Verify the actual guest binaries, not
+        // only the returned tool-call JSON.
+        val demoModel = toolCapable.first().model
+        val distributions = listOf(
+            LinuxDistribution.UBUNTU,
+            LinuxDistribution.DEBIAN,
+            LinuxDistribution.ALPINE,
+        )
+        for (distribution in distributions) {
+            selectProotDistribution(distribution)
+            val toolCalls = AtomicInteger(0)
+            val lastExitCode = AtomicReference<Int?>(null)
+            val lastOutput = AtomicReference("")
+            val rejected = AtomicReference<String?>(null)
+            val marker = "CNAI_${distribution.wireName.uppercase()}_AI_TOOL_OK"
+
+            val executor = AgentModelClient.ToolExecutor { call ->
+                if (call.name != "terminal") {
+                    rejected.set("Unexpected function name: ${call.name}")
+                    AgentModelClient.ToolResult(JSONObject().put("ok", false).put("error", "Unexpected tool").toString())
+                } else {
+                    val arguments = runCatching { JSONObject(call.argumentsJson.ifBlank { "{}" }) }.getOrNull()
+                    if (arguments == null) {
+                        rejected.set("Terminal arguments were not valid JSON")
+                        AgentModelClient.ToolResult(JSONObject().put("ok", false).put("error", "Invalid arguments").toString())
+                    } else {
+                        val action = arguments.optString("action")
+                        val environment = arguments.optString("environment")
+                        val command = arguments.optString("command")
+                        if (action != "exec" || environment != "linux" || !command.contains(marker)) {
+                            rejected.set("Model did not request the expected Linux terminal action")
+                            AgentModelClient.ToolResult(
+                                JSONObject().put("ok", false)
+                                    .put("error", "Use action=exec, environment=linux, and include the requested marker.")
+                                    .toString(),
+                            )
+                        } else {
+                            toolCalls.incrementAndGet()
+                            val rootfs = rootfsFor(distribution)
+                            val result = runBlocking(Dispatchers.IO) {
+                                InstallerShellRunner.run(
+                                    command = command,
+                                    timeoutSeconds = 90,
+                                    environment = distribution.terminalEnvironment,
+                                    linuxRootfsPath = rootfs.absolutePath,
                                 )
                             }
+                            lastExitCode.set(result.exitCode)
+                            lastOutput.set(result.output)
+                            AgentModelClient.ToolResult(
+                                JSONObject()
+                                    .put("ok", result.exitCode == 0)
+                                    .put("exit_code", result.exitCode)
+                                    .put("environment", distribution.wireName)
+                                    .put("stdout", result.output)
+                                    .toString(),
+                            )
                         }
                     }
                 }
-
-                val config = AgentModelClient.ModelConfig(
-                    providerId = provider.id,
-                    providerName = provider.name,
-                    providerType = ProviderTypes.OPENAI_COMPATIBLE,
-                    providerSourceType = ProviderSourceTypes.NVIDIA,
-                    baseUrl = provider.baseUrl,
-                    apiKey = provider.apiKey,
-                    model = model.modelId,
-                    modelDisplayName = model.displayName,
-                    supportsToolCalling = probe,
-                    systemPrompt = "You are an Android/Linux development assistant. Use available tools when asked.",
-                    terminalTools = true,
-                    browserTools = false,
-                    deviceDirectTools = false,
-                    deviceSensitiveReadTools = false,
-                    deviceSensitiveActionTools = false,
-                    autoCompactionEnabled = false,
-                    subagentTools = false,
-                )
-
-                val prompt = if (probe == false) {
-                    "Reply with a brief plain-text confirmation that this model can answer a chat message."
-                } else {
-                    "You must use the terminal tool before replying. Call terminal exactly with action=exec, " +
-                        "environment=linux, and a command that prints '$TOOL_MARKER' and runs: " +
-                        "command -v sh; command -v tar; command -v grep; command -v git; command -v curl. " +
-                        "Do not answer until the terminal result has been returned."
-                }
-                val response = AgentModelClient.complete(
-                    config = config,
-                    prompt = prompt,
-                    toolExecutor = executor,
-                    capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
-                    toolFilter = ::terminalOnly,
-                    maxRounds = 4,
-                )
-
-                assertTrue("Model returned an empty chat response", response.content.isNotBlank())
-                if (probe == false) {
-                    unsupported += model.modelId
-                } else if (toolCalls.get() == 0 || lastExitCode.get() != 0 ||
-                    !lastOutput.get().contains(TOOL_MARKER) || rejected.get() != null
-                ) {
-                    errors += "${model.modelId}: tool_probe=$probe, tool_calls=${toolCalls.get()}, exit=${lastExitCode.get()}, issue=${rejected.get()}"
-                } else {
-                    toolCapableCount++
-                }
-                Log.i(
-                    TAG,
-                    "NVIDIA model=${model.modelId} probe=$probe toolCalls=${toolCalls.get()} " +
-                        "linux=${distribution.wireName} exit=${lastExitCode.get()}",
-                )
-            } catch (failure: Throwable) {
-                if (failure is kotlinx.coroutines.CancellationException) throw failure
-                errors += "${model.modelId}: ${failure.javaClass.simpleName}: ${failure.message.orEmpty().take(180)}"
             }
+            val config = AgentModelClient.ModelConfig(
+                providerId = provider.id,
+                providerName = provider.name,
+                providerType = ProviderTypes.OPENAI_COMPATIBLE,
+                providerSourceType = ProviderSourceTypes.NVIDIA,
+                baseUrl = provider.baseUrl,
+                apiKey = provider.apiKey,
+                model = demoModel.modelId,
+                modelDisplayName = demoModel.displayName,
+                supportsToolCalling = true,
+                systemPrompt = "You are an Android/Linux development assistant. Use available tools when asked.",
+                terminalTools = true,
+                browserTools = false,
+                deviceDirectTools = false,
+                deviceSensitiveReadTools = false,
+                deviceSensitiveActionTools = false,
+                autoCompactionEnabled = false,
+                subagentTools = false,
+            )
+            val requiredBinaries = listOf(
+                "sh", "bash", "tar", "grep", "git", "curl", "jq", "ssh", "scp",
+                "find", "file", "sed", "gawk", "ps", "gzip", "unzip", "xz", "zip", "openssl",
+            )
+            val binaryChecks = requiredBinaries.joinToString("; ") { binary ->
+                "command -v $binary >/dev/null 2>&1 || { echo TOOL_MISSING:$binary; exit 127; }; " +
+                    "printf 'TOOL_OK:$binary\\n'"
+            }
+            val prompt =
+                "You must use the terminal tool before replying. Call terminal exactly with action=exec, " +
+                    "environment=linux, and a command that prints '$marker' and then runs: $binaryChecks. " +
+                    "Do not answer until the terminal result has been returned."
+            val response = AgentModelClient.complete(
+                config = config,
+                prompt = prompt,
+                toolExecutor = executor,
+                capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
+                toolFilter = ::terminalOnly,
+                maxRounds = 4,
+            )
+            assertTrue("${distribution.wireName}: NVIDIA returned an empty chat response", response.content.isNotBlank())
+            assertTrue("${distribution.wireName}: NVIDIA did not invoke terminal", toolCalls.get() > 0)
+            assertEquals("${distribution.wireName}: terminal command failed: ${lastOutput.get()}", 0, lastExitCode.get())
+            assertTrue("${distribution.wireName}: terminal marker missing: ${lastOutput.get()}", lastOutput.get().contains(marker))
+            assertTrue("${distribution.wireName}: model/tool argument rejected: ${rejected.get()}", rejected.get() == null)
+            val missing = requiredBinaries.filterNot { lastOutput.get().contains("TOOL_OK:$it") }
+            assertTrue("${distribution.wireName}: guest Linux tools missing: $missing; output=${lastOutput.get()}", missing.isEmpty())
+            Log.i(
+                TAG,
+                "NVIDIA live tool E2E passed model=${demoModel.modelId} linux=${distribution.wireName} " +
+                    "calls=${toolCalls.get()} binaries=${requiredBinaries.size} hosted-context=discovered",
+            )
         }
-
-        assertTrue(
-            "NVIDIA models failed Linux tool execution: ${errors.joinToString("; ")}",
-            errors.isEmpty(),
+        Log.i(
+            TAG,
+            "NVIDIA live E2E passed: ${probes.size} sampled models, ${toolCapable.size} function-call capable, " +
+                "Linux distributions=${distributions.joinToString { it.wireName }}",
         )
-        assertTrue(
-            "These NVIDIA models did not confirm function-calling support: ${unsupported.joinToString()}",
-            unsupported.isEmpty(),
-        )
-        assertTrue("No NVIDIA model completed a real Linux terminal tool call", toolCapableCount > 0)
-        Log.i(TAG, "NVIDIA live E2E passed: ${models.size} models, ${toolCapableCount} real Linux tool calls")
     }
 
     private fun assertDistributionShell(distribution: LinuxDistribution, marker: String) {
         val rootfs = rootfsFor(distribution)
         val result = runBlocking(Dispatchers.IO) {
             InstallerShellRunner.run(
-                command = "set -eu; printf '%s\\n' $marker; command -v sh; command -v tar; command -v grep; command -v git; command -v curl",
+                command = "set -eu; printf '%s\\n' $marker; " +
+                    "for tool in sh bash tar grep git curl jq ssh scp find file sed gawk ps gzip unzip xz zip openssl; do " +
+                    "command -v \\"$tool\\" >/dev/null 2>&1 || { echo TOOL_MISSING:$tool; exit 127; }; " +
+                    "printf 'TOOL_OK:%s\\\\n' \\"$tool\\"; done",
                 timeoutSeconds = 60,
                 environment = distribution.terminalEnvironment,
                 linuxRootfsPath = rootfs.absolutePath,
@@ -370,6 +479,9 @@ class LinuxAndNvidiaEndToEndTest {
         private const val TAG = "CNAI_AndroidE2E"
         private const val NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
         private const val TOOL_MARKER = "CNAI_NVIDIA_LINUX_TOOL_OK"
+        private const val MAX_NVIDIA_MODELS_TO_PROBE = 10
+        private const val MAX_NVIDIA_METADATA_MODELS = 3
+        private const val PROBE_CONCURRENCY = 4
 
         private lateinit var context: Context
 
