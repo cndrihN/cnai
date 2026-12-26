@@ -72,8 +72,21 @@ jobs:
           exec > >(tee "$REPORT/diagnostics.log") 2>&1
           echo "=== Host and kernel ==="
           uname -a
+          getconf LONG_BIT
           sysctl kernel.pid_max 2>/dev/null || true
           getconf PAGE_SIZE
+          echo "=== ARM64 32-bit compatibility options ==="
+          for cfg in "/boot/config-$(uname -r)" /proc/config.gz; do
+            if [[ -r "$cfg" ]]; then
+              echo "CONFIG_SOURCE=$cfg"
+              if [[ "$cfg" == *.gz ]]; then
+                zcat "$cfg" 2>/dev/null | grep -E 'CONFIG_COMPAT=|CONFIG_COMPAT_32BIT_TIME=|CONFIG_AARCH32_EL0=|CONFIG_ARM64_32BIT_EL0=' || true
+              else
+                grep -E 'CONFIG_COMPAT=|CONFIG_COMPAT_32BIT_TIME=|CONFIG_AARCH32_EL0=|CONFIG_ARM64_32BIT_EL0=' "$cfg" || true
+              fi
+            fi
+          done
+          zcat /proc/config.gz 2>/dev/null | grep -E 'CONFIG_COMPAT=|CONFIG_COMPAT_32BIT_TIME=|CONFIG_AARCH32_EL0=|CONFIG_ARM64_32BIT_EL0=' || true
           grep -Ei 'binder|ashmem' /proc/filesystems /proc/modules 2>/dev/null || true
           echo "=== Host BinderFS mount and device allocation ==="
           findmnt -T /dev/binderfs 2>&1 || true
@@ -102,11 +115,14 @@ jobs:
           echo "=== Docker container state ==="
           sudo docker ps -a --no-trunc
           sudo docker inspect cnai-redroid-e2e --format 'State={{json .State}} Restart={{.HostConfig.RestartPolicy.Name}} Ports={{json .NetworkSettings.Ports}} SecurityOpt={{json .HostConfig.SecurityOpt}} Devices={{json .HostConfig.Devices}}' 2>&1 || true
-          echo "=== Rootfs bootstrap files in image ==="
+          echo "=== Rootfs bootstrap and 32-bit binary architecture in image ==="
           TEMP_INSPECT="$(sudo docker create abing7k/redroid:a11_magisk_arm)"
-          for p in /init /init.rc /vendor/etc/init/hw/init.redroid.rc /vendor/bin/binder_alloc /vendor/bin/hwservicemanager /system/bin/servicemanager; do
-            if sudo docker cp "$TEMP_INSPECT:$p" "$REPORT/$(printf '%s' "$p" | tr '/' '_')" >/dev/null 2>&1; then
+          for p in /init /init.rc /vendor/etc/init/hw/init.redroid.rc /vendor/bin/binder_alloc /vendor/bin/hwservicemanager /system/bin/servicemanager /system/bin/boringssl_self_test32 /system/bin/boringssl_self_test64; do
+            destination="$REPORT/$(printf '%s' "$p" | tr '/' '_')"
+            if sudo docker cp "$TEMP_INSPECT:$p" "$destination" >/dev/null 2>&1; then
               echo "IMAGE_FILE_PRESENT $p"
+              file "$destination" 2>&1 || true
+              readelf -h "$destination" 2>&1 | grep -E 'Class:|Machine:|Type:' || true
             fi
           done
           sudo docker rm "$TEMP_INSPECT" >/dev/null
