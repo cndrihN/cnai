@@ -314,6 +314,14 @@ class CnBackupRepositoryTest {
     }
 
     @Test
+    fun previousCnBackupFormatRemainsReadable() = runBlocking {
+        val summary = CnBackupRepository.inspect(context, ByteArrayInputStream(
+            """{"format":"${CnNamingCompatibility.legacyCnBackupFormat}","schemaVersion":1,"exportedAt":0}""".toByteArray(),
+        ))
+        assertEquals(0, summary.characterCount)
+    }
+
+    @Test
     fun oldBackupReceivesOnlyModelsAddedAfterItsCatalogRevision() = runBlocking {
         ProviderRepository.ensureBuiltInsMerged()
         val providers = CnDatabase.get(context).providerDao().providers().map { row ->
