@@ -353,8 +353,10 @@ class LinuxAndNvidiaEndToEndTest {
             .get()
             .build()
         val response = client.newCall(request).execute()
-        val body = response.body?.string().orEmpty()
-        assertTrue("NVIDIA /v1/models returned HTTP ${response.code}", response.isSuccessful)
+        val responseCode = response.code
+        val responseSuccessful = response.isSuccessful
+        val body = response.use { it.body.string() }
+        assertTrue("NVIDIA /v1/models returned HTTP $responseCode", responseSuccessful)
         val entries = JSONObject(body).optJSONArray("data")
         assertNotNull("NVIDIA /v1/models did not contain a data array", entries)
         return (0 until requireNotNull(entries).length())
@@ -393,15 +395,23 @@ class LinuxAndNvidiaEndToEndTest {
         @JvmStatic
         @AfterClass
         fun cleanLinuxStorage() {
-            runCatching { UbuntuDesktopSessionManager.stop() }
-            runCatching { UbuntuEnvironmentPaths.rootfsDir(context).deleteRecursively() }
-            runCatching {
+            cleanup("Stop Ubuntu desktop") { UbuntuDesktopSessionManager.stop() }
+            cleanup("Remove Ubuntu rootfs") { UbuntuEnvironmentPaths.rootfsDir(context).deleteRecursively() }
+            cleanup("Remove Debian rootfs") {
                 LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.DEBIAN, LinuxExecutionBackend.PROOT)
                     .deleteRecursively()
             }
-            runCatching {
+            cleanup("Remove Alpine rootfs") {
                 LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.ALPINE, LinuxExecutionBackend.PROOT)
                     .deleteRecursively()
+            }
+        }
+
+        private inline fun cleanup(label: String, action: () -> Unit) {
+            try {
+                action()
+            } catch (failure: Throwable) {
+                Log.w(TAG, "Unable to complete test cleanup: $label", failure)
             }
         }
     }
