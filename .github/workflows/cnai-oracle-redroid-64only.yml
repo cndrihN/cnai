@@ -175,10 +175,15 @@ jobs:
           sudo docker ps --filter name=cnai-redroid-e2e
           REMOTE
 
+          scp -i "$SSH_KEY" -P "$ORACLE_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$RUNNER_TEMP/cnai-oracle/redroid-64only.sh" \
+            "$ORACLE_USERNAME@$ORACLE_IP:/var/tmp/cnai-oracle-redroid-64only.sh"
           ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
             -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 \
             -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            "$ORACLE_USERNAME@$ORACLE_IP" 'bash -s' < "$RUNNER_TEMP/cnai-oracle/redroid-64only.sh"
+            "$ORACLE_USERNAME@$ORACLE_IP" 'bash /var/tmp/cnai-oracle-redroid-64only.sh </dev/null'
 
           scp -i "$SSH_KEY" -P "$ORACLE_PORT" -r \
             -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
