@@ -168,9 +168,14 @@ internal object NvidiaModelCapabilityProbe {
                     ),
             )
             .put("tools", JSONArray().put(JSONObject().put("type", "function").put("function", function)))
-            // Without required, many models answer in prose and the old test incorrectly
-            // labelled that as unknown even though the endpoint accepted the tool schema.
-            .put("tool_choice", "required")
+            // Named function choice is supported by NVIDIA NIM and forces the
+            // exact test function rather than relying on the model to choose it.
+            .put(
+                "tool_choice",
+                JSONObject()
+                    .put("type", "function")
+                    .put("function", JSONObject().put("name", "cnai_capability_probe")),
+            )
 
         val response = execute(client, endpoint, provider, model, body)
         if (!response.successful) {
@@ -193,7 +198,7 @@ internal object NvidiaModelCapabilityProbe {
             val content = messageText(message).take(240)
             return NvidiaToolCallingProbeResult(
                 supportsTools = false,
-                diagnostic = "HTTP 200: tool_choice=required returned no tool_calls" +
+                diagnostic = "HTTP 200: named tool_choice returned no tool_calls" +
                     (refusal?.let { "; refusal=$it" } ?: "") +
                     (content.takeIf(String::isNotBlank)?.let { "; content=$it" } ?: ""),
             )
