@@ -115,6 +115,15 @@ jobs:
             ollama ps 2>&1 || true
           fi
           if command -v ps >/dev/null 2>&1; then ps -C ollama -o pid,comm,rss 2>/dev/null || true; fi
+          echo "=== Home directory inventory (names and sizes only) ==="
+          for p in /home/*; do
+            [ -d "$p" ] || continue
+            printf 'HOME_DIR=%s\\n' "$p"
+            du -h -d 1 -- "$p" 2>/dev/null | sort -h | tail -25 || true
+            for q in "$p"/.ollama "$p"/.cache "$p"/.local/share "$p"/.config; do
+              if [ -e "$q" ]; then du -sh -- "$q" 2>/dev/null || true; fi
+            done
+          done
           echo "=== Known data and model directory sizes (metadata only) ==="
           for p in /home/* /root /root/.ollama /usr/share/ollama /var/lib/ollama /var/lib/docker /var/lib/containers /opt /srv /mnt /u01; do
             if [ -e "$p" ]; then du -sh -- "$p" 2>/dev/null || true; fi
@@ -122,6 +131,7 @@ jobs:
           echo "=== Container runtime footprint ==="
           if command -v docker >/dev/null 2>&1; then
             docker ps -a --format 'table {{.Names}}\\t{{.Image}}\\t{{.Status}}' 2>&1 || true
+            docker image ls --digests --no-trunc --format 'table {{.Repository}}\\t{{.Tag}}\\t{{.ID}}\\t{{.Size}}' 2>&1 || true
             docker system df 2>&1 || true
           fi
           if command -v podman >/dev/null 2>&1; then podman ps -a --format 'table {{.Names}}\\t{{.Image}}\\t{{.Status}}' 2>&1 || true; fi
