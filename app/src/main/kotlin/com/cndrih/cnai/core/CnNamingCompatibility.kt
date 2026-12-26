@@ -22,6 +22,7 @@ internal object CnNamingCompatibility {
     val legacyCnEnvironmentReadyMarker: String get() = ".cn-environment-ready"
     val legacyRootWorkspacePath: String get() = "/data/local/tmp/" + previousName
     val legacyVoiceHandoffSource: String get() = previousName + "_voice"
+    val legacyProcessOwnerEnv: String get() = previousUpper + "_PROCESS_OWNER"
 
     fun rewriteLegacyIdentifiers(value: String): String {
         var result = value
