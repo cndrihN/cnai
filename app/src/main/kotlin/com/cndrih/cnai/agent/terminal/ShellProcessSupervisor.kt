@@ -283,8 +283,14 @@ internal class ShellProcessSupervisor(
         } else {
             ash
         }
-        return "$discovery; " +
-            "if [ -n \"${'$'}cn_busybox\" ]; then " +
+        val legacyWorkspace = shellQuote(TerminalRuntime.legacyRootWorkspacePath)
+        val currentWorkspace = shellQuote(TerminalRuntime.ROOT_WORKSPACE_PATH)
+        val workspaceMigration = if (identity == "root") {
+            "if [ -d $legacyWorkspace ] && [ ! -e $currentWorkspace ]; then " +
+                "mv $legacyWorkspace $currentWorkspace 2>/dev/null || true; fi; "
+        } else ""
+        return "$discovery; $workspaceMigration" +
+            "if [ -n \"\$cn_busybox\" ]; then " +
             "export CN_BUSYBOX=\"${'$'}cn_busybox\"; " +
             "$busyBoxShell; " +
             "else sh $shellArgument; fi"
@@ -357,6 +363,12 @@ internal class ShellProcessSupervisor(
             interactivePty = interactivePty,
             nativeDirectory = nativeDirectory,
         )
+        val environmentNotReady = LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER
+        val readyMarkerChecks = LinuxEnvironmentPaths.READY_MARKERS.joinToString(" || ") { marker ->
+            "[ -f \"\$cn_rootfs/$marker\" ]"
+        }
+        val readyMarkerGuard =
+            "if ! ( $readyMarkerChecks ); then echo '$environmentNotReady' >&2; exit $missingExit; fi; "
         val prootFallbackGuard = """
             cn_has_busybox_applet() {
               cn_wanted=¤1
@@ -376,7 +388,12 @@ internal class ShellProcessSupervisor(
             fi
         """.trimIndent().replace('¤', 36.toChar())
         // 在 unshare 建挂载命名空间之前先就地准备宿主工作区，避免 /data/local/tmp 缺失或命名空间内首次创建触发无上下文 125。
-        val hostWorkspacePrep =
+        val legacyWorkspace = shellQuote(TerminalRuntime.legacyRootWorkspacePath)
+        val currentWorkspace = shellQuote(TerminalRuntime.ROOT_WORKSPACE_PATH)
+        val migrateRootWorkspace =
+            "if [ -d $legacyWorkspace ] && [ ! -e $currentWorkspace ]; then " +
+                "mv $legacyWorkspace $currentWorkspace 2>/dev/null || true; fi; "
+        val hostWorkspacePrep = migrateRootWorkspace +
             "if [ ! -d /data/local/tmp ]; then " +
                 "\"${'$'}cn_busybox\" mkdir -p /data/local/tmp || mkdir -p /data/local/tmp || " +
                 "{ echo '${mountFailedPrefix}${LinuxLaunchDiagnostics.STAGE_LOCAL_TMP_MKDIR}' >&2; exit $mountExit; }; " +
@@ -392,6 +409,7 @@ internal class ShellProcessSupervisor(
         return "$discovery; " +
             "cn_rootfs=$rootfs; " +
             prootFallbackGuard + "; " +
+            readyMarkerGuard +
             "[ -n \"${'$' }cn_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
             "{ [ -x \"${'$'}cn_rootfs/bin/sh\" ] || [ -h \"${'$'}cn_rootfs/bin/sh\" ]; } && " +
             "( [ -x \"${'$'}cn_rootfs/usr/bin/env\" ] || [ -x \"${'$'}cn_rootfs/bin/busybox\" ] ) || " +
