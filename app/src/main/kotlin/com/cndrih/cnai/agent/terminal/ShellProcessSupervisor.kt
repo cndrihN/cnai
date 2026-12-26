@@ -1,6 +1,7 @@
 package com.cndrih.cnai.agent.terminal
 
 import com.cndrih.cnai.core.logFailure
+import com.cndrih.cnai.core.CnNamingCompatibility
 
 import java.io.File
 import java.io.IOException
@@ -199,7 +200,7 @@ internal class ShellProcessSupervisor(
         ptyRows: Int = DEFAULT_PTY_ROWS,
     ): String {
         val managedCommand = command?.let { value ->
-            "$value\neta_status=${'$'}?\nwait\nexit ${'$'}cn_status"
+            "$value\ncn_status=${'$'}?\nwait\nexit ${'$'}cn_status"
         }
         val payload = when (environment) {
             TerminalEnvironment.ANDROID -> buildAndroidPayload(
@@ -283,8 +284,14 @@ internal class ShellProcessSupervisor(
         } else {
             ash
         }
-        return "$discovery; " +
-            "if [ -n \"${'$'}cn_busybox\" ]; then " +
+        val legacyWorkspace = shellQuote(TerminalRuntime.legacyRootWorkspacePath)
+        val currentWorkspace = shellQuote(TerminalRuntime.ROOT_WORKSPACE_PATH)
+        val workspaceMigration = if (identity == "root") {
+            "if [ -d $legacyWorkspace ] && [ ! -e $currentWorkspace ]; then " +
+                "mv $legacyWorkspace $currentWorkspace 2>/dev/null || true; fi; "
+        } else ""
+        return "$discovery; $workspaceMigration" +
+            "if [ -n \"\$cn_busybox\" ]; then " +
             "export CN_BUSYBOX=\"${'$'}cn_busybox\"; " +
             "$busyBoxShell; " +
             "else sh $shellArgument; fi"
@@ -357,6 +364,12 @@ internal class ShellProcessSupervisor(
             interactivePty = interactivePty,
             nativeDirectory = nativeDirectory,
         )
+        val environmentNotReady = LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER
+        val readyMarkerChecks = LinuxEnvironmentPaths.READY_MARKERS.joinToString(" || ") { marker ->
+            "[ -f \"\$cn_rootfs/$marker\" ]"
+        }
+        val readyMarkerGuard =
+            "if ! ( $readyMarkerChecks ); then echo '$environmentNotReady' >&2; exit $missingExit; fi; "
         val prootFallbackGuard = """
             cn_has_busybox_applet() {
               cn_wanted=¤1
@@ -376,7 +389,12 @@ internal class ShellProcessSupervisor(
             fi
         """.trimIndent().replace('¤', 36.toChar())
         // 在 unshare 建挂载命名空间之前先就地准备宿主工作区，避免 /data/local/tmp 缺失或命名空间内首次创建触发无上下文 125。
-        val hostWorkspacePrep =
+        val legacyWorkspace = shellQuote(TerminalRuntime.legacyRootWorkspacePath)
+        val currentWorkspace = shellQuote(TerminalRuntime.ROOT_WORKSPACE_PATH)
+        val migrateRootWorkspace =
+            "if [ -d $legacyWorkspace ] && [ ! -e $currentWorkspace ]; then " +
+                "mv $legacyWorkspace $currentWorkspace 2>/dev/null || true; fi; "
+        val hostWorkspacePrep = migrateRootWorkspace +
             "if [ ! -d /data/local/tmp ]; then " +
                 "\"${'$'}cn_busybox\" mkdir -p /data/local/tmp || mkdir -p /data/local/tmp || " +
                 "{ echo '${mountFailedPrefix}${LinuxLaunchDiagnostics.STAGE_LOCAL_TMP_MKDIR}' >&2; exit $mountExit; }; " +
@@ -392,7 +410,8 @@ internal class ShellProcessSupervisor(
         return "$discovery; " +
             "cn_rootfs=$rootfs; " +
             prootFallbackGuard + "; " +
-            "[ -n \"${'$' }cn_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
+            readyMarkerGuard +
+            "[ -n \"${'$'}cn_busybox\" ] || { echo '${LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER}' >&2; exit $missingExit; }; " +
             "{ [ -x \"${'$'}cn_rootfs/bin/sh\" ] || [ -h \"${'$'}cn_rootfs/bin/sh\" ]; } && " +
             "( [ -x \"${'$'}cn_rootfs/usr/bin/env\" ] || [ -x \"${'$'}cn_rootfs/bin/busybox\" ] ) || " +
             "{ echo '${LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER}' >&2; exit $missingExit; }; " +
@@ -572,10 +591,14 @@ internal class ShellProcessSupervisor(
     ) {
         val procPath = "/proc/${ownership.pid}"
         val expectedOwner = shellQuote("$CN_PROCESS_OWNER_ENV=${metadata.ownershipToken}")
+        val expectedLegacyOwner = shellQuote(
+            "${CnNamingCompatibility.legacyProcessOwnerEnv}=${metadata.ownershipToken}",
+        )
         val guardedCommand = if (requireOwnershipProof) {
             "[ -e $procPath ] || exit 0; " +
                 "[ -r $procPath/environ ] || exit 0; " +
-                "tr '\\000' '\\n' < $procPath/environ | grep -Fqx $expectedOwner || exit 0; " +
+                "tr '\\000' '\\n' < $procPath/environ | " +
+                "grep -Fqx -e $expectedOwner -e $expectedLegacyOwner || exit 0; " +
                 command
         } else {
             command

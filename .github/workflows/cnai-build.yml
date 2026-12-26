@@ -30,6 +30,11 @@ jobs:
           PYTHONPYCACHEPREFIX: ${{ runner.temp }}/cnai-pycache
         run: python3 -m py_compile scripts/validate-ubuntu-rootfs.py
 
+      - name: Test global CN archive migration
+        env:
+          PYTHONPYCACHEPREFIX: ${{ runner.temp }}/cnai-pycache
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
       - name: Prepare CNAI source
         id: prepare
         run: |
@@ -84,6 +89,11 @@ jobs:
           python3 scripts/rename_cn.py --apply
           git add -A
           python3 scripts/rename_cn.py --verify
+          if ! git diff --cached --quiet; then
+            echo "::error::The pull request omitted files changed by the global CN migration."
+            git diff --cached --stat
+            exit 1
+          fi
 
       - name: Restore cached Ubuntu ARM64 desktop rootfs
         if: steps.prepare.outputs.skip_build != 'true'

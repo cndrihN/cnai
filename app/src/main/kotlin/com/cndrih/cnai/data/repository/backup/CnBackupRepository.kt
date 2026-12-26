@@ -15,6 +15,7 @@ import com.cndrih.cnai.data.datastore.SettingsDataStore
 import com.cndrih.cnai.data.model.ProviderAuthModes
 import com.cndrih.cnai.R
 import com.cndrih.cnai.core.AndroidAgentLogger
+import com.cndrih.cnai.core.CnNamingCompatibility
 import com.cndrih.cnai.core.AppStrings
 import com.cndrih.cnai.core.safeLogType
 import com.cndrih.cnai.core.safeStackTrace
@@ -56,8 +57,8 @@ internal data class CnBackupDocument(
 ) {
     companion object {
         const val FORMAT = "cndrih-backup"
-        const val LEGACY_FORMAT = "cn-backup"
-        val SUPPORTED_FORMATS = setOf(FORMAT, LEGACY_FORMAT)
+        val LEGACY_FORMAT = CnNamingCompatibility.legacyBackupFormat
+        val SUPPORTED_FORMATS = setOf(FORMAT, LEGACY_FORMAT, CnNamingCompatibility.legacyCnBackupFormat)
         // 旧版会把未知原生 Provider 当作 OpenAI-compatible，必须通过备份版本阻止错误恢复。
         const val SCHEMA_VERSION = 4
     }

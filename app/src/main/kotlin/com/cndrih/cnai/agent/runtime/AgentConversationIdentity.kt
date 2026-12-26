@@ -1,6 +1,7 @@
 package com.cndrih.cnai.agent.runtime
 
 import java.security.MessageDigest
+import com.cndrih.cnai.core.CnNamingCompatibility
 import com.cndrih.cnai.agent.runtime.archive.AgentExternalArchivePayload
 import com.cndrih.cnai.agent.runtime.ipc.AgentRuntimeWire
 import com.cndrih.cnai.agent.runtime.ipc.AgentUiHandoffPayload
@@ -21,9 +22,12 @@ internal object AgentConversationIdentity {
     }
 
     fun archiveConversationId(source: String, conversationKey: String): String {
-        val prefix = if (source == AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE) "assistant-" else EXTERNAL_ARCHIVE_PREFIX
+        val isVoiceSource = source == AgentRuntimeWire.CN_VOICE_HANDOFF_SOURCE ||
+            source == CnNamingCompatibility.legacyVoiceHandoffSource
+        val prefix = if (isVoiceSource) "assistant-" else EXTERNAL_ARCHIVE_PREFIX
+        val digestSource = if (isVoiceSource) CnNamingCompatibility.legacyVoiceHandoffSource else source
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest("$source:$conversationKey".toByteArray(Charsets.UTF_8))
+            .digest("$digestSource:$conversationKey".toByteArray(Charsets.UTF_8))
             .take(12)
             .joinToString(separator = "") { byte -> "%02x".format(byte) }
         return prefix + digest

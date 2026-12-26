@@ -27,21 +27,29 @@ RULES = (
     (re.compile(rf"(?<=[a-z0-9]){TITLE}(?=[A-Z0-9_]|$)"), "Cn"),
     (re.compile(rf"(?<=[a-z0-9]){UPPER}(?=[A-Z0-9_]|$)"), "CN"),
 )
+# Kotlin source may contain the literal two-character escape sequence \\n before an identifier.
+ESCAPED_NEWLINE_RULES = (
+    (re.compile(rf"(?<=\\\\n){UPPER}(?=$|[^a-z])"), "CN"),
+    (re.compile(rf"(?<=\\\\n){TITLE}(?=$|[^a-z])"), "Cn"),
+    (re.compile(rf"(?<=\\\\n){LOWER}(?=$|[^a-z])"), "cn"),
+)
 LIB_PREFIX_PATTERN = re.compile(rf"(?<![A-Za-z0-9]){re.escape(LIB_PREFIX)}(?=_)")
+ESCAPED_LIB_PREFIX_PATTERN = re.compile(rf"(?<=\\\\n){re.escape(LIB_PREFIX)}(?=_)")
 ELF_MAGIC = b"\x7fELF"
 
 
 def transform_text(value: str) -> str:
     value = LIB_PREFIX_PATTERN.sub(NEW_LIB_PREFIX, value)
-    for pattern, replacement in RULES:
+    value = ESCAPED_LIB_PREFIX_PATTERN.sub(NEW_LIB_PREFIX, value)
+    for pattern, replacement in (*RULES, *ESCAPED_NEWLINE_RULES):
         value = pattern.sub(replacement, value)
     return value
 
 
 def contains_legacy_token(value: str) -> bool:
-    if LIB_PREFIX_PATTERN.search(value):
+    if LIB_PREFIX_PATTERN.search(value) or ESCAPED_LIB_PREFIX_PATTERN.search(value):
         return True
-    return any(pattern.search(value) for pattern, _ in RULES)
+    return any(pattern.search(value) for pattern, _ in (*RULES, *ESCAPED_NEWLINE_RULES))
 
 
 def transform_elf(data: bytes) -> bytes:
@@ -58,7 +66,7 @@ def transform_elf(data: bytes) -> bytes:
         lambda match: new_prefix + (b"\x00" * (len(match.group(0)) - len(new_prefix))),
         data,
     )
-    for pattern, replacement_text in RULES:
+    for pattern, replacement_text in (*RULES, *ESCAPED_NEWLINE_RULES):
         byte_pattern = re.compile(pattern.pattern.encode("ascii"))
         replacement = replacement_text.encode("ascii")
         data = byte_pattern.sub(
@@ -72,7 +80,7 @@ def has_legacy_bytes(data: bytes) -> bool:
     old_prefix = LIB_PREFIX.encode("ascii")
     if re.search(rb"(?<![A-Za-z0-9])" + re.escape(old_prefix) + rb"(?=_)", data):
         return True
-    for pattern, _ in RULES:
+    for pattern, _ in (*RULES, *ESCAPED_NEWLINE_RULES):
         if re.search(pattern.pattern.encode("ascii"), data):
             return True
     return False
@@ -80,10 +88,10 @@ def has_legacy_bytes(data: bytes) -> bool:
 
 def is_archive_name(name: str) -> bool:
     lower_name = name.lower()
-    return lower_name.endswith((".tgz", ".tar.gz", ".tar.xz", ".tar.bz2"))
+    return lower_name.endswith((".tgz", ".tar.gz", ".tar.xz", ".tar.bz2", ".tar"))
 
 
-def transform_archive(data: bytes) -> tuple[bytes, bool]:
+def transform_archive(data: bytes, archive_name: str) -> tuple[bytes, bool]:
     source_buffer = io.BytesIO(data)
     try:
         source = tarfile.open(fileobj=source_buffer, mode="r:*")
@@ -101,6 +109,15 @@ def transform_archive(data: bytes) -> tuple[bytes, bool]:
                 changed = True
                 member.name = new_name
                 member.linkname = new_link
+
+            # PAX extended headers override TarInfo.name/linkname when the archive is read.
+            # Keep their path metadata synchronized with the rewritten member fields.
+            if member.pax_headers:
+                member.pax_headers = dict(member.pax_headers)
+                if "path" in member.pax_headers:
+                    member.pax_headers["path"] = new_name
+                if "linkpath" in member.pax_headers:
+                    member.pax_headers["linkpath"] = new_link
 
             payload: bytes | None = None
             if original.isfile():
@@ -125,12 +142,21 @@ def transform_archive(data: bytes) -> tuple[bytes, bool]:
         return data, False
 
     output_buffer = io.BytesIO()
-    with tarfile.open(
-        fileobj=output_buffer,
-        mode="w:gz",
-        format=tarfile.PAX_FORMAT,
-        compresslevel=9,
-    ) as destination:
+    lower_name = archive_name.lower()
+    archive_mode = (
+        "w:xz" if lower_name.endswith(".tar.xz")
+        else "w:bz2" if lower_name.endswith(".tar.bz2")
+        else "w:gz" if lower_name.endswith((".tgz", ".tar.gz"))
+        else "w"
+    )
+    archive_options = {
+        "fileobj": output_buffer,
+        "mode": archive_mode,
+        "format": tarfile.PAX_FORMAT,
+    }
+    if archive_mode == "w:gz":
+        archive_options["compresslevel"] = 9
+    with tarfile.open(**archive_options) as destination:
         for member, payload in entries:
             if payload is None:
                 destination.addfile(member)
@@ -191,11 +217,22 @@ def rename_tracked_paths() -> int:
 def rewrite_tracked_contents() -> int:
     changed_count = 0
     for path in tracked_working_paths():
-        if path.is_symlink() or not path.is_file():
+        if path.is_symlink():
+            old_target = os.readlink(path)
+            new_target = transform_text(old_target)
+            if new_target != old_target:
+                temporary = path.with_name(path.name + ".cn-migrating")
+                if temporary.exists() or temporary.is_symlink():
+                    temporary.unlink()
+                temporary.symlink_to(new_target)
+                temporary.replace(path)
+                changed_count += 1
+            continue
+        if not path.is_file():
             continue
         data = path.read_bytes()
         if is_archive_name(path.name):
-            rewritten, changed = transform_archive(data)
+            rewritten, changed = transform_archive(data, path.name)
         elif data.startswith(ELF_MAGIC):
             rewritten = transform_elf(data)
             changed = rewritten != data
@@ -216,6 +253,8 @@ def rewrite_tracked_contents() -> int:
 def build_native_pty() -> None:
     source = ROOT / "app/src/main/cpp/cn_pty.c"
     output = ROOT / "app/src/main/jniLibs/arm64-v8a/libcn_pty.so"
+    if output.is_file() and not has_legacy_bytes(output.read_bytes()):
+        return
     versions_file = ROOT / "gradle/libs.versions.toml"
     version_match = re.search(
         r'(?m)^ndk\s*=\s*"([^"]+)"',
@@ -265,6 +304,12 @@ def audit_archive(path: Path, data: bytes, errors: list[str]) -> None:
         for member in archive.getmembers():
             if contains_legacy_token(member.name) or contains_legacy_token(member.linkname or ""):
                 errors.append(f"{path.relative_to(ROOT)}: legacy token in archive path {member.name}")
+            for header_name in ("path", "linkpath"):
+                header_value = member.pax_headers.get(header_name, "")
+                if contains_legacy_token(header_value):
+                    errors.append(
+                        f"{path.relative_to(ROOT)}: legacy token in PAX {header_name} for {member.name}"
+                    )
             if member.isfile():
                 stream = archive.extractfile(member)
                 payload = stream.read() if stream is not None else b""
@@ -288,7 +333,12 @@ def verify() -> None:
             errors.append(f"legacy token in tracked path: {name}")
             continue
         path = ROOT / name
-        if not path.exists() or path.is_symlink() or not path.is_file():
+        if path.is_symlink():
+            target = os.readlink(path)
+            if contains_legacy_token(target):
+                errors.append(f"legacy token in symlink target: {name} -> {target}")
+            continue
+        if not path.exists() or not path.is_file():
             continue
         data = path.read_bytes()
         if is_archive_name(name):
@@ -322,7 +372,7 @@ def main() -> None:
         moved = rename_tracked_paths()
         rewritten = rewrite_tracked_contents()
         build_native_pty()
-        print(f"Renamed {moved} tracked path(s), rewrote {rewritten} file(s), rebuilt ARM64 PTY.")
+        print(f"Renamed {moved} tracked path(s), rewrote {rewritten} file(s), verified ARM64 PTY.")
         return
     verify()
 

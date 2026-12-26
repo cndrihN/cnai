@@ -2,6 +2,7 @@ package com.cndrih.cnai.agent.terminal.linux
 
 import android.content.Context
 import com.cndrih.cnai.data.repository.LinuxEnvironmentSettingsRepository
+import com.cndrih.cnai.core.CnNamingCompatibility
 import java.io.File
 import com.cndrih.cnai.agent.terminal.LinuxDistribution
 import com.cndrih.cnai.agent.terminal.LinuxExecutionBackend
@@ -10,10 +11,14 @@ import com.cndrih.cnai.agent.terminal.TerminalPrivateStorage
 /** 两个 Linux rootfs 共用的磁盘布局和就绪判定。 */
 internal object LinuxEnvironmentPaths {
     const val READY_MARKER = ".cnai-environment-ready"
-    const val LEGACY_READY_MARKER = ".cn-environment-ready"
+    val LEGACY_READY_MARKER = CnNamingCompatibility.legacyEnvironmentReadyMarker
+    val LEGACY_READY_MARKERS: List<String> = listOf(
+        LEGACY_READY_MARKER,
+        CnNamingCompatibility.legacyCnEnvironmentReadyMarker,
+    )
     val READY_MARKERS: List<String> = listOf(
         READY_MARKER,
-        LEGACY_READY_MARKER,
+        *LEGACY_READY_MARKERS.toTypedArray(),
         UbuntuEnvironmentPaths.READY_MARKER,
     )
 
@@ -43,6 +48,7 @@ internal object LinuxEnvironmentPaths {
         if (rootfsPath.isNullOrBlank()) return false
         val rootfs = File(rootfsPath)
         if (!rootfs.isDirectory || !rootfs.canRead()) return false
+        CnNamingCompatibility.migrateLinuxRootfs(rootfs)
         if (READY_MARKERS.none { File(rootfs, it).isFile }) return false
         if (!File(rootfs, "etc").isDirectory) return false
 

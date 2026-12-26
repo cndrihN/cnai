@@ -6,6 +6,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import com.cndrih.cnai.core.CnNamingCompatibility
 
 @Database(
     entities = [
@@ -50,6 +51,9 @@ internal abstract class CnDatabase : RoomDatabase() {
 
         fun get(context: Context): CnDatabase =
             instance ?: synchronized(this) {
+                check(CnNamingCompatibility.migrateLegacyDatabase(context.applicationContext)) {
+                    "Unable to migrate existing application database to the CN filename."
+                }
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     CnDatabase::class.java,

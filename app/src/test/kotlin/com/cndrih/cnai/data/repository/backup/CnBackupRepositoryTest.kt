@@ -1,6 +1,7 @@
 package com.cndrih.cnai.data.repository.backup
 
 import com.cndrih.cnai.data.datastore.SettingsDataStore
+import com.cndrih.cnai.core.CnNamingCompatibility
 import com.cndrih.cnai.data.db.ConversationContextCheckpointEntity
 import com.cndrih.cnai.data.db.ConversationEntity
 import com.cndrih.cnai.data.db.ConversationMessageEntity
@@ -307,7 +308,15 @@ class CnBackupRepositoryTest {
     @Test
     fun versionOneBackupRemainsReadable() = runBlocking {
         val summary = CnBackupRepository.inspect(context, ByteArrayInputStream(
-            """{"format":"cn-backup","schemaVersion":1,"exportedAt":0}""".toByteArray(),
+            """{"format":"${CnNamingCompatibility.legacyBackupFormat}","schemaVersion":1,"exportedAt":0}""".toByteArray(),
+        ))
+        assertEquals(0, summary.characterCount)
+    }
+
+    @Test
+    fun previousCnBackupFormatRemainsReadable() = runBlocking {
+        val summary = CnBackupRepository.inspect(context, ByteArrayInputStream(
+            """{"format":"${CnNamingCompatibility.legacyCnBackupFormat}","schemaVersion":1,"exportedAt":0}""".toByteArray(),
         ))
         assertEquals(0, summary.characterCount)
     }

@@ -2,6 +2,7 @@ package com.cndrih.cnai.data.repository.backup
 
 import android.content.Context
 import com.cndrih.cnai.data.datastore.SettingsDataStore
+import com.cndrih.cnai.core.CnNamingCompatibility
 import com.cndrih.cnai.data.db.ConversationEntity
 import com.cndrih.cnai.data.db.ConversationContextCheckpointEntity
 import com.cndrih.cnai.data.db.ConversationMessageEntity
@@ -84,7 +85,7 @@ class CnBackupStreamingTest {
             "messages":[{"id":"m","conversationId":"c","sortIndex":0,"type":"user","content":"你好😀"}],
             "unknown":{"nested":[1,true,null,{"text":"忽略"}]},
             "conversations":[{"id":"c","title":"旧备份","thinkingEnabled":false,"createdAt":1,"updatedAt":2}],
-            "exportedAt":0,"schemaVersion":1,"format":"cn-backup"
+            "exportedAt":0,"schemaVersion":1,"format":"${CnNamingCompatibility.legacyBackupFormat}"
         }""".toByteArray()
 
         val summary = CnBackupRepository.import(context, ByteArrayInputStream(bytes))
@@ -133,7 +134,7 @@ class CnBackupStreamingTest {
         )
         val encoded = Json.encodeToString(document)
         val invalid = listOf(encoded, encoded.dropLast(2), "$encoded {}",
-            """{"format":"cn-backup","format":"other","exportedAt":0}""")
+            """{"format":"${CnNamingCompatibility.legacyBackupFormat}","format":"other","exportedAt":0}""")
         for (source in invalid) {
             var rejected = false
             try {

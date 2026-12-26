@@ -3,6 +3,7 @@ package com.cndrih.cnai.agent.terminal
 import com.cndrih.cnai.core.logFailure
 
 import com.cndrih.cnai.core.AgentLogger
+import com.cndrih.cnai.core.CnNamingCompatibility
 
 import android.content.Context
 import java.io.File
@@ -221,8 +222,13 @@ internal class DetachedTaskSupervisor(
             else -> daemonDir
         }
         val logPath = "$wireDir/$id.log"
-        val script = "mkdir -p ${shellQuote(wireDir)} && { cd ${shellQuote(cwd)} && " +
-            commandPayload(command, "$wireDir/$id.exit") + "; } > ${shellQuote(logPath)} 2>&1"
+        val exitPath = "$wireDir/$id.exit"
+        val exitTemp = "$exitPath.tmp"
+        val script = "mkdir -p ${shellQuote(wireDir)} && { " +
+            "if cd ${shellQuote(cwd)}; then ${commandPayload(command, exitPath)}; " +
+            "else cn_status=\$?; printf '%s\\n' \"\$cn_status\" > ${shellQuote(exitTemp)} && " +
+            "mv ${shellQuote(exitTemp)} ${shellQuote(exitPath)}; exit \"\$cn_status\"; fi; " +
+            "} > ${shellQuote(logPath)} 2>&1"
         val process = oneShotSupervisor.startShellProcess(identity, script, true, environment,
             linuxRootfsPath = rootfsPath(environment), linuxSharedMounts = linuxSharedMountsProvider())
             ?: return DaemonStartResult.Failed("PROCESS_START_FAILED", "无法启动后台命令")
@@ -300,7 +306,7 @@ internal class DetachedTaskSupervisor(
     }
 
     private fun commandPayload(command: String, exitPath: String): String {
-        val payload = "$command\neta_command_status=${'$'}?\nwait\nexit ${'$'}cn_command_status"
+        val payload = "$command\ncn_command_status=${'$'}?\nwait\nexit ${'$'}cn_command_status"
         // 命令自身可调用 exit；在子壳执行后由宿主壳原子记录退出码，App 重启后仍可确认结果。
         return "{ sh -c ${shellQuote(payload)}; cn_status=$?; " +
             "printf '%s\\n' \"${'$'}cn_status\" > ${shellQuote("$exitPath.tmp")} && " +
@@ -361,8 +367,10 @@ internal class DetachedTaskSupervisor(
     private fun aliveCheckFunction(): String =
         "cn_alive() { " +
             "if [ -d /proc ]; then " +
-                "[ -d /proc/\$1 ] && " +
-                "tr '\\000' '\\n' < /proc/\$1/environ 2>/dev/null | grep -Fqx \"\$2\"; " +
+                "[ -d /proc/\$1 ] && [ -r /proc/\$1/environ ] || return 1; " +
+                "tr '\\000' '\\n' < /proc/\$1/environ 2>/dev/null | grep -Fqx \"\$2\" && return 0; " +
+                "cn_legacy_owner=${shellQuote(CnNamingCompatibility.legacyProcessOwnerEnv)}=${'$'}{2#*=}; " +
+                "tr '\\000' '\\n' < /proc/\$1/environ 2>/dev/null | grep -Fqx \"\$cn_legacy_owner\"; " +
             "else kill -0 \"\$1\" 2>/dev/null; fi; " +
             "}"
 

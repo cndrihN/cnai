@@ -1,6 +1,7 @@
 package com.cndrih.cnai.agent.terminal.linux
 
 import org.junit.Assert.assertEquals
+import com.cndrih.cnai.core.CnNamingCompatibility
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -62,6 +63,27 @@ class LinuxEnvironmentPathsTest {
     @Test
     fun newInstallMarkerUsesCnNamespaceAndKeepsLegacyCompatibility() {
         assertEquals(".cnai-environment-ready", LinuxEnvironmentPaths.READY_MARKER)
-        assertTrue(LinuxEnvironmentPaths.READY_MARKERS.contains(".cn-environment-ready"))
+        assertTrue(LinuxEnvironmentPaths.READY_MARKERS.contains(CnNamingCompatibility.legacyEnvironmentReadyMarker))
+        assertTrue(LinuxEnvironmentPaths.READY_MARKERS.contains(CnNamingCompatibility.legacyCnEnvironmentReadyMarker))
+    }
+
+    @Test
+    fun migratesPreviouslyAcceptedCnMarkerWithoutLosingRootfsReadiness() {
+        val rootfs = temporaryFolder.newFolder("previous-cn-marker")
+        File(rootfs, "etc").mkdirs()
+        File(rootfs, "bin/sh").apply {
+            parentFile?.mkdirs()
+            writeText("#!/bin/sh\\nexit 0\\n")
+            setExecutable(true)
+        }
+        File(rootfs, "usr/bin/env").apply {
+            parentFile?.mkdirs()
+            writeText("#!/bin/sh\\nexit 0\\n")
+            setExecutable(true)
+        }
+        File(rootfs, CnNamingCompatibility.legacyCnEnvironmentReadyMarker).createNewFile()
+
+        assertTrue(LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath))
+        assertTrue(File(rootfs, LinuxEnvironmentPaths.READY_MARKER).isFile)
     }
 }
