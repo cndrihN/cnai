@@ -37,7 +37,7 @@ class AgentMemoryStoreTest {
     @Test
     fun supportsPagingCaseInsensitiveSearchAndLineMetadata() {
         val store = store()
-        store.replaceAll("# 核心记忆\n喜欢 Kotlin\n## 项目\nEta Agent\n其他")
+        store.replaceAll("# 核心记忆\n喜欢 Kotlin\n## 项目\nCn Agent\n其他")
 
         val page = store.read(startLine = 3, maxChars = 20)
         assertEquals(3, page.startLine)
