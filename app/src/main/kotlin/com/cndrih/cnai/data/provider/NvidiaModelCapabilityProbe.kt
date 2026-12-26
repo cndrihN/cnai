@@ -91,6 +91,26 @@ internal object NvidiaModelCapabilityProbe {
         )
     }
 
+    /**
+     * Tool-only live capability check for CI. Unlike [run], this avoids image and
+     * reasoning probes so the emulator can verify every currently listed model.
+     * Null means the endpoint did not conclusively classify the capability.
+     */
+    internal suspend fun probeToolCallingOnly(
+        provider: ProviderSetting,
+        model: Model,
+        client: OkHttpClient = AgentHttpClient.client,
+    ): Boolean? = withContext(Dispatchers.IO) {
+        require(provider.apiKey.isNotBlank()) { "Add the NVIDIA API key before testing endpoint capabilities." }
+        val baseUrl = model.normalizedBaseUrlOverride ?: provider.baseUrl
+        val endpoint = ProviderUrls.openAiChatCompletionsUrl(baseUrl)
+        val http = client.newBuilder()
+            .callTimeout(35, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+        probeToolCalling(http, endpoint, provider, model)
+    }
+
     private fun probeToolCalling(
         client: OkHttpClient,
         endpoint: String,
