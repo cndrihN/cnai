@@ -76,7 +76,7 @@ internal data class ConsoleUiState(
 internal class ConsoleStore(
     context: Context,
     private val scope: CoroutineScope,
-) {
+) : InteractiveTerminalBridge {
     private companion object {
         const val FLUSH_INTERVAL_MS = 50L
         /** 同步输出期间暂缓发布帧的上限；程序漏发结束标记时不至于让画面一直停住。 */
