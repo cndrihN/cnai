@@ -1,7 +1,9 @@
 package com.cndrih.cnai.agent.terminal.linux
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,6 +15,11 @@ import com.cndrih.cnai.agent.model.provider.ProviderRequest
 import com.cndrih.cnai.agent.model.provider.ProviderRequestPurpose
 import com.cndrih.cnai.agent.model.provider.ProviderResponse
 import com.cndrih.cnai.agent.runtime.AgentRunController
+import com.cndrih.cnai.agent.terminal.RootShellTerminalController
+import com.cndrih.cnai.agent.terminal.TerminalExecutionContext
+import com.cndrih.cnai.core.AndroidAgentLogger
+import com.cndrih.cnai.ui.app.TerminalSessionHost
+import com.cndrih.cnai.ui.screens.ubuntu.UbuntuDesktopActivity
 import com.cndrih.cnai.agent.model.catalog.AgentToolCatalog
 import com.cndrih.cnai.agent.terminal.LinuxDistribution
 import com.cndrih.cnai.agent.terminal.LinuxExecutionBackend
@@ -116,16 +123,49 @@ class LinuxAndNvidiaEndToEndTest {
         assertTrue(shellCheck.output.contains("CNAI_UBUNTU_PROOT_OK"))
         Log.i(TAG, "UBUNTU_E2E_STAGE=SHELL_CHECK_END")
 
+        var desktopActivity: UbuntuDesktopActivity? = null
         try {
             Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_LAUNCH_BEGIN")
             val launched = runBlocking(Dispatchers.IO) { UbuntuDesktopSessionManager.start(context) }
             assertTrue(
-                "Ubuntu XFCE/VNC/noVNC launch failed: ${UbuntuDesktopSessionManager.lastStartErrorMessage()}",
+                "Ubuntu XFCE/VNC/noVNC launch failed: \${UbuntuDesktopSessionManager.lastStartErrorMessage()}",
                 launched,
             )
-            assertTrue("Desktop process exited or VNC/noVNC ports did not stay ready", UbuntuDesktopSessionManager.isRunning())
-            Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_LAUNCH_END")
+            assertTrue("Desktop process or verified noVNC page is not ready", UbuntuDesktopSessionManager.isRunning())
+
+            // isRunning() is called by the real Activity on the UI thread. This assertion catches
+            // accidental socket/HTTP probes on the main thread, which Android rejects.
+            var runningOnMainThread = false
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                runningOnMainThread = UbuntuDesktopSessionManager.isRunning()
+            }
+            assertTrue("Ubuntu desktop readiness must be safe to query from the UI thread", runningOnMainThread)
+
+            val launchIntent = Intent(context, UbuntuDesktopActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            desktopActivity = InstrumentationRegistry.getInstrumentation()
+                .startActivitySync(launchIntent) as UbuntuDesktopActivity
+            val pageDeadline = System.currentTimeMillis() + 30_000L
+            while (
+                !desktopActivity.desktopPageLoaded &&
+                desktopActivity.desktopPageError == null &&
+                System.currentTimeMillis() < pageDeadline
+            ) {
+                SystemClock.sleep(100)
+            }
+            assertTrue(
+                "Ubuntu desktop Activity did not render noVNC: error=\${desktopActivity.desktopPageError}, url=\${desktopActivity.desktopWebViewUrl}",
+                desktopActivity.desktopPageLoaded,
+            )
+            assertTrue(
+                "Ubuntu desktop WebView opened an unexpected page: \${desktopActivity.desktopWebViewUrl}",
+                desktopActivity.desktopWebViewUrl.startsWith(UbuntuDesktopActivity.DESKTOP_PAGE_URL),
+            )
+            Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_WEBVIEW_RENDERED")
         } finally {
+            desktopActivity?.let { activity ->
+                InstrumentationRegistry.getInstrumentation().runOnMainSync { activity.finish() }
+            }
             UbuntuDesktopSessionManager.stop()
         }
     }
@@ -214,7 +254,26 @@ class LinuxAndNvidiaEndToEndTest {
             "CNAI did not expose its complete Linux/filesystem/browser/web tool set: missing=$missing available=$names",
             missing.isEmpty(),
         )
-        Log.i(TAG, "CNAI model tool catalog passed: ${expected.sorted().joinToString()}")
+        val terminalFunction = (0 until catalog.length())
+            .mapNotNull { index -> catalog.optJSONObject(index)?.optJSONObject("function") }
+            .first { it.optString("name") == "terminal" }
+        val actions = terminalFunction.optJSONObject("parameters")
+            ?.optJSONObject("properties")
+            ?.optJSONObject("action")
+            ?.optJSONArray("enum")
+        val interactiveActions = (0 until (actions?.length() ?: 0)).mapNotNull { actions?.optString(it) }.toSet()
+        val requiredInteractiveActions = setOf(
+            "interactive_open",
+            "interactive_read",
+            "interactive_write",
+            "interactive_resize",
+            "interactive_close",
+        )
+        assertTrue(
+            "AI terminal tool is missing interactive PTY actions: \${requiredInteractiveActions - interactiveActions}",
+            interactiveActions.containsAll(requiredInteractiveActions),
+        )
+        Log.i(TAG, "CNAI model tool catalog passed, including interactive PTY actions: \${requiredInteractiveActions.sorted()}")
     }
 
     @Test
@@ -667,6 +726,151 @@ class LinuxAndNvidiaEndToEndTest {
             "NVIDIA live E2E passed: ${probes.size} sampled models, ${toolCapable.size} function-call capable, " +
                 "Linux distributions=${distributions.joinToString { it.wireName }}",
         )
+    }
+
+    @Test
+    fun test06_aiTerminalSupportsGitHubDeviceAuthThroughPersistentPty() {
+        selectProotDistribution(LinuxDistribution.UBUNTU)
+        val rootfs = UbuntuEnvironmentPaths.rootfsDir(context)
+        val fakeGhScript = listOf(
+            "#!/bin/sh",
+            "if [ \"\$1\" != auth ] || [ \"\$2\" != login ]; then exit 64; fi",
+            "if [ ! -t 0 ]; then echo CNAI_GH_NOT_A_TTY; exit 65; fi",
+            "printf '%s\\n' 'CNAI_GH_DEVICE_URL=https://github.com/login/device'",
+            "printf '%s\\n' 'CNAI_GH_DEVICE_CODE=ABCD-EFGH'",
+            "printf '%s\\n' 'CNAI_GH_WAITING_FOR_APPROVAL'",
+            "IFS= read -r approval",
+            "if [ \"\$approval\" != approved ]; then exit 66; fi",
+            "printf '%s\\n' 'CNAI_GH_AUTH_SUCCESS'",
+        ).joinToString("\\n")
+        val installFakeGh = (
+            "mkdir -p /workspace/.cnai-gh-e2e/bin && " +
+                "cat > /workspace/.cnai-gh-e2e/bin/gh <<'CNAI_GH_E2E'\\n" +
+                fakeGhScript + "\\nCNAI_GH_E2E\\n" +
+                "chmod 0755 /workspace/.cnai-gh-e2e/bin/gh"
+        )
+        val installed = runBlocking(Dispatchers.IO) {
+            InstallerShellRunner.run(
+                command = installFakeGh,
+                timeoutSeconds = 45,
+                environment = TerminalEnvironment.UBUNTU,
+                linuxRootfsPath = rootfs.absolutePath,
+            )
+        }
+        assertEquals("Unable to prepare the isolated fake gh CLI: \${installed.output}", 0, installed.exitCode)
+
+        val console = TerminalSessionHost.get(context).console
+        val terminal = RootShellTerminalController(
+            logger = AndroidAgentLogger,
+            rootAvailable = { false },
+            executionContext = TerminalExecutionContext(
+                linuxEnvironment = TerminalEnvironment.UBUNTU,
+                linuxRootfsPath = rootfs.absolutePath,
+            ),
+            interactiveTerminalProvider = { console },
+        )
+        var sessionId: String? = null
+        try {
+            val opened = JSONObject(
+                terminal.executeTool(
+                    "terminal",
+                    JSONObject()
+                        .put("action", "interactive_open")
+                        .put("environment", "linux")
+                        .put("cwd", "/workspace")
+                        .put("cols", 100)
+                        .put("rows", 32),
+                ),
+            )
+            assertTrue("AI terminal could not open its interactive PTY: $opened", opened.optBoolean("ok"))
+            sessionId = opened.optString("session_id")
+            assertTrue("interactive_open did not return a pty_ session id: $opened", sessionId.startsWith("pty_"))
+            assertTrue("PTY was not registered with the visible CNAI Terminal UI", opened.optBoolean("visible_in_cnai_terminal"))
+
+            val pathSet = JSONObject(
+                terminal.executeTool(
+                    "terminal",
+                    JSONObject()
+                        .put("action", "interactive_write")
+                        .put("session_id", sessionId)
+                        .put("input", "export PATH=/workspace/.cnai-gh-e2e/bin:\\$PATH\\n"),
+                ),
+            )
+            assertTrue("Could not write PATH into the live PTY: $pathSet", pathSet.optBoolean("ok"))
+            val commandSent = JSONObject(
+                terminal.executeTool(
+                    "terminal",
+                    JSONObject()
+                        .put("action", "interactive_write")
+                        .put("session_id", sessionId)
+                        .put("input", "gh auth login\\n"),
+                ),
+            )
+            assertTrue("Could not send gh auth login into the live PTY: $commandSent", commandSent.optBoolean("ok"))
+
+            val prompt = awaitInteractiveOutput(terminal, sessionId, "CNAI_GH_WAITING_FOR_APPROVAL")
+            assertTrue("The fake gh CLI did not expose the browser URL: $prompt", prompt.optString("output").contains("https://github.com/login/device"))
+            assertTrue("The interactive tool did not redact a GitHub device code: $prompt", prompt.optBoolean("redacted_sensitive_data"))
+            assertTrue("The model-facing PTY output leaked the GitHub device code", !prompt.optString("output").contains("ABCD-EFGH"))
+
+            var visibleText = ""
+            val visibleDeadline = System.currentTimeMillis() + 10_000L
+            while (System.currentTimeMillis() < visibleDeadline) {
+                visibleText = console.uiState.value.frame.lines.joinToString("\\n") { line ->
+                    line.cells.joinToString("") { cell -> cell.text }
+                }
+                if (visibleText.contains("ABCD-EFGH")) break
+                SystemClock.sleep(100)
+            }
+            assertTrue(
+                "The user's live CNAI Terminal screen must retain the real device code while tool output redacts it. Screen=\$visibleText",
+                visibleText.contains("ABCD-EFGH"),
+            )
+
+            val approvalSent = JSONObject(
+                terminal.executeTool(
+                    "terminal",
+                    JSONObject()
+                        .put("action", "interactive_write")
+                        .put("session_id", sessionId)
+                        .put("input", "approved\\n"),
+                ),
+            )
+            assertTrue("The PTY rejected the user's approval input: $approvalSent", approvalSent.optBoolean("ok"))
+            val completed = awaitInteractiveOutput(terminal, sessionId, "CNAI_GH_AUTH_SUCCESS")
+            assertTrue("Fake gh auth login did not finish after interactive input: $completed", completed.optString("output").contains("CNAI_GH_AUTH_SUCCESS"))
+            Log.i(TAG, "INTERACTIVE_GH_E2E=PASSED pty=$sessionId prompt_code_redacted=true ui_code_visible=true")
+        } finally {
+            sessionId?.let { id ->
+                runCatching {
+                    terminal.executeTool("terminal", JSONObject().put("action", "interactive_close").put("session_id", id))
+                }
+            }
+            terminal.close()
+        }
+    }
+
+    private fun awaitInteractiveOutput(
+        terminal: RootShellTerminalController,
+        sessionId: String,
+        marker: String,
+    ): JSONObject {
+        val deadline = System.currentTimeMillis() + 15_000L
+        var last = JSONObject()
+        while (System.currentTimeMillis() < deadline) {
+            last = JSONObject(
+                terminal.executeTool(
+                    "terminal",
+                    JSONObject()
+                        .put("action", "interactive_read")
+                        .put("session_id", sessionId)
+                        .put("max_chars", 12_000),
+                ),
+            )
+            if (last.optBoolean("ok") && last.optString("output").contains(marker)) return last
+            Thread.sleep(100)
+        }
+        throw AssertionError("Interactive PTY did not reach $marker; last output=\${last.toString().take(1_500)}")
     }
 
     private fun isLikelyNvidiaChatModel(modelId: String): Boolean {
