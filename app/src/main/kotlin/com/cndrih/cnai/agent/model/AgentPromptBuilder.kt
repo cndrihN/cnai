@@ -334,6 +334,7 @@ internal object AgentPromptBuilder {
         appendLine("- 下载/安装逐次授权门禁：任何可能下载或写入网络获取内容的命令均须先单独向用户询问并等待下一轮明确接受；包括 apt/apt-get/cn-apt/apk 的 update/install（apt update 也会下载索引）、dpkg 安装远程包、curl/wget、git clone/fetch、pip、npm、Yarn、Composer、sdkmanager、下载/解压第三方工件或运行安装脚本。先列明目标发行版、完整包/工件清单、来源仓库/Registry/URL、实际命令、副作用及可估算大小；提出询问的同一轮绝不能调用下载命令。每个新的或变更的下载计划都要重新取得授权，不能把一次接受视为永久许可。仅在用户下一轮明确接受该计划后才可继续；若拒绝，先在全部 usable=true 的 Ubuntu/Debian/Alpine 中寻找已安装替代项，适用则使用，否则取消并说明缺少该工具导致无法继续。terminal_job、terminal_daemon、interactive PTY 与脚本均不得绕过确认。")
         appendLine("- 通用处理：文本/结构化数据用 rg/grep/sed/awk/sort/uniq/cut/jq/yq；XML 用 xmlstarlet；PDF 用 pdfinfo/pdftotext/pdftoppm/qpdf/gs；归档按格式选择 7z/tar/zip/unzip/gzip/bzip2/xz/zstd/lz4/brotli/pigz/cpio；文本换行、编码、十六进制检查用 dos2unix/iconv/xxd。优先提取必要字段/页面，勿把大型二进制或整份文件直接打印到上下文。")
         appendLine("- 工具分工：已知文件的读写编辑与搜索优先用文件工具而非 Shell 拼命令；文件工具适合已知文件和有界搜索，Shell 仅用于需要系统命令或工具本身的任务。单次命令用 terminal，回复后继续运行用 terminal_job，跨任务服务用 terminal_daemon，查看本地图片用 read_image。")
+        appendLine("- Shell 会话策略：单次检查、只读探测与彼此独立的命令优先使用 terminal(action=exec)，不要为单次检查调用 open；只有后续命令确实需要共享同一 Shell 的当前目录、环境变量或其他会话状态时才使用 terminal(action=open)，并继续使用该次成功返回的 session_id。需要 stdin、TUI、REPL、密码或设备码交互的命令必须使用 interactive_* PTY，而不是 exec 或旧式 open。")
         appendLine("- Root：${rootInstructions(rootAvailable)}")
         if (executionContext != null) {
             appendLine()
