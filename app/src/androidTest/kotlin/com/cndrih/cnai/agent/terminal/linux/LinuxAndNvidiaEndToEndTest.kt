@@ -744,11 +744,11 @@ class LinuxAndNvidiaEndToEndTest {
             "IFS= read -r approval",
             "if [ \"\$approval\" != approved ]; then exit 66; fi",
             "printf '%s\\n' 'CNAI_GH_AUTH_SUCCESS'",
-        ).joinToString("\\n")
+        ).joinToString("\n")
         val installFakeGh = (
             "mkdir -p /workspace/.cnai-gh-e2e/bin && " +
-                "cat > /workspace/.cnai-gh-e2e/bin/gh <<'CNAI_GH_E2E'\\n" +
-                fakeGhScript + "\\nCNAI_GH_E2E\\n" +
+                "cat > /workspace/.cnai-gh-e2e/bin/gh <<'CNAI_GH_E2E'\n" +
+                fakeGhScript + "\nCNAI_GH_E2E\n" +
                 "chmod 0755 /workspace/.cnai-gh-e2e/bin/gh"
         )
         val installed = runBlocking(Dispatchers.IO) {
@@ -759,7 +759,7 @@ class LinuxAndNvidiaEndToEndTest {
                 linuxRootfsPath = rootfs.absolutePath,
             )
         }
-        assertEquals("Unable to prepare the isolated fake gh CLI: \${installed.output}", 0, installed.exitCode)
+        assertEquals("Unable to prepare the isolated fake gh CLI: " + installed.output, 0, installed.exitCode)
 
         val console = TerminalSessionHost.get(context).console
         val terminal = RootShellTerminalController(
@@ -784,9 +784,10 @@ class LinuxAndNvidiaEndToEndTest {
                         .put("rows", 32),
                 ),
             )
-            assertTrue("AI terminal could not open its interactive PTY: $opened", opened.optBoolean("ok"))
-            sessionId = opened.optString("session_id")
-            assertTrue("interactive_open did not return a pty_ session id: $opened", sessionId.startsWith("pty_"))
+            assertTrue("AI terminal could not open its interactive PTY: " + opened, opened.optBoolean("ok"))
+            val openedSessionId = opened.optString("session_id")
+            sessionId = openedSessionId
+            assertTrue("interactive_open did not return a pty_ session id: " + opened, openedSessionId.startsWith("pty_"))
             assertTrue("PTY was not registered with the visible CNAI Terminal UI", opened.optBoolean("visible_in_cnai_terminal"))
 
             val pathSet = JSONObject(
@@ -794,38 +795,38 @@ class LinuxAndNvidiaEndToEndTest {
                     "terminal",
                     JSONObject()
                         .put("action", "interactive_write")
-                        .put("session_id", sessionId)
-                        .put("input", "export PATH=/workspace/.cnai-gh-e2e/bin:\\$PATH\\n"),
+                        .put("session_id", openedSessionId)
+                        .put("input", "export PATH=/workspace/.cnai-gh-e2e/bin:\$PATH\n"),
                 ),
             )
-            assertTrue("Could not write PATH into the live PTY: $pathSet", pathSet.optBoolean("ok"))
+            assertTrue("Could not write PATH into the live PTY: " + pathSet, pathSet.optBoolean("ok"))
             val commandSent = JSONObject(
                 terminal.executeTool(
                     "terminal",
                     JSONObject()
                         .put("action", "interactive_write")
-                        .put("session_id", sessionId)
-                        .put("input", "gh auth login\\n"),
+                        .put("session_id", openedSessionId)
+                        .put("input", "gh auth login\n"),
                 ),
             )
-            assertTrue("Could not send gh auth login into the live PTY: $commandSent", commandSent.optBoolean("ok"))
+            assertTrue("Could not send gh auth login into the live PTY: " + commandSent, commandSent.optBoolean("ok"))
 
-            val prompt = awaitInteractiveOutput(terminal, sessionId, "CNAI_GH_WAITING_FOR_APPROVAL")
-            assertTrue("The fake gh CLI did not expose the browser URL: $prompt", prompt.optString("output").contains("https://github.com/login/device"))
-            assertTrue("The interactive tool did not redact a GitHub device code: $prompt", prompt.optBoolean("redacted_sensitive_data"))
+            val prompt = awaitInteractiveOutput(terminal, openedSessionId, "CNAI_GH_WAITING_FOR_APPROVAL")
+            assertTrue("The fake gh CLI did not expose the browser URL: " + prompt, prompt.optString("output").contains("https://github.com/login/device"))
+            assertTrue("The interactive tool did not redact a GitHub device code: " + prompt, prompt.optBoolean("redacted_sensitive_data"))
             assertTrue("The model-facing PTY output leaked the GitHub device code", !prompt.optString("output").contains("ABCD-EFGH"))
 
             var visibleText = ""
             val visibleDeadline = System.currentTimeMillis() + 10_000L
             while (System.currentTimeMillis() < visibleDeadline) {
-                visibleText = console.uiState.value.frame.lines.joinToString("\\n") { line ->
+                visibleText = console.uiState.value.frame.lines.joinToString("\n") { line ->
                     line.cells.joinToString("") { cell -> cell.text }
                 }
                 if (visibleText.contains("ABCD-EFGH")) break
                 SystemClock.sleep(100)
             }
             assertTrue(
-                "The user's live CNAI Terminal screen must retain the real device code while tool output redacts it. Screen=\$visibleText",
+                "The user's live CNAI Terminal screen must retain the real device code while tool output redacts it. Screen=" + visibleText,
                 visibleText.contains("ABCD-EFGH"),
             )
 
@@ -834,14 +835,14 @@ class LinuxAndNvidiaEndToEndTest {
                     "terminal",
                     JSONObject()
                         .put("action", "interactive_write")
-                        .put("session_id", sessionId)
-                        .put("input", "approved\\n"),
+                        .put("session_id", openedSessionId)
+                        .put("input", "approved\n"),
                 ),
             )
-            assertTrue("The PTY rejected the user's approval input: $approvalSent", approvalSent.optBoolean("ok"))
-            val completed = awaitInteractiveOutput(terminal, sessionId, "CNAI_GH_AUTH_SUCCESS")
-            assertTrue("Fake gh auth login did not finish after interactive input: $completed", completed.optString("output").contains("CNAI_GH_AUTH_SUCCESS"))
-            Log.i(TAG, "INTERACTIVE_GH_E2E=PASSED pty=$sessionId prompt_code_redacted=true ui_code_visible=true")
+            assertTrue("The PTY rejected the user's approval input: " + approvalSent, approvalSent.optBoolean("ok"))
+            val completed = awaitInteractiveOutput(terminal, openedSessionId, "CNAI_GH_AUTH_SUCCESS")
+            assertTrue("Fake gh auth login did not finish after interactive input: " + completed, completed.optString("output").contains("CNAI_GH_AUTH_SUCCESS"))
+            Log.i(TAG, "INTERACTIVE_GH_E2E=PASSED pty=" + openedSessionId + " prompt_code_redacted=true ui_code_visible=true")
         } finally {
             sessionId?.let { id ->
                 runCatching {
@@ -872,7 +873,7 @@ class LinuxAndNvidiaEndToEndTest {
             if (last.optBoolean("ok") && last.optString("output").contains(marker)) return last
             Thread.sleep(100)
         }
-        throw AssertionError("Interactive PTY did not reach $marker; last output=\${last.toString().take(1_500)}")
+        throw AssertionError("Interactive PTY did not reach " + marker + "; last output=" + last.toString().take(1_500))
     }
 
     private fun isLikelyNvidiaChatModel(modelId: String): Boolean {
