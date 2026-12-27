@@ -18,6 +18,7 @@ import com.cndrih.cnai.agent.model.provider.ProviderRequestPurpose
 import com.cndrih.cnai.agent.model.provider.ProviderResponse
 import com.cndrih.cnai.agent.runtime.AgentRunController
 import com.cndrih.cnai.agent.terminal.RootShellTerminalController
+import com.cndrih.cnai.agent.terminal.TerminalToolArgumentNormalizer
 import com.cndrih.cnai.agent.terminal.TerminalExecutionContext
 import com.cndrih.cnai.core.AndroidAgentLogger
 import com.cndrih.cnai.ui.app.TerminalSessionHost
@@ -756,16 +757,29 @@ class LinuxAndNvidiaEndToEndTest {
                     rejected.set("Unexpected function name: ${call.name}")
                     AgentModelClient.ToolResult(JSONObject().put("ok", false).put("error", "Unexpected tool").toString())
                 } else {
-                    val arguments = runCatching { JSONObject(call.argumentsJson.ifBlank { "{}" }) }.getOrNull()
+                    // Mirror the production AgentLoop dispatch path: models may put a recognized
+                    // Linux environment alias in session_id, which must be normalized before validation.
+                    val normalizedArgumentsJson = TerminalToolArgumentNormalizer.normalizeArguments(
+                        call.name,
+                        call.argumentsJson,
+                    )
+                    val arguments = runCatching {
+                        JSONObject(normalizedArgumentsJson.ifBlank { "{}" })
+                    }.getOrNull()
                     if (arguments == null) {
-                        rejected.set("Terminal arguments were not valid JSON")
+                        rejected.set(
+                            "Terminal arguments were not valid JSON: raw=${call.argumentsJson.take(300)}",
+                        )
                         AgentModelClient.ToolResult(JSONObject().put("ok", false).put("error", "Invalid arguments").toString())
                     } else {
                         val action = arguments.optString("action").ifBlank { "exec" }
                         val environment = arguments.optString("environment")
                         val command = arguments.optString("command")
                         if (action != "exec" || environment != "linux" || !command.contains(marker)) {
-                            rejected.set("Model did not request the expected Linux terminal action")
+                            rejected.set(
+                                "Model did not request the expected Linux terminal action: " +
+                                    "raw=${call.argumentsJson.take(300)}, normalized=${normalizedArgumentsJson.take(300)}",
+                            )
                             AgentModelClient.ToolResult(
                                 JSONObject().put("ok", false)
                                     .put("error", "Use action=exec, environment=linux, and include the requested marker.")
