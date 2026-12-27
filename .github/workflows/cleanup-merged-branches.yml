@@ -51,13 +51,6 @@ jobs:
               throw new Error("Explicit confirmation is required to delete every branch except main.");
             }
 
-            // Enable GitHub's built-in deletion after future PR merges.
-            await github.rest.repos.update({
-              owner,
-              repo,
-              delete_branch_on_merge: true
-            });
-
             // No outstanding PR may keep pointing at an old local branch.
             const openPullRequests = await github.paginate(github.rest.pulls.list, {
               owner, repo, state: "open", per_page: 100
