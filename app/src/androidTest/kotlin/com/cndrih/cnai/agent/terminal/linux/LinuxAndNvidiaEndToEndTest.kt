@@ -122,6 +122,10 @@ class LinuxAndNvidiaEndToEndTest {
         assertEquals("Ubuntu PRoot shell failed: ${shellCheck.output}", 0, shellCheck.exitCode)
         assertTrue(shellCheck.output.contains("CNAI_UBUNTU_PROOT_OK"))
         Log.i(TAG, "UBUNTU_E2E_STAGE=SHELL_CHECK_END")
+        Log.i(TAG, "UBUNTU_E2E_STAGE=WEB_DEV_TOOLCHAIN_BEGIN")
+        assertUbuntuWebDevToolchain(rootfs)
+        assertUbuntuExplicitTerminalEnvironmentRouting(rootfs)
+        Log.i(TAG, "UBUNTU_E2E_STAGE=WEB_DEV_TOOLCHAIN_END")
 
         var desktopActivity: UbuntuDesktopActivity? = null
         try {
@@ -191,6 +195,96 @@ class LinuxAndNvidiaEndToEndTest {
         }
     }
 
+    private fun assertUbuntuWebDevToolchain(rootfs: File) {
+        val command = """
+            set -eu
+            command -v php php8.3 php8.4 composer node npm yarn apache2ctl mysqld mysql mysqladmin ffmpeg cmake jadx
+            test "$(php8.3 -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" = "8.3"
+            test "$(php8.4 -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" = "8.4"
+            test "$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" = "8.4"
+            php8.3 -r 'exit(extension_loaded("mysqli") && extension_loaded("curl") && extension_loaded("mbstring") && extension_loaded("xml") && extension_loaded("zip") ? 0 : 1);'
+            php8.4 -r 'exit(extension_loaded("mysqli") && extension_loaded("curl") && extension_loaded("mbstring") && extension_loaded("xml") && extension_loaded("zip") ? 0 : 1);'
+            composer --version --no-ansi
+            node --version
+            npm --version
+            yarn --version
+            apache2ctl -t
+            php-fpm8.3 -t
+            php-fpm8.4 -t
+            mysqld --version
+            mysql --version
+            ffmpeg -version | head -n 1
+            cmake --version | head -n 1
+            jadx --version
+            rm -rf /tmp/cnai-mysql-tool-smoke
+            mkdir -p /tmp/cnai-mysql-tool-smoke
+            chown -R mysql:mysql /tmp/cnai-mysql-tool-smoke
+            trap 'mysqladmin --no-defaults --socket=/tmp/cnai-mysql-tool-smoke/mysql.sock -uroot shutdown >/dev/null 2>&1 || true; rm -rf /tmp/cnai-mysql-tool-smoke' EXIT
+            mysqld --no-defaults --user=mysql --datadir=/tmp/cnai-mysql-tool-smoke --initialize-insecure --log-error=/tmp/cnai-mysql-tool-smoke/initialize.log
+            mysqld --no-defaults --user=mysql --datadir=/tmp/cnai-mysql-tool-smoke --socket=/tmp/cnai-mysql-tool-smoke/mysql.sock --pid-file=/tmp/cnai-mysql-tool-smoke/mysql.pid --skip-networking --log-error=/tmp/cnai-mysql-tool-smoke/server.log &
+            for attempt in $(seq 1 30); do
+              if mysqladmin --no-defaults --socket=/tmp/cnai-mysql-tool-smoke/mysql.sock -uroot ping >/dev/null 2>&1; then
+                break
+              fi
+              sleep 1
+            done
+            mysqladmin --no-defaults --socket=/tmp/cnai-mysql-tool-smoke/mysql.sock -uroot ping
+            test "$(mysql --no-defaults --socket=/tmp/cnai-mysql-tool-smoke/mysql.sock -uroot -Nse 'SELECT 1')" = "1"
+            mysqladmin --no-defaults --socket=/tmp/cnai-mysql-tool-smoke/mysql.sock -uroot shutdown
+            rm -rf /tmp/cnai-mysql-tool-smoke
+            trap - EXIT
+            printf '%s\n' CNAI_UBUNTU_WEB_DEV_TOOLCHAIN_OK
+        """.trimIndent()
+        val result = runBlocking(Dispatchers.IO) {
+            InstallerShellRunner.run(
+                command = command,
+                timeoutSeconds = 180,
+                environment = TerminalEnvironment.UBUNTU,
+                linuxRootfsPath = rootfs.absolutePath,
+            )
+        }
+        assertEquals(
+            "Ubuntu ARM64 web-development tools failed: exit=" + result.exitCode + " output=" + result.output,
+            0,
+            result.exitCode,
+        )
+        assertTrue(result.output.contains("CNAI_UBUNTU_WEB_DEV_TOOLCHAIN_OK"))
+        Log.i(TAG, "Ubuntu web-development toolchain smoke passed: " + result.output.takeLast(5000))
+    }
+
+    private fun assertUbuntuExplicitTerminalEnvironmentRouting(rootfs: File) {
+        val workspace = File(context.filesDir, "terminal-e2e-alt-workspace").apply { mkdirs() }
+        val executionContext = TerminalExecutionContext(
+            linuxEnvironment = TerminalEnvironment.DEBIAN,
+            linuxRootfsPath = null,
+            userWorkspacePath = workspace.absolutePath,
+            linuxRootfsPaths = mapOf(TerminalEnvironment.UBUNTU to rootfs.absolutePath),
+        )
+        val controller = RootShellTerminalController(
+            logger = AndroidAgentLogger,
+            rootAvailable = { false },
+            executionContext = executionContext,
+        )
+        try {
+            val result = JSONObject(
+                controller.executeTool(
+                    "terminal",
+                    JSONObject()
+                        .put("action", "exec")
+                        .put("environment", "ubuntu")
+                        .put("identity", "user")
+                        .put("command", "printf CNAI_UBUNTU_EXPLICIT_ENVIRONMENT_OK"),
+                ),
+            )
+            assertTrue("Explicit Ubuntu terminal selection failed: " + result, result.optBoolean("ok"))
+            assertEquals("ubuntu", result.optString("environment"))
+            assertTrue(result.optString("stdout").contains("CNAI_UBUNTU_EXPLICIT_ENVIRONMENT_OK"))
+            Log.i(TAG, "Explicit distro routing passed; the saved default remained debian")
+        } finally {
+            controller.closeAll()
+        }
+    }
+
     @Test
     fun test02_debianDownloadExtractionToolsAndShell() {
         selectProotDistribution(LinuxDistribution.DEBIAN)
@@ -244,6 +338,43 @@ class LinuxAndNvidiaEndToEndTest {
             distribution = LinuxDistribution.ALPINE,
             marker = "CNAI_ALPINE_TOOLS_OK",
         )
+    }
+
+    @Test
+    fun test04_downloadConsentRequiresLaterAffirmativeAndIsOneShot() {
+        val gate = LinuxDownloadConsentGate(
+            context,
+            "linux-download-consent-redroid-e2e-" + System.currentTimeMillis(),
+        )
+        val args = JSONObject()
+            .put("action", "exec")
+            .put("environment", "ubuntu")
+            .put("command", "apt-get install -y php8.4-cli")
+
+        val first = gate.evaluate("terminal", args, "Install PHP now", "consent-run-1")
+        assertTrue("The first download attempt was not blocked: $first", first is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject)
+        val sameRun = gate.evaluate("terminal", args, "yes, go ahead", "consent-run-1")
+        assertTrue("The model approved its own request in the same run: $sameRun", sameRun is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject)
+        val accepted = gate.evaluate("terminal", args, "yes, go ahead", "consent-run-2")
+        assertTrue("A later explicit approval did not allow the exact plan: $accepted", accepted is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Allow)
+
+        val replay = gate.evaluate("terminal", args, "yes", "consent-run-3")
+        assertTrue("A previous approval was incorrectly reusable: $replay", replay is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject)
+
+        val declined = gate.evaluate("terminal", args, "no, cancel it", "consent-run-4")
+        assertTrue("A user decline did not block the operation: $declined", declined is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject)
+        assertEquals(
+            "DOWNLOAD_CONSENT_DECLINED",
+            (declined as com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject).code,
+        )
+        val retryAfterDecline = gate.evaluate("terminal", args, "try again please", "consent-run-5")
+        assertTrue("A declined operation was allowed to retry without renewed consent: $retryAfterDecline", retryAfterDecline is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject)
+        assertEquals(
+            "DOWNLOAD_CONSENT_DECLINED",
+            (retryAfterDecline as com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject).code,
+        )
+        val changedMind = gate.evaluate("terminal", args, "yes, I changed my mind", "consent-run-6")
+        assertTrue("A later explicit change of mind was not honoured: $changedMind", changedMind is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Allow)
     }
 
     @Test

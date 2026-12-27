@@ -197,7 +197,12 @@ class TerminalExecutionContextTest {
             "usr/bin/dos2unix", "usr/bin/xxd",
             "usr/bin/soffice", "usr/bin/mdb-tables", "usr/bin/mdb-schema",
             "usr/bin/mdb-export", "usr/bin/mdb-json", "usr/bin/mdb-sql",
-            "usr/bin/mdb-import", "usr/bin/apt-file", "usr/bin/ffmpeg", "usr/bin/ffprobe",
+            "usr/bin/mdb-import", "usr/bin/apt-file",
+            "usr/bin/php", "usr/bin/php8.3", "usr/bin/php8.4", "usr/bin/composer",
+            "usr/bin/node", "usr/bin/npm", "usr/bin/yarn",
+            "usr/sbin/apache2", "usr/sbin/apache2ctl", "usr/sbin/mysqld",
+            "usr/bin/mysql", "usr/bin/mysqladmin", "usr/sbin/php-fpm8.3", "usr/sbin/php-fpm8.4",
+            "usr/local/bin/jadx", "usr/bin/cmake", "usr/bin/ffmpeg", "usr/bin/ffprobe",
             "usr/bin/mediainfo", "usr/bin/sox", "usr/bin/flac", "usr/bin/metaflac",
             "usr/bin/oggenc", "usr/bin/oggdec", "usr/bin/opusenc", "usr/bin/opusdec",
             "usr/bin/lame", "usr/lib/python3/dist-packages/docx",
@@ -243,12 +248,72 @@ class TerminalExecutionContextTest {
         assertTrue(description.contains("media_processing"))
         assertTrue(description.contains("ffmpeg"))
         assertTrue(description.contains("ffprobe"))
+        assertTrue(description.contains("php8.3"))
+        assertTrue(description.contains("php8.4"))
+        assertTrue(description.contains("composer"))
+        assertTrue(description.contains("yarn"))
+        assertTrue(description.contains("apache2ctl"))
+        assertTrue(description.contains("mysqld"))
+        assertTrue(description.contains("mysqladmin"))
+        assertTrue(description.contains("php-fpm8.4"))
+        assertTrue(description.contains("jadx"))
+        assertTrue(description.contains("web_services"))
         assertTrue(description.contains("mediainfo"))
         assertTrue(description.contains("opusenc"))
         assertTrue(description.contains("yq"))
         assertTrue(description.contains("xmlstarlet"))
         assertFalse(description.contains("iperf3"))
         assertFalse(description.contains("tcpdump"))
+    }
+
+    @Test fun readyAlternateDistroCanBeSelectedWithoutChangingSavedDefault() {
+        val ubuntuRootfs = File(temporary.root, "terminal-user/proot/ubuntu/rootfs").apply { mkdirs() }
+        File(ubuntuRootfs, ".cnai-ubuntu-ready").writeText("version=26.04.1\\n")
+        makeReadyRootfs(ubuntuRootfs)
+        File(ubuntuRootfs, "usr/bin/php8.4").apply {
+            parentFile?.mkdirs()
+            writeText("present")
+            setExecutable(true)
+        }
+        val context = TerminalExecutionContext(
+            linuxEnvironment = TerminalEnvironment.DEBIAN,
+            linuxRootfsPath = null,
+            userWorkspacePath = File(temporary.root, "alternate-workspace").path,
+            linuxRootfsPaths = mapOf(TerminalEnvironment.UBUNTU to ubuntuRootfs.path),
+        )
+
+        assertFalse(context.isLinuxEnvironmentReady(TerminalEnvironment.DEBIAN))
+        assertTrue(context.isLinuxEnvironmentReady(TerminalEnvironment.UBUNTU))
+        assertEquals(ubuntuRootfs.path, context.rootfsPathFor(TerminalEnvironment.UBUNTU))
+        assertEquals("user", context.identityFor(TerminalEnvironment.UBUNTU, rootAvailable = false))
+        assertEquals(TerminalEnvironment.DEBIAN, context.linuxEnvironment)
+
+        val description = context.description(rootAvailable = false)
+        assertTrue(description.contains("linux_environment_inventory:"))
+        assertTrue(description.contains("ubuntu: ready=true usable=true backend=proot commands=php8.4"))
+        assertTrue(description.contains("debian: ready=false usable=false backend=not_configured commands=none"))
+    }
+
+    @Test fun readyChrootAlternativeIsNotSelectableWithoutHostRoot() {
+        val rootfs = File(temporary.root, "terminal/debian/rootfs").apply { mkdirs() }
+        File(rootfs, LinuxEnvironmentPaths.READY_MARKER).writeText("ready")
+        makeReadyRootfs(rootfs)
+        File(rootfs, "usr/bin/git").apply {
+            parentFile?.mkdirs()
+            writeText("present")
+            setExecutable(true)
+        }
+        val context = TerminalExecutionContext(
+            linuxEnvironment = TerminalEnvironment.ALPINE,
+            linuxRootfsPath = null,
+            userWorkspacePath = File(temporary.root, "root-required-workspace").path,
+            linuxRootfsPaths = mapOf(TerminalEnvironment.DEBIAN to rootfs.path),
+        )
+
+        val withoutRoot = context.description(rootAvailable = false)
+        assertTrue(withoutRoot.contains("debian: ready=true usable=false backend=chroot commands=none reason=root_required"))
+        val withRoot = context.description(rootAvailable = true)
+        assertTrue(withRoot.contains("debian: ready=true usable=true backend=chroot commands=git"))
     }
 
     @Test fun descriptionIncludesConfiguredSharedFolderMappings() {

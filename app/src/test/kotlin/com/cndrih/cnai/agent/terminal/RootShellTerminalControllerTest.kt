@@ -18,6 +18,49 @@ class RootShellTerminalControllerTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
+    fun backgroundTerminalToolsAutoRouteLinuxPackageCommandsToTheSavedDistro() {
+        val supervisor = DetachedTaskSupervisor(
+            NoopLogger,
+            File(temporaryFolder.root, "auto-route-jobs.json"),
+            daemonDir = File(temporaryFolder.root, "auto-route-logs").path,
+            rootAvailable = { false },
+        )
+        val jobs = BackgroundTerminalJobs(supervisor, NoopLogger)
+        val controller = RootShellTerminalController(
+            NoopLogger,
+            detachedSupervisor = supervisor,
+            backgroundJobs = jobs,
+            rootAvailable = { false },
+        )
+        try {
+            val job = JSONObject(
+                controller.executeTool(
+                    "terminal_job",
+                    JSONObject()
+                        .put("action", "start")
+                        .put("command", "apt-get install php8.4-cli"),
+                ),
+            )
+            assertFalse(job.toString(), job.optBoolean("ok"))
+            assertEquals("LINUX_ENVIRONMENT_NOT_READY", job.optString("code"))
+
+            val daemon = JSONObject(
+                controller.executeTool(
+                    "terminal_daemon",
+                    JSONObject()
+                        .put("action", "start")
+                        .put("command", "php8.4 -v"),
+                ),
+            )
+            assertFalse(daemon.toString(), daemon.optBoolean("ok"))
+            assertEquals("LINUX_ENVIRONMENT_NOT_READY", daemon.optString("code"))
+        } finally {
+            controller.closeAll()
+            jobs.close()
+        }
+    }
+
+    @Test
     fun sessionExecKeepsShellEnvironment() {
         val controller = RootShellTerminalController(NoopLogger)
         try {
