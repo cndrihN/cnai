@@ -493,7 +493,7 @@ internal class ConsoleStore(
                         controller.closeSession(result.sessionId)
                         sessionLeases.remove(result.sessionId)?.release()
                         _uiState.update { it.copy(failMessage = appContext.getString(R.string.terminal_session_closed)) }
-                        return
+                        return null
                     }
                 }
                 synchronized(bufferLock) {
