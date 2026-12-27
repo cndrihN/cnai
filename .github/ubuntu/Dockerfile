@@ -162,6 +162,7 @@ jadx --version
 
 # Smoke-test a real temporary MySQL server without enabling or persisting a service.
 MYSQL_SMOKE_DIR="$(mktemp -d /tmp/cnai-mysql-smoke.XXXXXX)"
+MYSQL_SMOKE_DATA_DIR="$MYSQL_SMOKE_DIR/data"
 chown -R mysql:mysql "$MYSQL_SMOKE_DIR"
 MYSQL_SMOKE_PID=""
 cleanup_mysql_smoke() {
@@ -169,9 +170,10 @@ cleanup_mysql_smoke() {
   rm -rf "$MYSQL_SMOKE_DIR"
 }
 trap cleanup_mysql_smoke EXIT
-mysqld --no-defaults --user=mysql --datadir="$MYSQL_SMOKE_DIR" \
+# MySQL 8 requires --initialize-insecure to create a NEW datadir path.
+mysqld --no-defaults --user=mysql --datadir="$MYSQL_SMOKE_DATA_DIR" \
   --initialize-insecure --log-error="$MYSQL_SMOKE_DIR/initialize.log"
-mysqld --no-defaults --user=mysql --datadir="$MYSQL_SMOKE_DIR" \
+mysqld --no-defaults --user=mysql --datadir="$MYSQL_SMOKE_DATA_DIR" \
   --socket="$MYSQL_SMOKE_DIR/mysql.sock" --pid-file="$MYSQL_SMOKE_DIR/mysql.pid" \
   --skip-networking --log-error="$MYSQL_SMOKE_DIR/server.log" &
 MYSQL_SMOKE_PID=$!
