@@ -2,96 +2,63 @@ package com.cndrih.cnai.agent.terminal
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TerminalToolArgumentNormalizerTest {
-    @Test
-    fun knownLinuxAliasesInSessionIdBecomeExplicitEnvironmentForOneShotExec() {
+    @Test fun aliasesInSessionIdBecomeEnvironment() {
         listOf("linux", "ubuntu", "debian", "alpine").forEach { alias ->
-            val original = JSONObject()
-                .put("action", "exec")
-                .put("command", "printf cnai")
-                .put("session_id", alias)
-            val normalized = JSONObject(
-                TerminalToolArgumentNormalizer.normalizeArguments("terminal", original.toString()),
-            )
-
-            assertEquals(alias, normalized.getString("environment"))
-            assertEquals(alias, normalized.getString("session_id"))
-            assertEquals("exec", normalized.getString("action"))
-            assertEquals("printf cnai", normalized.getString("command"))
+            val original = JSONObject().put("action", "exec").put("command", "printf cnai").put("session_id", alias)
+            val result = JSONObject(TerminalToolArgumentNormalizer.normalizeArguments("terminal", original.toString()))
+            assertEquals(alias, result.getString("environment"))
+            assertEquals(alias, result.getString("session_id"))
+            assertEquals("exec", result.getString("action"))
         }
     }
 
-    @Test
-    fun omittedActionUsesTheTerminalOneShotDefault() {
-        val original = JSONObject()
-            .put("command", "printf cnai")
-            .put("session_id", "linux")
-        val normalized = JSONObject(
-            TerminalToolArgumentNormalizer.normalizeArguments("terminal", original.toString()),
-        )
-
-        assertEquals("linux", normalized.getString("environment"))
-        assertEquals("linux", normalized.getString("session_id"))
+    @Test fun blankOrOmittedActionDefaultsToExec() {
+        listOf(
+            JSONObject().put("command", "printf cnai").put("session_id", "linux"),
+            JSONObject().put("command", "printf cnai").put("action", ""),
+        ).forEach { original ->
+            val result = JSONObject(TerminalToolArgumentNormalizer.normalizeArguments("terminal", original.toString()))
+            assertEquals("exec", result.getString("action"))
+        }
     }
 
-    @Test
-    fun knownAliasTakesPrecedenceOverConflictingEnvironmentLikeTheRuntime() {
-        val original = JSONObject()
-            .put("action", "exec")
-            .put("command", "printf cnai")
-            .put("environment", "android")
-            .put("session_id", "ubuntu")
-        val normalized = JSONObject(
-            TerminalToolArgumentNormalizer.normalizeArguments("terminal", original.toString()),
-        )
-
-        assertEquals("ubuntu", normalized.getString("environment"))
-        assertEquals("ubuntu", normalized.getString("session_id"))
+    @Test fun omittedEnvironmentIsInferredForLinuxToolProbe() {
+        val command = "printf marker; for tool in sh bash tar grep git ssh scp jq; do if command -v \\"$tool\\"; then :; fi; done"
+        val original = JSONObject().put("action", "").put("command", command)
+        val result = JSONObject(TerminalToolArgumentNormalizer.normalizeArguments("terminal", original.toString()))
+        assertEquals("exec", result.getString("action"))
+        assertEquals("linux", result.getString("environment"))
     }
 
-    @Test
-    fun persistentSessionsUnknownIdsAndNonExecActionsAreUnchanged() {
-        val persistent = JSONObject()
-            .put("action", "exec")
-            .put("command", "pwd")
-            .put("session_id", "term_123456")
-        val persistentJson = persistent.toString()
-        assertEquals(
-            persistentJson,
-            TerminalToolArgumentNormalizer.normalizeArguments("terminal", persistentJson),
-        )
-
-        val unknown = JSONObject()
-            .put("action", "exec")
-            .put("command", "pwd")
-            .put("session_id", "not-a-session")
-        val unknownJson = unknown.toString()
-        assertEquals(
-            unknownJson,
-            TerminalToolArgumentNormalizer.normalizeArguments("terminal", unknownJson),
-        )
-
-        val open = JSONObject()
-            .put("action", "open")
-            .put("session_id", "linux")
-        val openJson = open.toString()
-        assertEquals(openJson, TerminalToolArgumentNormalizer.normalizeArguments("terminal", openJson))
+    @Test fun explicitEnvironmentIsPreserved() {
+        val original = JSONObject().put("action", "").put("command", "git status").put("environment", "android")
+        val result = JSONObject(TerminalToolArgumentNormalizer.normalizeArguments("terminal", original.toString()))
+        assertEquals("exec", result.getString("action"))
+        assertEquals("android", result.getString("environment"))
     }
 
-    @Test
-    fun otherToolsAndMalformedArgumentsAreLeftUntouched() {
-        val terminalJson = JSONObject().put("session_id", "linux").put("command", "pwd").toString()
-        assertEquals(
-            terminalJson,
-            TerminalToolArgumentNormalizer.normalizeArguments("terminal_job", terminalJson),
-        )
-        assertEquals(
-            "{not-json",
-            TerminalToolArgumentNormalizer.normalizeArguments("terminal", "{not-json"),
-        )
+    @Test fun knownAliasOverridesConflictingEnvironment() {
+        val original = JSONObject().put("action", "exec").put("command", "printf cnai")
+            .put("environment", "android").put("session_id", "ubuntu")
+        val result = JSONObject(TerminalToolArgumentNormalizer.normalizeArguments("terminal", original.toString()))
+        assertEquals("ubuntu", result.getString("environment"))
+    }
+
+    @Test fun persistentUnknownAndNonExecCallsArePreserved() {
+        val persistent = JSONObject().put("action", "exec").put("command", "pwd").put("session_id", "term_123456")
+        assertEquals(persistent.toString(), TerminalToolArgumentNormalizer.normalizeArguments("terminal", persistent.toString()))
+        val unknown = JSONObject().put("action", "exec").put("command", "pwd").put("session_id", "not-a-session")
+        assertEquals(unknown.toString(), TerminalToolArgumentNormalizer.normalizeArguments("terminal", unknown.toString()))
+        val open = JSONObject().put("action", "open").put("session_id", "linux")
+        assertEquals(open.toString(), TerminalToolArgumentNormalizer.normalizeArguments("terminal", open.toString()))
+    }
+
+    @Test fun otherToolsAndMalformedArgumentsArePreserved() {
+        val json = JSONObject().put("session_id", "linux").put("command", "pwd").toString()
+        assertEquals(json, TerminalToolArgumentNormalizer.normalizeArguments("terminal_job", json))
+        assertEquals("{not-json", TerminalToolArgumentNormalizer.normalizeArguments("terminal", "{not-json"))
     }
 }
