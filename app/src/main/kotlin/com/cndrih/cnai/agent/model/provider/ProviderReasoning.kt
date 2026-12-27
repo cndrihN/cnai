@@ -18,6 +18,8 @@ internal object ProviderReasoning {
     ) {
         val effort = validatedEffort(config)
         val compat = ProtocolCompat.openAiChat(config)
+        val isGlm53Flash = ProtocolCompat.sourceType(config) == ProviderSourceTypes.NVIDIA &&
+            config.reasoningRequestFormat == Model.NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT
         val hasDocumentedNvidiaControl = ProtocolCompat.sourceType(config) != ProviderSourceTypes.NVIDIA ||
             config.reasoningRequestFormat in Model.KNOWN_NVIDIA_REASONING_REQUEST_FORMATS
         if (
@@ -25,6 +27,23 @@ internal object ProviderReasoning {
             !hasDocumentedNvidiaControl &&
             !compat.supportsLegacyReasoningFallback
         ) {
+            return
+        }
+        if (isGlm53Flash) {
+            // NVIDIA documents clear_thinking=true for GLM-5.3-Flash chat.
+            // Its supported reasoning_effort values are low/high/max; Default maps to max.
+            val templateOptions = request.optJSONObject("chat_template_kwargs") ?: JSONObject()
+            templateOptions.put("clear_thinking", true)
+            request.put("chat_template_kwargs", templateOptions)
+            request.remove("enable_thinking")
+            val wireEffort = when (effort) {
+                ReasoningEffort.DEFAULT -> config.reasoningCapabilities?.defaultEffort
+                    ?.takeIf { it == ReasoningEffort.LOW || it == ReasoningEffort.HIGH || it == ReasoningEffort.MAX }
+                    ?.wireValue ?: "max"
+                ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX -> effort.wireValue
+                else -> unsupportedEffort("NVIDIA NIM GLM-5.3-Flash", effort)
+            }
+            request.put("reasoning_effort", wireEffort)
             return
         }
         if (effort == ReasoningEffort.DEFAULT) {

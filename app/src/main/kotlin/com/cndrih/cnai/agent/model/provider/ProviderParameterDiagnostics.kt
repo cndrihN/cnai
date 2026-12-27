@@ -23,7 +23,7 @@ internal object ProviderParameterDiagnostics {
             }
             if (fields.size >= 3) break
         }
-        val messageHint = safeMessageHint(error.optString("message"))
+        val messageHint = safeMessageHint(error.optString("message").ifBlank { error.optString("detail") })
         val separator = AppStrings.get(R.string.provider_param_separator, "；")
         val fieldLabels = fields.take(3).map { "field $it" }
         return (codes.take(1) + fieldLabels + listOfNotNull(messageHint))

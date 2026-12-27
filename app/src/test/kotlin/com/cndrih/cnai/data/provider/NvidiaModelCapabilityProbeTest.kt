@@ -1,6 +1,7 @@
 package com.cndrih.cnai.data.provider
 
 import com.cndrih.cnai.data.model.Model
+import com.cndrih.cnai.agent.model.provider.AgentModelFailure
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -62,6 +63,38 @@ class NvidiaModelCapabilityProbeTest {
         assertEquals(true, result(JSONObject().put("nonce", "CNAI-7319")).supportsTools)
         assertNull(result("{broken").supportsTools)
         assertNull(result(JSONObject().put("nonce", "wrong")).supportsTools)
+    }
+
+    @Test
+    fun accountScopedFunction404IsUnknownAndRedactsProviderIdentifiers() {
+        val body = """{"status":404,"title":"Not Found","detail":"Function 'private-function-uuid' not found for account 'private-account-uuid'"}"""
+        val probe = NvidiaModelCapabilityProbe.classifyToolCallingFailure(404, body)
+        assertNull(probe.supportsTools)
+        assertTrue(probe.diagnostic.contains("unavailable to this API account"))
+        assertFalse(probe.diagnostic.contains("private-function-uuid"))
+        assertFalse(probe.diagnostic.contains("private-account-uuid"))
+
+        val failure = AgentModelFailure.http(404, body, includeParameterDetails = true)
+        assertEquals("NVIDIA_FUNCTION_NOT_AVAILABLE_FOR_ACCOUNT", failure.code)
+        assertFalse(failure.retryable)
+        assertFalse(failure.message.orEmpty().contains("private-function-uuid"))
+        assertFalse(failure.message.orEmpty().contains("private-account-uuid"))
+    }
+
+    @Test
+    fun optionalToolChoiceParameterRejectionIsEligibleForFallbackRetry() {
+        assertTrue(
+            NvidiaModelCapabilityProbe.shouldRetryWithoutToolChoice(
+                400,
+                """{"error":{"message":"Unsupported parameter: tool_choice"}}""",
+            ),
+        )
+        assertFalse(
+            NvidiaModelCapabilityProbe.shouldRetryWithoutToolChoice(
+                404,
+                """{"detail":"Function not found for account"}""",
+            ),
+        )
     }
 
     @Test

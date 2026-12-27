@@ -424,6 +424,12 @@ internal object NvidiaModelCapabilityDiscovery {
             val buildEvidence = CapabilityEvidence("NVIDIA Build", buildUrl, evidenceTime)
             val cardEvidence = CapabilityEvidence("NVIDIA Build model card", card.sourceUrl, evidenceTime)
             val hfEvidence = CapabilityEvidence("Hugging Face config.json (upstream reference)", hfConfig.sourceUrl, evidenceTime)
+            val isGlm53Flash = modelId.trim().equals("z-ai/glm-5.3-flash", ignoreCase = true)
+            val glm53FlashEvidence = CapabilityEvidence(
+                "NVIDIA NIM GLM-5.3-Flash API reference",
+                "https://docs.api.nvidia.com/nim/reference/z-ai-glm-5-3-flash",
+                evidenceTime,
+            )
             val provenance = buildMap {
                 if (build.contextWindow != null) put("contextWindow", buildEvidence)
                 if (build.inputModalities != null) put("inputModalities", buildEvidence)
@@ -442,6 +448,11 @@ internal object NvidiaModelCapabilityDiscovery {
                 if (build.structuredOutput == null && card.structuredOutput != null) put("structuredOutput", cardEvidence)
                 if (build.reasoningField == null && card.reasoningField != null) put("reasoningField", cardEvidence)
                 if (build.reasoningRequestFormat == null && card.reasoningRequestFormat != null) put("reasoningRequestFormat", cardEvidence)
+                if (isGlm53Flash) {
+                    put("toolCall", glm53FlashEvidence)
+                    put("reasoning", glm53FlashEvidence)
+                    put("reasoningRequestFormat", glm53FlashEvidence)
+                }
                 hfConfig.upstreamContextWindow?.let { put("upstreamContextWindow", hfEvidence) }
             }
             val result = NvidiaModelMetadata(
@@ -450,12 +461,16 @@ internal object NvidiaModelCapabilityDiscovery {
                 upstreamContextWindow = hfConfig.upstreamContextWindow ?: card.upstreamContextWindow,
                 inputModalities = build.inputModalities ?: card.inputModalities ?: hfConfig.inputModalities,
                 outputModalities = build.outputModalities ?: card.outputModalities ?: hfConfig.outputModalities,
-                toolCall = build.toolCall ?: card.toolCall,
+                toolCall = if (isGlm53Flash) true else build.toolCall ?: card.toolCall,
                 supportsTemperature = build.supportsTemperature ?: card.supportsTemperature,
-                reasoning = build.reasoning ?: card.reasoning,
+                reasoning = if (isGlm53Flash) true else build.reasoning ?: card.reasoning,
                 structuredOutput = build.structuredOutput ?: card.structuredOutput,
                 reasoningField = build.reasoningField ?: card.reasoningField,
-                reasoningRequestFormat = build.reasoningRequestFormat ?: card.reasoningRequestFormat,
+                reasoningRequestFormat = if (isGlm53Flash) {
+                    Model.NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT
+                } else {
+                    build.reasoningRequestFormat ?: card.reasoningRequestFormat
+                },
                 contextSource = "NVIDIA Build hosted limit".takeIf { build.contextWindow != null },
                 sourceUrl = buildUrl,
                 provenance = provenance,
@@ -592,11 +607,14 @@ internal object NvidiaModelCapabilityDiscovery {
 
     private fun parseReasoningRequestFormat(text: String): String? {
         val normalized = text.lowercase(Locale.ROOT)
+        val hasReasoningEffort = Regex("""(?:^|[^a-z_])reasoning_effort(?:$|[^a-z_])""")
+            .containsMatchIn(normalized)
         return when {
+            hasReasoningEffort && normalized.contains("clear_thinking") ->
+                Model.NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT
             normalized.contains("chat_template_kwargs") && normalized.contains("enable_thinking") ->
                 NVIDIA_CHAT_TEMPLATE_THINKING
-            Regex("""(?:^|[^a-z_])reasoning_effort(?:$|[^a-z_])""").containsMatchIn(normalized) ->
-                OPENAI_REASONING_EFFORT
+            hasReasoningEffort -> OPENAI_REASONING_EFFORT
             else -> null
         }
     }

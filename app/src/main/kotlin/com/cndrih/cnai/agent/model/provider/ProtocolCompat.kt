@@ -388,6 +388,10 @@ internal object ProtocolCompat {
                 format = OpenAiChatThinkingFormat.OPENAI_EFFORT,
             )
             ProviderSourceTypes.NVIDIA -> when (config.reasoningRequestFormat) {
+                Model.NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT -> DialectSpec(
+                    label = "NVIDIA NIM GLM-5.3-Flash",
+                    format = OpenAiChatThinkingFormat.OPENAI_EFFORT,
+                )
                 "chat_template_kwargs.enable_thinking" -> DialectSpec(
                     label = "NVIDIA NIM model card",
                     format = OpenAiChatThinkingFormat.NVIDIA_CHAT_TEMPLATE_TOGGLE,

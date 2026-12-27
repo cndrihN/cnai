@@ -184,6 +184,22 @@ class ReasoningCapabilityResolverTest {
     }
 
     @Test
+    fun glm53FlashExposesOnlyNvidiaDocumentedEfforts() {
+        val capabilities = requireNotNull(
+            ReasoningCapabilityResolver.catalogCapabilities(
+                ProviderSourceTypes.NVIDIA,
+                "z-ai/glm-5.3-flash",
+            ),
+        )
+        assertEquals(
+            listOf(ReasoningEffort.DEFAULT, ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
+            capabilities.selectableEfforts,
+        )
+        assertEquals(ReasoningEffort.MAX, capabilities.defaultEffort)
+        assertTrue(capabilities.mandatory)
+    }
+
+    @Test
     fun unverifiedModelsDegradeToSafeDefault() {
         assertEquals(
             listOf(ReasoningEffort.DEFAULT),

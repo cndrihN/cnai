@@ -522,6 +522,35 @@ class ProviderReasoningTest {
     }
 
     @Test
+    fun glm53FlashSendsClearThinkingAndOnlySupportedReasoningEffortValues() {
+        val capabilities = ModelReasoningCapabilities(
+            supportedEfforts = listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
+            defaultEffort = ReasoningEffort.MAX,
+            mandatory = true,
+        )
+        val config = config(
+            source = ProviderSourceTypes.NVIDIA,
+            model = "z-ai/glm-5.3-flash",
+            effort = ReasoningEffort.DEFAULT,
+            reasoningRequestFormat = com.cndrih.cnai.data.model.Model.NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT,
+        ).copy(reasoningCapabilities = capabilities)
+
+        val defaultRequest = JSONObject()
+        ProviderReasoning.applyOpenAiCompatibleRequest(defaultRequest, config)
+        assertTrue(defaultRequest.getJSONObject("chat_template_kwargs").getBoolean("clear_thinking"))
+        assertEquals("max", defaultRequest.getString("reasoning_effort"))
+        assertFalse(defaultRequest.getJSONObject("chat_template_kwargs").has("enable_thinking"))
+
+        val highRequest = JSONObject()
+        ProviderReasoning.applyOpenAiCompatibleRequest(
+            highRequest,
+            config.copy(reasoningEffort = ReasoningEffort.HIGH, thinkingEnabled = true),
+        )
+        assertTrue(highRequest.getJSONObject("chat_template_kwargs").getBoolean("clear_thinking"))
+        assertEquals("high", highRequest.getString("reasoning_effort"))
+    }
+
+    @Test
     fun domesticResponsesProvidersLeaveDefaultCleanAndMapExplicitEfforts() {
         listOf(
             ProviderSourceTypes.VOLCENGINE,

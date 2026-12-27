@@ -263,7 +263,14 @@ internal class RootShellTerminalController(
             looksLikeLinuxEnvironmentCommand(command)
         val environment = environmentFromSessionAlias
             ?: if (autoSelectLinux) "linux" else args.optString("environment").ifBlank { "android" }
-        val sessionId = suppliedSessionId.takeIf { it.isNotBlank() && environmentFromSessionAlias == null }
+        val requestedSessionId = suppliedSessionId.takeIf {
+            it.isNotBlank() && environmentFromSessionAlias == null
+        }
+        val sessionIsActive = requestedSessionId?.let { id ->
+            synchronized(sessions) { sessions.containsKey(id) }
+        } == true
+        val staleRunSessionId = requestedSessionId?.startsWith("term_") == true && !sessionIsActive
+        val sessionId = requestedSessionId.takeIf { sessionIsActive }
 
         val result = execInTerminal(
             command = command,
@@ -281,7 +288,11 @@ internal class RootShellTerminalController(
                 "The command references a Linux tool or guest path. The selected Linux rootfs was chosen automatically instead of Android mksh. Pass environment=android only for Android host commands."
             else -> null
         }
-        return routingReason?.let { addEnvironmentRoutingHint(result, it) } ?: result
+        return when {
+            routingReason != null -> addEnvironmentRoutingHint(result, routingReason)
+            staleRunSessionId -> addStaleSessionRecoveryHint(result)
+            else -> result
+        }
     }
 
     private fun linuxEnvironmentAlias(sessionId: String): String? =
@@ -331,6 +342,17 @@ internal class RootShellTerminalController(
         val json = runCatching { JSONObject(rawResult) }.getOrNull() ?: return rawResult
         json.put("environment_auto_selected", true)
         json.put("routing_hint", reason)
+        return json.toString()
+    }
+
+    private fun addStaleSessionRecoveryHint(rawResult: String): String {
+        val json = runCatching { JSONObject(rawResult) }.getOrNull() ?: return rawResult
+        json.put("stale_session_id_ignored", true)
+        json.put("session_recovery", "one_shot")
+        json.put(
+            "routing_hint",
+            "The supplied term_ session belongs to a previous or closed Agent run. Its ID was discarded and the command was executed once without a persistent session. Open a new session only when shell state must persist.",
+        )
         return json.toString()
     }
 

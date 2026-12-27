@@ -105,7 +105,13 @@ internal class AgentModelFailure(
         fun http(status: Int, body: String, includeParameterDetails: Boolean = false): AgentModelFailure {
             val error = try {
                 val payload = JSONObject(body)
-                payload.optJSONObject("error") ?: payload.takeIf { includeParameterDetails }
+                val nested = payload.optJSONObject("error")
+                if (nested != null) {
+                    if (!nested.has("detail") && payload.has("detail")) nested.put("detail", payload.opt("detail"))
+                    nested
+                } else {
+                    payload.takeIf { includeParameterDetails }
+                }
             } catch (_: org.json.JSONException) {
                 null
             }
@@ -116,6 +122,13 @@ internal class AgentModelFailure(
                 AppStrings.get(R.string.model_err_context_overflow, "模型上下文超过容量限制。"),
             )
             val permanent = isPermanent(error, body)
+            if (status == 404 && includeParameterDetails && isNvidiaFunctionNotFoundForAccount(error, body)) {
+                return AgentModelFailure(
+                    "NVIDIA_FUNCTION_NOT_AVAILABLE_FOR_ACCOUNT",
+                    false,
+                    "NVIDIA returned HTTP 404 because the hosted function is not available to this API account or deployment. This is a provider-side entitlement/routing issue, not a terminal-tool schema failure. A model appearing in /v1/models does not guarantee that its hosted chat function is invocable by this account.",
+                )
+            }
             if (status == 400 && includeParameterDetails && !permanent) {
                 ProviderParameterDiagnostics.describe(error)?.let { details ->
                     return AgentModelFailure(
@@ -199,6 +212,15 @@ internal class AgentModelFailure(
             else -> null
         }
 
+        private fun isNvidiaFunctionNotFoundForAccount(error: JSONObject?, body: String): Boolean {
+            val text = listOf(
+                error?.optString("message").orEmpty(),
+                error?.optString("detail").orEmpty(),
+                body.take(4_000),
+            ).joinToString(" ").lowercase()
+            return "function" in text && "not found" in text && "for account" in text
+        }
+
         private fun http404Message(error: JSONObject?): String {
             val base = AppStrings.get(
                 R.string.model_err_http_404,
@@ -208,8 +230,10 @@ internal class AgentModelFailure(
 
             val code = error.optString("code").trim().takeIf { it.isNotBlank() && it != "null" }
             val type = error.optString("type").trim().takeIf { it.isNotBlank() && it != "null" }
-            val upstreamMessage = error.optString("message")
+            val upstreamMessage = error.optString("message").ifBlank { error.optString("detail") }
                 .replace(Regex("(?i)Bearer\\s+[^\\s,;]+"), "Bearer [redacted]")
+                .replace(Regex("(?i)function\\s+['\"][^'\"]+['\"]"), "function '[redacted]'")
+                .replace(Regex("(?i)for account\\s+['\"][^'\"]+['\"]"), "for account '[redacted]'")
                 .replace(Regex("(?i)(api[_-]?key|access[_-]?token|token)\\s*[:=]\\s*[^\\s,;]+")) {
                     "${it.groupValues[1]}=[redacted]"
                 }

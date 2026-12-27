@@ -77,6 +77,20 @@ class NvidiaModelCapabilityDiscoveryTest {
     }
 
     @Test
+    fun glm53FlashUsesDocumentedClearThinkingAndReasoningEffort() {
+        val metadata = NvidiaModelCapabilityDiscovery.parseBuildPageHtml(
+            """
+            <html><body>
+              <pre>{"reasoning_effort":"max","chat_template_kwargs":{"clear_thinking":true}}</pre>
+              <div>Function Calling</div><div>Supported</div>
+              <div>Reasoning</div><div>Supported</div>
+            </body></html>
+            """.trimIndent(),
+        )
+        assertEquals(Model.NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT, metadata.reasoningRequestFormat)
+    }
+
+    @Test
     fun modelCardParserSeparatesUpstreamMaximumFromHostedDeploymentLimit() {
         val card = NvidiaModelCapabilityDiscovery.parseModelCardHtml(
             """

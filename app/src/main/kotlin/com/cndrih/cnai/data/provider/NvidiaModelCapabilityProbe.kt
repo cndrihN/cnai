@@ -176,16 +176,18 @@ internal object NvidiaModelCapabilityProbe {
                     .put("type", "function")
                     .put("function", JSONObject().put("name", "cnai_capability_probe")),
             )
+        if (model.modelId.equals("z-ai/glm-5.3-flash", ignoreCase = true)) {
+            body.put("reasoning_effort", "high")
+            body.put("chat_template_kwargs", JSONObject().put("clear_thinking", true))
+        }
 
-        val response = execute(client, endpoint, provider, model, body)
+        var response = execute(client, endpoint, provider, model, body)
+        if (!response.successful && shouldRetryWithoutToolChoice(response.statusCode, response.errorBody)) {
+            val compatibleBody = JSONObject(body.toString()).apply { remove("tool_choice") }
+            response = execute(client, endpoint, provider, model, compatibleBody)
+        }
         if (!response.successful) {
-            val unsupported = clearlyUnsupported(response.errorBody, "tool", "function")
-            val detail = response.errorBody.take(500).ifBlank { response.failureMessage.orEmpty() }
-            val http = response.statusCode?.let { "HTTP $it" } ?: "transport error"
-            return NvidiaToolCallingProbeResult(
-                supportsTools = false.takeIf { unsupported },
-                diagnostic = "$http: ${detail.ifBlank { "empty error response" }}",
-            )
+            return classifyToolCallingFailure(response.statusCode, response.errorBody, response.failureMessage)
         }
         val message = response.message
             ?: return NvidiaToolCallingProbeResult(
@@ -212,6 +214,49 @@ internal object NvidiaModelCapabilityProbe {
                 "HTTP 200: returned tool_calls, but not the expected function/nonce: ${calls.toString().take(240)}"
             },
         )
+    }
+
+    internal fun shouldRetryWithoutToolChoice(statusCode: Int?, errorBody: String): Boolean {
+        if (statusCode != 400) return false
+        val text = errorBody.lowercase()
+        return "tool_choice" in text &&
+            listOf("unsupported", "not supported", "unknown parameter", "unrecognized parameter", "not allowed")
+                .any(text::contains)
+    }
+
+    internal fun classifyToolCallingFailure(
+        statusCode: Int?,
+        errorBody: String,
+        failureMessage: String? = null,
+    ): NvidiaToolCallingProbeResult {
+        val detail = errorBody.ifBlank { failureMessage.orEmpty() }
+        if (statusCode == 404 && isFunctionNotFoundForAccount(detail)) {
+            return NvidiaToolCallingProbeResult(
+                supportsTools = null,
+                diagnostic = "HTTP 404: NVIDIA reports that the hosted function is unavailable to this API account. Model-list visibility does not confirm chat invocation entitlement; check the NVIDIA account and hosted deployment access.",
+            )
+        }
+        val unsupported = clearlyUnsupported(detail, "tool", "function")
+        val http = statusCode?.let { "HTTP $it" } ?: "transport error"
+        return NvidiaToolCallingProbeResult(
+            supportsTools = false.takeIf { unsupported },
+            diagnostic = "$http: ${safeProbeDetail(detail).ifBlank { "empty error response" }}",
+        )
+    }
+
+    private fun isFunctionNotFoundForAccount(value: String): Boolean {
+        val lower = value.lowercase()
+        return "function" in lower && "not found" in lower && "for account" in lower
+    }
+
+    private fun safeProbeDetail(value: String): String {
+        if (isFunctionNotFoundForAccount(value)) return "The hosted function is unavailable to this NVIDIA account."
+        return value
+            .replace(Regex("(?i)Bearer\\s+[^\\s,;]+"), "Bearer [redacted]")
+            .replace(Regex("(?i)function\\s+['\"][^'\"]+['\"]"), "function '[redacted]'")
+            .replace(Regex("(?i)for account\\s+['\"][^'\"]+['\"]"), "for account '[redacted]'")
+            .replace(Regex("\\s+"), " ")
+            .take(500)
     }
 
     internal fun toolProbeResult(calls: JSONArray): NvidiaModelCapabilityProbeResult {
@@ -282,6 +327,10 @@ internal object NvidiaModelCapabilityProbe {
                 ),
             )
         when (model.reasoningRequestFormat) {
+            Model.NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT -> {
+                body.put("reasoning_effort", "high")
+                body.put("chat_template_kwargs", JSONObject().put("clear_thinking", true))
+            }
             NvidiaModelCapabilityDiscovery.NVIDIA_CHAT_TEMPLATE_THINKING -> {
                 body.put("chat_template_kwargs", JSONObject().put("enable_thinking", true))
             }

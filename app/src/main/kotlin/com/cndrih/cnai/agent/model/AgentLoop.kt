@@ -85,6 +85,7 @@ internal class AgentLoop(
     private val fetchedWebSources = mutableListOf<CitationSource>()
     private val searchedWebSources = mutableListOf<CitationSource>()
     private val retainedTurnSources = mutableListOf<CitationSource>()
+    private val terminalToolFailureGuard = TerminalToolFailureGuard()
     private var precedingTools: List<AgentToolDefinition>? = null
     @Volatile
     private var lastBalancedMessageEnd: Int = messages.size
@@ -857,6 +858,14 @@ internal class AgentLoop(
         toolCall: AgentModelClient.ToolCall,
     ): ToolOutcome {
         runController.throwIfCancelled()
+        if (toolCall.name == "terminal" && terminalToolFailureGuard.isBlocked) {
+            return rejectedToolOutcome(
+                round = round,
+                toolCall = toolCall,
+                code = "TERMINAL_FAILURE_LOOP_HALTED",
+                message = "The terminal tool returned the same argument/session failure twice in this Agent run. Further terminal calls are blocked. Do not invent another session_id; explain the failure and use a fresh session only if needed.",
+            )
+        }
         if (toolCall.name !in availableToolNames) {
             return rejectedToolOutcome(
                 round = round,
@@ -889,6 +898,7 @@ internal class AgentLoop(
                     .toString(),
             )
         }
+        if (roundCall.name == "terminal") terminalToolFailureGuard.record(roundCall, result)
         turnMetrics.recordToolMs((monotonicNowMs() - toolStartMs).coerceAtLeast(0L))
 
         emitToolFinished(round, roundCall, result)

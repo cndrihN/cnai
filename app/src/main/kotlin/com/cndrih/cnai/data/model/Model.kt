@@ -95,9 +95,12 @@ data class Model(
         get() = reasoningRequestFormat in KNOWN_NVIDIA_REASONING_REQUEST_FORMATS
 
     companion object {
+        const val NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT =
+            "chat_template_kwargs.clear_thinking+reasoning_effort"
         val KNOWN_NVIDIA_REASONING_REQUEST_FORMATS: Set<String> = setOf(
             "chat_template_kwargs.enable_thinking",
             "reasoning_effort",
+            NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT,
         )
         const val TEXT_MODALITY = "text"
         const val IMAGE_MODALITY = "image"

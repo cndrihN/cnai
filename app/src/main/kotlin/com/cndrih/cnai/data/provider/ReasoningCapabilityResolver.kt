@@ -72,6 +72,15 @@ internal object ReasoningCapabilityResolver {
 
             ProviderSourceTypes.GEMINI -> GeminiModelCapabilities.reasoningCapabilities(model)
 
+            ProviderSourceTypes.NVIDIA -> when (model) {
+                "z-ai/glm-5.3-flash" -> capabilities(
+                    supported = listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
+                    mandatory = true,
+                    defaultEffort = ReasoningEffort.MAX,
+                )
+                else -> null
+            }
+
             ProviderSourceTypes.ANTHROPIC -> when (model) {
                 "claude-fable-5", "claude-fable-5-1" ->
                     capabilities(

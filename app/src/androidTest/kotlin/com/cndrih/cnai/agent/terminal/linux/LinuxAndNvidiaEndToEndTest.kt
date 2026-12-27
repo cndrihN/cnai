@@ -8,6 +8,8 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
+import com.cndrih.cnai.agent.model.provider.AgentModelFailure
+import com.cndrih.cnai.agent.model.TerminalToolFailureGuard
 import com.cndrih.cnai.agent.model.provider.AgentProviderClient
 import com.cndrih.cnai.agent.model.provider.ProviderClientFactory
 import com.cndrih.cnai.agent.model.provider.ProviderEvent
@@ -449,7 +451,12 @@ class LinuxAndNvidiaEndToEndTest {
             TAG,
             "NVIDIA returned ${discoveredIds.size} models; prioritised chat candidates: ${chatCandidateIds.joinToString()}",
         )
-        val models = chatCandidateIds.take(MAX_NVIDIA_MODELS_TO_PROBE).mapIndexed { index, modelId ->
+        val glm53FlashId = discoveredIds.firstOrNull { it.equals("z-ai/glm-5.3-flash", ignoreCase = true) }
+        val prioritizedModelIds = buildList {
+            glm53FlashId?.let(::add)
+            chatCandidateIds.forEach { if (it !in this) add(it) }
+        }.take(MAX_NVIDIA_MODELS_TO_PROBE)
+        val models = prioritizedModelIds.mapIndexed { index, modelId ->
             Model(
                 id = "nvidia-redroid-e2e-$index",
                 modelId = modelId,
@@ -1049,6 +1056,187 @@ class LinuxAndNvidiaEndToEndTest {
         }
     }
 
+    @Test
+    fun test07_terminalRecoversStaleSessionAndStopsRepeatedFailureLoops() {
+        val previousRun = RootShellTerminalController(logger = AndroidAgentLogger, rootAvailable = { false })
+        val currentRun = RootShellTerminalController(logger = AndroidAgentLogger, rootAvailable = { false })
+        try {
+            val opened = JSONObject(previousRun.executeTool(
+                "terminal",
+                JSONObject().put("action", "open").put("command", "")
+                    .put("environment", "android").put("identity", "user"),
+            ))
+            assertTrue(opened.toString(), opened.optBoolean("ok"))
+            val oldSession = opened.getString("session_id")
+
+            val missing = JSONObject(currentRun.executeTool(
+                "terminal", JSONObject().put("action", "exec").put("environment", "android"),
+            ))
+            assertFalse(missing.toString(), missing.optBoolean("ok"))
+            assertEquals("COMMAND_REQUIRED", missing.optString("code"))
+
+            val recovered = JSONObject(currentRun.executeTool(
+                "terminal",
+                JSONObject().put("action", "exec")
+                    .put("command", "printf CNAI_STALE_SESSION_RECOVERY_OK")
+                    .put("session_id", oldSession)
+                    .put("environment", "android").put("identity", "user"),
+            ))
+            assertTrue(recovered.toString(), recovered.optBoolean("ok"))
+            assertEquals("CNAI_STALE_SESSION_RECOVERY_OK", recovered.optString("stdout"))
+            assertTrue(recovered.optBoolean("stale_session_id_ignored"))
+            assertEquals("one_shot", recovered.optString("session_recovery"))
+
+            val guard = TerminalToolFailureGuard()
+            fun call(id: String) = AgentModelClient.ToolCall(
+                id = id, name = "terminal",
+                argumentsJson = JSONObject().put("action", "exec").put("session_id", id).toString(),
+            )
+            fun failureResult(code: String) = AgentModelClient.ToolResult(
+                content = JSONObject().put("ok", false).put("code", code).toString(),
+            )
+            assertFalse(guard.record(call("term_one"), failureResult("SESSION_NOT_FOUND")))
+            assertTrue(guard.record(call("term_two"), failureResult("SESSION_ID_REQUIRED")))
+            assertTrue(guard.isBlocked)
+            Log.i(TAG, "TERMINAL_STALE_SESSION_AND_LOOP_GUARD=PASSED")
+        } finally {
+            previousRun.closeAll()
+            currentRun.closeAll()
+        }
+    }
+
+    @Test
+    fun test08_glm53FlashUsesDocumentedReasoningAndExecutesUbuntuTerminal() {
+        val apiKey = InstrumentationRegistry.getArguments().getString("nvidiaApiKey").orEmpty().trim()
+        assumeTrue("NVIDIA API key is unavailable; skipping live GLM test.", apiKey.isNotBlank())
+        val listedModelId = fetchNvidiaModelIds(apiKey).firstOrNull {
+            it.equals("z-ai/glm-5.3-flash", ignoreCase = true)
+        }
+        assumeTrue("z-ai/glm-5.3-flash is not listed for this NVIDIA account.", listedModelId != null)
+        selectProotDistribution(LinuxDistribution.UBUNTU)
+        val glmId = requireNotNull(listedModelId)
+        val caps = ModelReasoningCapabilities(
+            supportedEfforts = listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX),
+            defaultEffort = ReasoningEffort.MAX,
+            defaultEnabled = true,
+            mandatory = true,
+        )
+        val model = Model(
+            id = "nvidia-glm53-flash-live-e2e",
+            modelId = glmId,
+            displayName = glmId,
+            toolCall = true,
+            reasoning = true,
+            reasoningCapabilities = caps,
+            reasoningRequestFormat = Model.NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT,
+            source = ModelSource.CATALOG,
+        )
+        val provider = OpenAiCompatibleProviderSetting(
+            id = "nvidia-glm53-flash-live-e2e",
+            name = "NVIDIA GLM-5.3-Flash E2E",
+            baseUrl = NVIDIA_BASE_URL,
+            sourceType = ProviderSourceTypes.NVIDIA,
+            apiKey = apiKey,
+            models = listOf(model),
+        )
+        val choice = JSONObject().put("type", "function")
+            .put("function", JSONObject().put("name", "terminal"))
+        val config = AgentModelClient.ModelConfig(
+            providerId = provider.id,
+            providerName = provider.name,
+            providerType = ProviderTypes.OPENAI_COMPATIBLE,
+            providerSourceType = ProviderSourceTypes.NVIDIA,
+            baseUrl = provider.baseUrl,
+            apiKey = apiKey,
+            model = glmId,
+            modelDisplayName = glmId,
+            supportsToolCalling = true,
+            maxOutputTokens = 8_192,
+            reasoningRequestFormat = Model.NVIDIA_GLM53_FLASH_REASONING_REQUEST_FORMAT,
+            reasoningCapabilities = caps,
+            reasoningEffort = ReasoningEffort.MAX,
+            thinkingEnabled = true,
+            extraBodyJson = JSONObject().put("tool_choice", choice).toString(),
+            systemPrompt = "You are a Linux development assistant. Use terminal when asked.",
+            terminalTools = true,
+            browserTools = false,
+            deviceDirectTools = false,
+            deviceSensitiveReadTools = false,
+            deviceSensitiveActionTools = false,
+            autoCompactionEnabled = false,
+            subagentTools = false,
+        )
+        val marker = "CNAI_GLM53_FLASH_TERMINAL_TOOL_OK"
+        val calls = AtomicInteger(0)
+        val accepted = AtomicInteger(0)
+        val exitCode = AtomicReference<Int?>(null)
+        val output = AtomicReference("")
+        val rootfs = rootfsFor(LinuxDistribution.UBUNTU)
+        val response = try {
+            AgentModelClient.complete(
+                config = config,
+                prompt = "Call terminal exactly once with action=exec, environment=linux and command printf '$marker'. Then reply only OK.",
+                toolExecutor = AgentModelClient.ToolExecutor { call ->
+                    calls.incrementAndGet()
+                    val args = runCatching { JSONObject(call.argumentsJson.ifBlank { "{}" }) }.getOrNull()
+                    val command = args?.optString("command").orEmpty()
+                    val valid = call.name == "terminal" && args != null &&
+                        args.optString("action").ifBlank { "exec" } == "exec" &&
+                        args.optString("environment") == "linux" && command.contains(marker)
+                    if (!valid) {
+                        AgentModelClient.ToolResult(
+                            JSONObject().put("ok", false)
+                                .put("code", if (command.isBlank()) "COMMAND_REQUIRED" else "INVALID_TOOL_ARGUMENTS")
+                                .put("message", "GLM terminal call must include a non-empty command and environment=linux.")
+                                .toString(),
+                        )
+                    } else {
+                        accepted.incrementAndGet()
+                        val shell = runBlocking(Dispatchers.IO) {
+                            InstallerShellRunner.run(
+                                command = command,
+                                timeoutSeconds = 60,
+                                environment = LinuxDistribution.UBUNTU.terminalEnvironment,
+                                linuxRootfsPath = rootfs.absolutePath,
+                            )
+                        }
+                        exitCode.set(shell.exitCode)
+                        output.set(shell.output)
+                        AgentModelClient.ToolResult(
+                            JSONObject().put("ok", shell.exitCode == 0)
+                                .put("code", if (shell.exitCode == 0) "OK" else "COMMAND_FAILED")
+                                .put("exit_code", shell.exitCode)
+                                .put("stdout", shell.output.take(4_000))
+                                .put("stderr", shell.errorOutput.take(2_000))
+                                .toString(),
+                        )
+                    }
+                },
+                capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
+                toolFilter = ::terminalOnly,
+                maxRounds = 6,
+            )
+        } catch (failure: Throwable) {
+            val providerFailure = generateSequence(failure as Throwable?) { it.cause }
+                .filterIsInstance<AgentModelFailure>()
+                .firstOrNull()
+            if (providerFailure?.code == "NVIDIA_FUNCTION_NOT_AVAILABLE_FOR_ACCOUNT") {
+                Log.w(TAG, "GLM53_FLASH_TOOL_E2E=ACCOUNT_FUNCTION_UNAVAILABLE")
+                assumeTrue("The NVIDIA account lists GLM-5.3-Flash but has no hosted chat-function entitlement.", false)
+            }
+            throw AssertionError(
+                "GLM-5.3-Flash live request failed: " +
+                    generateSequence(failure as Throwable?) { it.cause }.mapNotNull { it.message }.joinToString(" | "),
+                failure,
+            )
+        }
+        assertTrue("GLM did not invoke terminal; response=${response.content.take(300)}", calls.get() > 0)
+        assertTrue("GLM emitted no valid terminal command", accepted.get() > 0)
+        assertEquals("GLM terminal execution failed: ${output.get()}", 0, exitCode.get())
+        assertTrue(output.get(), output.get().contains(marker))
+        Log.i(TAG, "GLM53_FLASH_TOOL_E2E=PASSED reasoning=clear_thinking+max")
+    }
+
     private fun awaitInteractiveOutput(
         terminal: RootShellTerminalController,
         sessionId: String,
@@ -1081,7 +1269,7 @@ class LinuxAndNvidiaEndToEndTest {
         if (nonChatMarkers.any(id::contains)) return false
         val chatMarkers = listOf(
             "gpt-oss", "instruct", "chat", "nemotron", "llama", "qwen", "deepseek",
-            "mistral", "mixtral", "kimi", "minimax", "gemma", "starcoder",
+            "mistral", "mixtral", "kimi", "minimax", "gemma", "starcoder", "glm",
         )
         return chatMarkers.any(id::contains)
     }
@@ -1089,6 +1277,7 @@ class LinuxAndNvidiaEndToEndTest {
     private fun nvidiaChatModelScore(modelId: String): Int {
         val id = modelId.lowercase()
         return when {
+            "glm-5.3-flash" in id -> 145
             "gpt-oss" in id -> 130
             "nemotron" in id -> 125
             "llama" in id && "instruct" in id -> 120

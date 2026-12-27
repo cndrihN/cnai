@@ -19,6 +19,8 @@ internal object AgentTerminalToolCatalog {
                         .put("action", action("exec", "open", "close", "interactive_open", "interactive_read", "interactive_write", "interactive_resize", "interactive_close", "check_root")
                             .put("description", "exec 执行非交互命令；open 创建旧式持久 Shell；interactive_open 创建可向用户显示的真实 PTY，后续用 interactive_read/write/resize/close 操作；close 关闭旧式 Shell；check_root 检测 Root 授权。遇到 gh auth login、密码、设备码、TUI、REPL 或任意 stdin 提示必须使用 interactive_*。"))
                         .put("session_id", text("open/exec/close 使用 action=open 返回的 term_...；interactive_read/write/resize/close 必须原样复制 interactive_open 返回的 pty_...。绝不能把 linux/ubuntu/debian/alpine/android 环境名当作 session_id。")),
+                    "action",
+                    "command",
                 ),
             ),
         )
@@ -68,7 +70,7 @@ internal object AgentTerminalToolCatalog {
         .put("cwd", text("可选工作目录，默认当前环境工作区。"))
 
     private fun commandProperties(): JSONObject = executionProperties()
-        .put("command", text("action=exec 时必填的完整 Shell 命令字符串；使用实际环境支持的 Shell 语法。不要只提供环境名或 session_id。"))
+        .put("command", text("所有 action 都必须提供此字段。action=exec 时必须是非空完整 Shell 命令；open/close/interactive_*/check_root 不执行命令时传空字符串。不要遗漏 command，也不要把环境名或 session_id 当作命令。"))
         .put("timeout_ms", integer("命令超时毫秒，默认 30000，最多 180000。超时会终止命令；会话命令超时也会关闭会话。"))
         .put("merge_stderr", bool("是否把 stderr 合并到 stdout，默认 false。"))
         .put("input", text("interactive_write 要原样送入 PTY stdin 的文本；包含换行符时即为回车；可以发送 Ctrl-C、方向键/功能键转义序列。不要在模型输出中包含用户密码或私钥。"))
