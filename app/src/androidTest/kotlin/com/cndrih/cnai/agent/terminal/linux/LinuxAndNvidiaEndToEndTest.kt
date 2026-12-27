@@ -605,13 +605,15 @@ class LinuxAndNvidiaEndToEndTest {
         )
         for (distribution in distributions) {
             selectProotDistribution(distribution)
-            val toolCalls = AtomicInteger(0)
+            val toolInvocations = AtomicInteger(0)
+            val successfulToolCalls = AtomicInteger(0)
             val lastExitCode = AtomicReference<Int?>(null)
             val lastOutput = AtomicReference("")
             val rejected = AtomicReference<String?>(null)
             val marker = "CNAI_${distribution.wireName.uppercase()}_AI_TOOL_OK"
 
             val executor = AgentModelClient.ToolExecutor { call ->
+                toolInvocations.incrementAndGet()
                 if (call.name != "terminal") {
                     rejected.set("Unexpected function name: ${call.name}")
                     AgentModelClient.ToolResult(JSONObject().put("ok", false).put("error", "Unexpected tool").toString())
@@ -632,7 +634,7 @@ class LinuxAndNvidiaEndToEndTest {
                                     .toString(),
                             )
                         } else {
-                            toolCalls.incrementAndGet()
+                            successfulToolCalls.incrementAndGet()
                             val rootfs = rootfsFor(distribution)
                             val result = runBlocking(Dispatchers.IO) {
                                 InstallerShellRunner.run(
@@ -687,7 +689,7 @@ class LinuxAndNvidiaEndToEndTest {
                     runController: AgentRunController,
                     onEvent: (ProviderEvent) -> Unit,
                 ): ProviderResponse {
-                    val forceInitialTerminal = toolCalls.get() == 0 &&
+                    val forceInitialTerminal = toolInvocations.get() == 0 &&
                         request.purpose == ProviderRequestPurpose.CHAT &&
                         request.effectiveTools.any { it.name == "terminal" }
                     if (!forceInitialTerminal) {
@@ -723,7 +725,7 @@ class LinuxAndNvidiaEndToEndTest {
                 )
             } catch (failure: Throwable) {
                 throw AssertionError(
-                    "${distribution.wireName}: NVIDIA agent loop failed after terminalCalls=${toolCalls.get()}, " +
+                    "${distribution.wireName}: NVIDIA agent loop failed after terminalInvocations=${toolInvocations.get()}, " +
                         "exitCode=${lastExitCode.get()}, output=${lastOutput.get().take(1_000)}",
                     failure,
                 )
@@ -731,8 +733,16 @@ class LinuxAndNvidiaEndToEndTest {
             assertTrue("${distribution.wireName}: NVIDIA returned an empty chat response", response.content.isNotBlank())
             assertTrue(
                 "${distribution.wireName}: NVIDIA did not invoke terminal; response=${response.content.take(500)}, " +
-                    "stop=${response.stopReason}, transcript=${response.transcript.takeLast(3).joinToString { it.content.take(120) }}",
-                toolCalls.get() > 0,
+                    "stop=${response.stopReason}, rejected=${rejected.get().orEmpty()}, " +
+                    "terminalInvocations=${toolInvocations.get()}, transcript=" +
+                    response.transcript.takeLast(3).joinToString { message ->
+                        "text=${message.content.take(120)}, tools=${message.toolCallsJson.take(240)}"
+                    },
+                toolInvocations.get() > 0,
+            )
+            assertTrue(
+                "${distribution.wireName}: terminal was called but its arguments were invalid: ${rejected.get()}",
+                successfulToolCalls.get() > 0 && rejected.get() == null,
             )
             assertEquals("${distribution.wireName}: terminal command failed: ${lastOutput.get()}", 0, lastExitCode.get())
             assertTrue("${distribution.wireName}: terminal marker missing: ${lastOutput.get()}", lastOutput.get().contains(marker))
@@ -742,7 +752,8 @@ class LinuxAndNvidiaEndToEndTest {
             Log.i(
                 TAG,
                 "NVIDIA live tool E2E passed model=${demoModel.modelId} linux=${distribution.wireName} " +
-                    "calls=${toolCalls.get()} binaries=${requiredBinaries.size} hosted-context=discovered",
+                    "calls=${successfulToolCalls.get()} invocations=${toolInvocations.get()} " +
+                        "binaries=${requiredBinaries.size} hosted-context=discovered",
             )
         }
         Log.i(
