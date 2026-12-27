@@ -762,7 +762,7 @@ class LinuxAndNvidiaEndToEndTest {
         assertEquals("Unable to prepare the isolated fake gh CLI: " + installed.output, 0, installed.exitCode)
 
         val console = TerminalSessionHost.get(context).console
-        val terminal = RootShellTerminalController(
+        var terminal = RootShellTerminalController(
             logger = AndroidAgentLogger,
             rootAvailable = { false },
             executionContext = TerminalExecutionContext(
@@ -810,6 +810,30 @@ class LinuxAndNvidiaEndToEndTest {
                 ),
             )
             assertTrue("Could not send gh auth login into the live PTY: " + commandSent, commandSent.optBoolean("ok"))
+
+            // Simulate the AgentLocalTools instance being disposed after a model turn. The
+            // app-scoped ConsoleStore PTY must remain available to the next turn.
+            terminal.close()
+            terminal = RootShellTerminalController(
+                logger = AndroidAgentLogger,
+                rootAvailable = { false },
+                executionContext = TerminalExecutionContext(
+                    linuxEnvironment = TerminalEnvironment.UBUNTU,
+                    linuxRootfsPath = rootfs.absolutePath,
+                ),
+                interactiveTerminalProvider = { console },
+            )
+            val resized = JSONObject(
+                terminal.executeTool(
+                    "terminal",
+                    JSONObject()
+                        .put("action", "interactive_resize")
+                        .put("session_id", openedSessionId)
+                        .put("cols", 92)
+                        .put("rows", 28),
+                ),
+            )
+            assertTrue("The PTY did not survive a new AI tool controller or resize: " + resized, resized.optBoolean("ok"))
 
             val prompt = awaitInteractiveOutput(terminal, openedSessionId, "CNAI_GH_WAITING_FOR_APPROVAL")
             assertTrue("The fake gh CLI did not expose the browser URL: " + prompt, prompt.optString("output").contains("https://github.com/login/device"))
