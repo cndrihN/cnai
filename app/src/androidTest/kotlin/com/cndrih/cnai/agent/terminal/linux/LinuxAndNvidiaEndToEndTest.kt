@@ -718,7 +718,8 @@ class LinuxAndNvidiaEndToEndTest {
                     provider = liveProvider,
                     capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
                     toolFilter = ::terminalOnly,
-                    maxRounds = 3,
+                    // Give live models room to reason, emit the terminal call, and confirm its result.
+                    maxRounds = 6,
                 )
             } catch (failure: Throwable) {
                 throw AssertionError(
