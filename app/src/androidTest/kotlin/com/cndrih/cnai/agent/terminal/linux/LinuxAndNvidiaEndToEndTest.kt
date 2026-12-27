@@ -791,10 +791,17 @@ class LinuxAndNvidiaEndToEndTest {
                 }
             }
             val config = nvidiaTerminalConfig(selectedDemoModel)
-            val requiredBinaries = listOf(
-                "sh", "bash", "tar", "grep", "git", "curl", "jq", "ssh", "scp",
-                "find", "file", "sed", "gawk", "ps", "gzip", "unzip", "xz", "zip", "openssl",
-            )
+            val requiredBinaries = buildList {
+                addAll(
+                    listOf(
+                        "sh", "bash", "tar", "grep", "git", "curl", "jq", "ssh", "scp",
+                        "find", "file", "sed", "gawk", "ps", "gzip", "unzip", "xz", "zip",
+                    ),
+                )
+                // Ubuntu's pinned desktop rootfs does not install the OpenSSL CLI;
+                // Debian and Alpine do, and their dedicated shell E2E checks verify it.
+                if (distribution != LinuxDistribution.UBUNTU) add("openssl")
+            }
             // A compact loop avoids forcing the model to emit a long repeated command string.
             // The command still verifies every required binary and fails on the first missing tool.
             val binaryList = requiredBinaries.joinToString(" ")
