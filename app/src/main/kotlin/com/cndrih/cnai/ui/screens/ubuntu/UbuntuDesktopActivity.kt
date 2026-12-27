@@ -2,6 +2,9 @@ package com.cndrih.cnai.ui.screens.ubuntu
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -29,8 +32,22 @@ class UbuntuDesktopActivity : ComponentActivity() {
     internal var desktopPageError: String? = null
         private set
 
+    @Volatile
+    internal var desktopCanvasReady: Boolean = false
+        private set
+
+    @Volatile
+    internal var desktopCanvasError: String? = null
+        private set
+
+    @Volatile
+    private var currentDesktopUrl: String? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var canvasPoll: Runnable? = null
+
     internal val desktopWebViewUrl: String
-        get() = desktopView?.url.orEmpty()
+        get() = currentDesktopUrl.orEmpty()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,8 +83,11 @@ class UbuntuDesktopActivity : ComponentActivity() {
             setBackgroundColor(Color.BLACK)
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    currentDesktopUrl = url
                     desktopPageLoaded = false
+                    desktopCanvasReady = false
                     desktopPageError = null
+                    desktopCanvasError = null
                     status.visibility = View.VISIBLE
                     status.text = "Connecting to the Ubuntu desktop…"
                 }
@@ -76,7 +96,9 @@ class UbuntuDesktopActivity : ComponentActivity() {
                     if (url.startsWith(DESKTOP_PAGE_URL)) {
                         desktopPageLoaded = true
                         desktopPageError = null
-                        status.visibility = View.GONE
+                        status.visibility = View.VISIBLE
+                        status.text = "noVNC loaded. Waiting for the Ubuntu display…"
+                        waitForRemoteCanvas(view, status)
                     }
                 }
 
@@ -122,6 +144,34 @@ class UbuntuDesktopActivity : ComponentActivity() {
         )
     }
 
+    private fun waitForRemoteCanvas(view: WebView, status: TextView) {
+        canvasPoll?.let(mainHandler::removeCallbacks)
+        val startedAt = SystemClock.elapsedRealtime()
+        val poll = object : Runnable {
+            override fun run() {
+                if (view !== desktopView || isFinishing || isDestroyed) return
+                view.evaluateJavascript(
+                    "(function(){var c=document.getElementById('noVNC_canvas');return !!c && c.width>0 && c.height>0;})()",
+                ) { result ->
+                    if (result == "true") {
+                        desktopCanvasReady = true
+                        desktopCanvasError = null
+                        status.visibility = View.GONE
+                    } else if (SystemClock.elapsedRealtime() - startedAt >= CANVAS_READY_TIMEOUT_MS) {
+                        desktopCanvasReady = false
+                        desktopCanvasError = "noVNC loaded, but its remote display canvas stayed empty. Check XFCE, VNC and WebSocket connection logs."
+                        status.visibility = View.VISIBLE
+                        status.text = "Ubuntu desktop did not attach to the VNC display. Tap to retry."
+                    } else {
+                        mainHandler.postDelayed(this, CANVAS_POLL_INTERVAL_MS)
+                    }
+                }
+            }
+        }
+        canvasPoll = poll
+        mainHandler.post(poll)
+    }
+
     private fun showLoadError(status: TextView, detail: String?) {
         desktopPageLoaded = false
         desktopPageError = detail ?: "Unknown WebView loading error"
@@ -130,6 +180,8 @@ class UbuntuDesktopActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        canvasPoll?.let(mainHandler::removeCallbacks)
+        canvasPoll = null
         desktopView?.apply {
             stopLoading()
             loadUrl("about:blank")
@@ -144,5 +196,7 @@ class UbuntuDesktopActivity : ComponentActivity() {
 
     companion object {
         internal const val DESKTOP_PAGE_URL = "http://127.0.0.1:6080/vnc.html"
+        private const val CANVAS_READY_TIMEOUT_MS = 30_000L
+        private const val CANVAS_POLL_INTERVAL_MS = 400L
     }
 }
