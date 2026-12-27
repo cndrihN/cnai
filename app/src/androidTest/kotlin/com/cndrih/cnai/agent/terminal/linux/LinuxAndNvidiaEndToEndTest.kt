@@ -1212,8 +1212,7 @@ class LinuxAndNvidiaEndToEndTest {
                                 .put("code", if (shell.exitCode == 0) "OK" else "COMMAND_FAILED")
                                 .put("exit_code", shell.exitCode)
                                 .put("stdout", shell.output.take(4_000))
-                                .put("stderr", shell.errorOutput.take(2_000))
-                                .toString(),
+                                                                .toString(),
                         )
                     }
                 },
