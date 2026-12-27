@@ -7,8 +7,10 @@ import com.cndrih.cnai.agent.runtime.AgentExecutionService
 import com.cndrih.cnai.agent.terminal.ShellProcessSupervisor
 import com.cndrih.cnai.agent.terminal.TerminalEnvironment
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URL
 import java.util.UUID
 import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
@@ -27,19 +29,17 @@ internal object UbuntuDesktopSessionManager {
     private val outputLock = Any()
     private val outputTail = StringBuilder()
     @Volatile private var active: Session? = null
+    @Volatile private var servicesReady = false
     @Volatile private var lastStartError: String? = null
 
-    fun isRunning(): Boolean = active?.let {
-        it.process.isAlive && isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT)
-    } == true
+    /** Safe on the main thread: network probes are completed by start() on Dispatchers.IO. */
+    fun isRunning(): Boolean = active?.process?.isAlive == true && servicesReady
 
     fun lastStartErrorMessage(): String? = lastStartError
 
     suspend fun start(context: Context): Boolean = withContext(Dispatchers.IO) {
         synchronized(lock) {
-            if (active?.let { it.process.isAlive && isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT) } == true) {
-                return@withContext true
-            }
+            if (active?.process?.isAlive == true && servicesReady) return@withContext true
         }
         lastStartError = null
         synchronized(outputLock) { outputTail.setLength(0) }
@@ -73,6 +73,7 @@ internal object UbuntuDesktopSessionManager {
 
         val session = Session(id, supervisor, process)
         synchronized(lock) {
+            servicesReady = false
             active?.let { previous ->
                 previous.supervisor.terminateAndReap(previous.process)
                 previous.supervisor.unregisterProcess(previous.process)
@@ -100,6 +101,7 @@ internal object UbuntuDesktopSessionManager {
             val ownsSession = synchronized(lock) {
                 if (active === session) {
                     active = null
+                    servicesReady = false
                     true
                 } else false
             }
@@ -109,7 +111,12 @@ internal object UbuntuDesktopSessionManager {
 
         for (attempt in 0 until 120) {
             if (!process.isAlive) break
-            if (isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT)) return@withContext true
+            if (desktopServicesReady()) {
+                synchronized(lock) {
+                    if (active === session && process.isAlive) servicesReady = true
+                }
+                if (isRunning()) return@withContext true
+            }
             delay(250)
         }
 
@@ -121,7 +128,7 @@ internal object UbuntuDesktopSessionManager {
             }.getOrNull()
         }
         lastStartError = buildString {
-            append("The Ubuntu desktop did not expose both VNC (5901) and noVNC (6080) services.")
+            append("The Ubuntu desktop did not expose a ready VNC server (5901) and a loadable noVNC page (6080/vnc.html).")
             if (processOutput.isNotBlank()) append("\n\nLauncher output:\n").append(processOutput)
             logs.forEach { append("\n").append(it) }
             if (processOutput.isBlank() && logs.isEmpty()) {
@@ -134,12 +141,34 @@ internal object UbuntuDesktopSessionManager {
 
     fun stop() {
         val session = synchronized(lock) {
+            servicesReady = false
             active.also { active = null }
         } ?: return
         session.supervisor.terminateAndReap(session.process)
         session.supervisor.unregisterProcess(session.process)
         AgentExecutionService.release(session.id)
     }
+
+    private fun desktopServicesReady(): Boolean =
+        isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT) && isNoVncPageReady()
+
+    /** Verify the actual noVNC HTML, not merely that websockify has bound its TCP port. */
+    private fun isNoVncPageReady(): Boolean = runCatching {
+        val connection = URL("http://127.0.0.1:$NOVNC_PORT/vnc.html").openConnection() as HttpURLConnection
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 700
+        connection.readTimeout = 900
+        connection.useCaches = false
+        try {
+            val status = connection.responseCode
+            val html = if (status in 200..299) {
+                connection.inputStream.bufferedReader().use { it.readText().take(16_384) }
+            } else ""
+            status in 200..299 && html.contains("noVNC", ignoreCase = true)
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrDefault(false)
 
     private fun isPortReady(port: Int): Boolean = runCatching {
         Socket().use { socket ->
