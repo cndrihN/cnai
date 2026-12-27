@@ -34,6 +34,7 @@ internal class RootShellTerminalController(
     },
     private val rootAvailable: () -> Boolean = { TerminalRuntime.rootAvailable },
     executionContext: TerminalExecutionContext? = null,
+    private val interactiveTerminalProvider: () -> InteractiveTerminalBridge? = { null },
 ) : AutoCloseable {
     companion object {
         private const val USER_STORAGE = "/storage/emulated/0"
@@ -125,7 +126,117 @@ internal class RootShellTerminalController(
         )
         "exec" -> executeTerminalCommand(args)
         "close" -> closeTerminal(args.optString("session_id"))
-        else -> errorJson("UNSUPPORTED_TERMINAL_ACTION", "terminal action 仅支持 exec/open/close")
+        "interactive_open" -> openInteractiveTerminal(args)
+        "interactive_read" -> readInteractiveTerminal(args)
+        "interactive_write" -> writeInteractiveTerminal(args)
+        "interactive_resize" -> resizeInteractiveTerminal(args)
+        "interactive_close" -> closeInteractiveTerminal(args)
+        else -> errorJson("UNSUPPORTED_TERMINAL_ACTION", "terminal action 不受支持")
+    }
+
+    private fun openInteractiveTerminal(args: JSONObject): String {
+        val bridge = interactiveTerminalProvider()
+            ?: return errorJson("INTERACTIVE_TERMINAL_UNAVAILABLE", "CNAI interactive PTY host is unavailable")
+        val environment = normalizeEnvironment(args.optString("environment").ifBlank { "linux" })
+        val identity = normalizeIdentity(args.optString("identity").ifBlank { defaultIdentity(environment) })
+        environmentPreflight(identity, environment)?.let { return it }
+        val cwd = normalizeCwd(args.optString("cwd").ifBlank { null }, environment, identity)
+        val cols = args.optInt("cols", 100).coerceIn(40, 240)
+        val rows = args.optInt("rows", 32).coerceIn(10, 100)
+        val sessionId = bridge.open(environment, identity, cwd, cols, rows)
+            ?: return errorJson(
+                "INTERACTIVE_PTY_OPEN_FAILED",
+                "Could not open an interactive PTY in ${environment.wireName}. Confirm the Linux environment is ready and retry.",
+            )
+        return JSONObject()
+            .put("ok", true)
+            .put("tool", "terminal")
+            .put("action", "interactive_open")
+            .put("session_id", sessionId)
+            .put("environment", environment.wireName)
+            .put("identity", identity)
+            .put("cwd", cwd)
+            .put("status", "open")
+            .put("pty", true)
+            .put("visible_in_cnai_terminal", true)
+            .put(
+                "instructions",
+                "This is a persistent PTY, not a one-shot command. Use interactive_write to send text, newline, or control characters and interactive_read to poll output. The live prompt is visible in CNAI's Terminal screen. GitHub device codes and access tokens are deliberately redacted from interactive_read; the user must read and enter device codes in the on-device Terminal/browser flow, never ask them to paste codes or tokens into chat. Keep this exact session_id for every later action.",
+            )
+            .toString()
+    }
+
+    private fun readInteractiveTerminal(args: JSONObject): String {
+        val bridge = interactiveTerminalProvider()
+            ?: return errorJson("INTERACTIVE_TERMINAL_UNAVAILABLE", "CNAI interactive PTY host is unavailable")
+        val sessionId = args.optString("session_id").trim()
+        if (sessionId.isBlank()) return errorJson("SESSION_ID_REQUIRED", "interactive_read requires the exact session_id returned by interactive_open")
+        val snapshot = bridge.read(sessionId, args.optInt("max_chars", 12_000))
+            ?: return errorJson("SESSION_NOT_FOUND", "Interactive PTY session was not found")
+        return JSONObject()
+            .put("ok", true)
+            .put("tool", "terminal")
+            .put("action", "interactive_read")
+            .put("session_id", sessionId)
+            .put("status", if (snapshot.running) "running" else "exited")
+            .put("running", snapshot.running)
+            .put("output", snapshot.output)
+            .put("total_chars", snapshot.totalChars)
+            .put("truncated", snapshot.truncated)
+            .put("redacted_sensitive_data", snapshot.redactedSensitiveData)
+            .toString()
+    }
+
+    private fun writeInteractiveTerminal(args: JSONObject): String {
+        val bridge = interactiveTerminalProvider()
+            ?: return errorJson("INTERACTIVE_TERMINAL_UNAVAILABLE", "CNAI interactive PTY host is unavailable")
+        val sessionId = args.optString("session_id").trim()
+        if (sessionId.isBlank()) return errorJson("SESSION_ID_REQUIRED", "interactive_write requires session_id")
+        val input = args.opt("input") as? String
+            ?: return errorJson("INPUT_REQUIRED", "interactive_write requires an input string")
+        if (input.length > 8_192) return errorJson("INPUT_TOO_LARGE", "interactive_write is limited to 8192 characters per call")
+        val written = bridge.write(sessionId, input)
+        if (!written) return errorJson("SESSION_NOT_RUNNING", "Interactive PTY is not running; read its last output or open a new session")
+        return JSONObject()
+            .put("ok", true)
+            .put("tool", "terminal")
+            .put("action", "interactive_write")
+            .put("session_id", sessionId)
+            .put("characters_written", input.length)
+            .toString()
+    }
+
+    private fun resizeInteractiveTerminal(args: JSONObject): String {
+        val bridge = interactiveTerminalProvider()
+            ?: return errorJson("INTERACTIVE_TERMINAL_UNAVAILABLE", "CNAI interactive PTY host is unavailable")
+        val sessionId = args.optString("session_id").trim()
+        if (sessionId.isBlank()) return errorJson("SESSION_ID_REQUIRED", "interactive_resize requires session_id")
+        val cols = args.optInt("cols", 100).coerceIn(40, 240)
+        val rows = args.optInt("rows", 32).coerceIn(10, 100)
+        if (!bridge.resize(sessionId, cols, rows)) return errorJson("SESSION_NOT_RUNNING", "Interactive PTY is not running")
+        return JSONObject()
+            .put("ok", true)
+            .put("tool", "terminal")
+            .put("action", "interactive_resize")
+            .put("session_id", sessionId)
+            .put("cols", cols)
+            .put("rows", rows)
+            .toString()
+    }
+
+    private fun closeInteractiveTerminal(args: JSONObject): String {
+        val bridge = interactiveTerminalProvider()
+            ?: return errorJson("INTERACTIVE_TERMINAL_UNAVAILABLE", "CNAI interactive PTY host is unavailable")
+        val sessionId = args.optString("session_id").trim()
+        if (sessionId.isBlank()) return errorJson("SESSION_ID_REQUIRED", "interactive_close requires session_id")
+        if (!bridge.close(sessionId)) return errorJson("SESSION_NOT_FOUND", "Interactive PTY session was not found")
+        return JSONObject()
+            .put("ok", true)
+            .put("tool", "terminal")
+            .put("action", "interactive_close")
+            .put("session_id", sessionId)
+            .put("closed_session", true)
+            .toString()
     }
 
     /**

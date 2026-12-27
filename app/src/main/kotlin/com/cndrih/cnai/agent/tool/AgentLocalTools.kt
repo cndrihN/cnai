@@ -30,6 +30,7 @@ import com.cndrih.cnai.agent.terminal.RootShellTerminalController
 import com.cndrih.cnai.agent.terminal.TerminalExecutionContext
 import com.cndrih.cnai.agent.terminal.TerminalEnvironment
 import com.cndrih.cnai.agent.terminal.TerminalRuntime
+import com.cndrih.cnai.ui.app.TerminalSessionHost
 import com.cndrih.cnai.agent.terminal.linux.LinuxEnvironmentPaths
 import com.cndrih.cnai.agent.terminal.linux.SharedFolderMounts
 import com.cndrih.cnai.agent.tool.chat.AgentImageTools
@@ -157,6 +158,9 @@ internal class AgentLocalTools(
             rootAvailable = rootAvailable,
         ),
         linuxSharedMountsProvider = { SharedFolderMounts.current() },
+        // App-scoped PTY sessions survive this per-run AgentLocalTools controller and can be
+        // opened in the normal CNAI Terminal UI for browser/device-code and TUI prompts.
+        interactiveTerminalProvider = { TerminalSessionHost.get(context).console },
     )
     private val guiTools = GuiInteractionTools(
         context = context,

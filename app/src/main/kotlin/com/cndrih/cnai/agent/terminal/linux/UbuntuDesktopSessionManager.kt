@@ -7,9 +7,12 @@ import com.cndrih.cnai.agent.runtime.AgentExecutionService
 import com.cndrih.cnai.agent.terminal.ShellProcessSupervisor
 import com.cndrih.cnai.agent.terminal.TerminalEnvironment
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URL
 import java.util.UUID
+import org.json.JSONObject
 import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -27,19 +30,17 @@ internal object UbuntuDesktopSessionManager {
     private val outputLock = Any()
     private val outputTail = StringBuilder()
     @Volatile private var active: Session? = null
+    @Volatile private var servicesReady = false
     @Volatile private var lastStartError: String? = null
 
-    fun isRunning(): Boolean = active?.let {
-        it.process.isAlive && isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT)
-    } == true
+    /** Safe on the main thread: network probes are completed by start() on Dispatchers.IO. */
+    fun isRunning(): Boolean = active?.process?.isAlive == true && servicesReady
 
     fun lastStartErrorMessage(): String? = lastStartError
 
     suspend fun start(context: Context): Boolean = withContext(Dispatchers.IO) {
         synchronized(lock) {
-            if (active?.let { it.process.isAlive && isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT) } == true) {
-                return@withContext true
-            }
+            if (active?.process?.isAlive == true && servicesReady) return@withContext true
         }
         lastStartError = null
         synchronized(outputLock) { outputTail.setLength(0) }
@@ -73,6 +74,7 @@ internal object UbuntuDesktopSessionManager {
 
         val session = Session(id, supervisor, process)
         synchronized(lock) {
+            servicesReady = false
             active?.let { previous ->
                 previous.supervisor.terminateAndReap(previous.process)
                 previous.supervisor.unregisterProcess(previous.process)
@@ -100,6 +102,7 @@ internal object UbuntuDesktopSessionManager {
             val ownsSession = synchronized(lock) {
                 if (active === session) {
                     active = null
+                    servicesReady = false
                     true
                 } else false
             }
@@ -109,19 +112,28 @@ internal object UbuntuDesktopSessionManager {
 
         for (attempt in 0 until 120) {
             if (!process.isAlive) break
-            if (isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT)) return@withContext true
+            if (desktopServicesReady()) {
+                synchronized(lock) {
+                    if (active === session && process.isAlive) servicesReady = true
+                }
+                if (isRunning()) return@withContext true
+            }
             delay(250)
         }
 
         val processOutput = synchronized(outputLock) { outputTail.toString().takeLast(MAX_OUTPUT_CHARS) }
-        val logs = listOf("root/.vnc/tigervnc-start.log", "root/.vnc/xfce.log").mapNotNull { relative ->
+        val logs = listOf(
+            "root/.vnc/tigervnc-start.log",
+            "root/.vnc/xfce.log",
+            "root/.config/tigervnc/xfce.log",
+        ).mapNotNull { relative ->
             val file = File(rootfs, relative)
             runCatching {
                 if (file.isFile) "--- $relative ---\n${file.readText().takeLast(3_500)}" else null
             }.getOrNull()
         }
         lastStartError = buildString {
-            append("The Ubuntu desktop did not expose both VNC (5901) and noVNC (6080) services.")
+            append("The Ubuntu desktop did not expose a ready VNC server (5901) and a loadable noVNC page (6080/vnc.html).")
             if (processOutput.isNotBlank()) append("\n\nLauncher output:\n").append(processOutput)
             logs.forEach { append("\n").append(it) }
             if (processOutput.isBlank() && logs.isEmpty()) {
@@ -132,14 +144,88 @@ internal object UbuntuDesktopSessionManager {
         false
     }
 
+    /** Snapshot the live VNC/WebSocket side while the Activity is visible; used for diagnostics and E2E failures. */
+    fun diagnosticSnapshot(context: Context): String {
+        val rootfs = UbuntuEnvironmentPaths.rootfsDir(context.applicationContext)
+        val session = active
+        val processOutput = synchronized(outputLock) { outputTail.toString().takeLast(MAX_OUTPUT_CHARS) }
+        val banner = readVncProtocolBanner()
+        val logs = listOf(
+            "root/.vnc/tigervnc-start.log",
+            "root/.vnc/xfce.log",
+            "root/.config/tigervnc/xfce.log",
+        ).mapNotNull { relative ->
+            val file = File(rootfs, relative)
+            runCatching {
+                if (file.isFile) "--- $relative ---\n" + file.readText().takeLast(4_000) else null
+            }.getOrNull()
+        }
+        return buildString {
+            append("process_alive=").append(session?.process?.isAlive == true)
+            append(", services_ready=").append(servicesReady)
+            append(", vnc_port=").append(isPortReady(VNC_PORT))
+            append(", vnc_banner=").append(JSONObject.quote(banner))
+            append(", novnc_port=").append(isPortReady(NOVNC_PORT))
+            append(", novnc_page=").append(isNoVncPageReady())
+            if (processOutput.isNotBlank()) append("\n--- launcher/websockify output ---\n").append(processOutput)
+            logs.forEach { append("\n").append(it) }
+        }.takeLast(MAX_OUTPUT_CHARS * 2)
+    }
+
+    private fun readVncProtocolBanner(): String = runCatching {
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress("127.0.0.1", VNC_PORT), 250)
+            socket.soTimeout = 700
+            val buffer = ByteArray(12)
+            var offset = 0
+            while (offset < buffer.size) {
+                val read = socket.getInputStream().read(buffer, offset, buffer.size - offset)
+                if (read < 0) break
+                offset += read
+            }
+            buffer.copyOf(offset).decodeToString()
+        }
+    }.getOrDefault("unavailable")
+
     fun stop() {
         val session = synchronized(lock) {
+            servicesReady = false
             active.also { active = null }
         } ?: return
         session.supervisor.terminateAndReap(session.process)
         session.supervisor.unregisterProcess(session.process)
         AgentExecutionService.release(session.id)
     }
+
+    /**
+     * The launcher waits for the VNC listener before starting websockify.
+     * Do not probe RFB here: this readiness loop runs every 250 ms, and repeated
+     * connections that stop before the RFB handshake can trigger TigerVNC's
+     * failed-client blacklist before noVNC gets its first connection.
+     */
+    private fun desktopServicesReady(): Boolean =
+        isPortReady(NOVNC_PORT) && isNoVncPageReady()
+
+    /** A listening TCP socket is not enough: TigerVNC must return its RFB protocol greeting. */
+    private fun isVncProtocolReady(): Boolean = readVncProtocolBanner().startsWith("RFB ")
+
+    /** Verify the actual noVNC HTML, not merely that websockify has bound its TCP port. */
+    private fun isNoVncPageReady(): Boolean = runCatching {
+        val connection = URL("http://127.0.0.1:$NOVNC_PORT/vnc.html").openConnection() as HttpURLConnection
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 700
+        connection.readTimeout = 900
+        connection.useCaches = false
+        try {
+            val status = connection.responseCode
+            val html = if (status in 200..299) {
+                connection.inputStream.bufferedReader().use { it.readText().take(16_384) }
+            } else ""
+            status in 200..299 && html.contains("noVNC", ignoreCase = true)
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrDefault(false)
 
     private fun isPortReady(port: Int): Boolean = runCatching {
         Socket().use { socket ->
@@ -233,9 +319,14 @@ internal fun ubuntuDesktopLaunchCommand(): String = """
     echo "TigerVNC server process started; waiting for the X display and XFCE session."
     ready=0
     attempt=0
+    vnc_ready=0
     while [ "¤attempt" -lt 40 ]; do
-      if python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(.3); sys.exit(0 if s.connect_ex(("127.0.0.1",5901)) == 0 else 1)' &&
-          pgrep -x xfce4-session >/dev/null 2>&1; then
+      # Probe the VNC listener at most once. Repeated half-open RFB probes can
+      # be treated as failed clients and blacklist websockify's local connection.
+      if [ "¤vnc_ready" -ne 1 ] && python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(.3); sys.exit(0 if s.connect_ex(("127.0.0.1",5901)) == 0 else 1)'; then
+        vnc_ready=1
+      fi
+      if [ "¤vnc_ready" -eq 1 ] && pgrep -x xfce4-session >/dev/null 2>&1; then
         ready=1
         break
       fi

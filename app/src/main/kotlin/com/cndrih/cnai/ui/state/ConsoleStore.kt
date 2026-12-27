@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import com.cndrih.cnai.R
 import com.cndrih.cnai.agent.terminal.ConsoleSessionController
+import com.cndrih.cnai.agent.terminal.InteractiveTerminalBridge
+import com.cndrih.cnai.agent.terminal.InteractiveTerminalSnapshot
 import com.cndrih.cnai.agent.terminal.linux.LinuxEnvironmentPaths
 import com.cndrih.cnai.agent.terminal.linux.SharedFolderMounts
 import com.cndrih.cnai.agent.terminal.TerminalEnvironment
@@ -17,6 +19,7 @@ import com.cndrih.cnai.agent.terminal.ptySupported
 import com.cndrih.cnai.agent.terminal.terminalEnvironment
 import com.cndrih.cnai.core.AndroidAgentLogger
 import com.cndrih.cnai.data.repository.LinuxEnvironmentSettingsRepository
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,12 +76,15 @@ internal data class ConsoleUiState(
 internal class ConsoleStore(
     context: Context,
     private val scope: CoroutineScope,
-) {
+) : InteractiveTerminalBridge {
     private companion object {
         const val FLUSH_INTERVAL_MS = 50L
         /** 同步输出期间暂缓发布帧的上限；程序漏发结束标记时不至于让画面一直停住。 */
         const val SYNCHRONIZED_OUTPUT_TIMEOUT_MS = 200L
         const val SCROLLBACK_LINES = 1000
+        const val MAX_AGENT_OUTPUT_CHARS = 64 * 1024
+        val GITHUB_DEVICE_CODE_PATTERN = Regex("(?i)\\b[A-Z0-9]{4}-[A-Z0-9]{4}\\b")
+        val GITHUB_TOKEN_PATTERN = Regex("\\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\\b")
     }
 
     /** 按键与查询应答必须按产生顺序写入 stdin；单并发调度保证 FIFO，又不占用主线程。 */
@@ -86,6 +92,7 @@ internal class ConsoleStore(
 
     private val appContext = context.applicationContext
     private val sessionLeases = ConcurrentHashMap<String, TerminalSessionLease>()
+    private val agentSessionIds = ConcurrentHashMap<String, String>()
     private val controller = ConsoleSessionController(
         logger = AndroidAgentLogger,
         linuxRootfsPathProvider = { environment ->
@@ -101,6 +108,8 @@ internal class ConsoleStore(
 
     /** 每个会话独立的屏幕缓冲区；写入只能在 IO 线程持锁进行，UI 线程持锁读快照。 */
     private val buffers = mutableMapOf<String, TerminalScreenBuffer>()
+    /** Bounded raw PTY tail; display keeps the real prompt while model reads redact device codes/tokens. */
+    private val outputTails = mutableMapOf<String, StringBuilder>()
 
     /** 界面当前的默认前景/背景色，供 TUI 查询深浅主题；随系统深浅色切换更新到所有会话。 */
     private var themeColors = 0xFF000000L to 0xFFFFFFFFL
@@ -223,7 +232,11 @@ internal class ConsoleStore(
             controller.closeSession(sessionId)
             sessionLeases.remove(sessionId)?.release()
         }
-        synchronized(bufferLock) { buffers.remove(sessionId) }
+        agentSessionIds.entries.removeIf { it.value == sessionId }
+        synchronized(bufferLock) {
+            buffers.remove(sessionId)
+            outputTails.remove(sessionId)
+        }
         sessionSizes.remove(sessionId)
         _uiState.update { state ->
             val sessions = state.sessions.filterNot { it.id == sessionId }
@@ -299,6 +312,78 @@ internal class ConsoleStore(
         scope.launch(inputDispatcher) { controller.write(sessionId, text) }
     }
 
+    /** Open an app-visible PTY that survives the current AgentLocalTools instance. */
+    override fun open(
+        environment: TerminalEnvironment,
+        identity: String,
+        cwd: String?,
+        cols: Int,
+        rows: Int,
+    ): String? {
+        if (cols !in 40..240 || rows !in 10..100) return null
+        if (environment.isLinux && !isReady(environment)) return null
+        lastCols = cols
+        lastRows = rows
+        val consoleId = startSession(
+            environment = environment,
+            cols = cols,
+            rows = rows,
+            identityOverride = identity,
+            cwdOverride = cwd,
+        ) ?: return null
+        val handle = "pty_" + UUID.randomUUID().toString().replace("-", "").take(12)
+        agentSessionIds[handle] = consoleId
+        return handle
+    }
+
+    override fun write(sessionId: String, input: String): Boolean {
+        if (input.isEmpty() || input.length > 8_192) return false
+        val consoleId = agentSessionIds[sessionId] ?: return false
+        if (!controller.sessionAlive(consoleId)) return false
+        controller.write(consoleId, input)
+        return controller.sessionAlive(consoleId)
+    }
+
+    override fun read(sessionId: String, maxChars: Int): InteractiveTerminalSnapshot? {
+        val consoleId = agentSessionIds[sessionId] ?: return null
+        val raw = synchronized(bufferLock) { outputTails[consoleId]?.toString().orEmpty() }
+        val limit = maxChars.coerceIn(256, 16_000)
+        val visibleTail = if (raw.length > limit) raw.takeLast(limit) else raw
+        var redacted = false
+        val withoutDeviceCodes = GITHUB_DEVICE_CODE_PATTERN.replace(visibleTail) {
+            redacted = true
+            "[REDACTED_GITHUB_DEVICE_CODE]"
+        }
+        val safeOutput = GITHUB_TOKEN_PATTERN.replace(withoutDeviceCodes) {
+            redacted = true
+            "[REDACTED_GITHUB_TOKEN]"
+        }
+        return InteractiveTerminalSnapshot(
+            output = safeOutput,
+            running = controller.sessionAlive(consoleId),
+            truncated = raw.length > limit,
+            redactedSensitiveData = redacted,
+            totalChars = raw.length,
+        )
+    }
+
+    override fun resize(sessionId: String, cols: Int, rows: Int): Boolean {
+        if (cols !in 40..240 || rows !in 10..100) return false
+        val consoleId = agentSessionIds[sessionId] ?: return false
+        if (!controller.sessionAlive(consoleId)) return false
+        sessionSizes[consoleId] = cols to rows
+        synchronized(bufferLock) { buffers[consoleId]?.resize(cols, rows) }
+        controller.resize(consoleId, cols, rows)
+        if (consoleId == _uiState.value.activeSessionId) flushFrame(consoleId)
+        return true
+    }
+
+    override fun close(sessionId: String): Boolean {
+        val consoleId = agentSessionIds.remove(sessionId) ?: return false
+        closeSession(consoleId)
+        return true
+    }
+
     /** 功能键按当前会话的光标键模式编码，程序切换 DECCKM 后无需界面感知。 */
     fun sendKey(key: TerminalKey, modifiers: TerminalModifiers = TerminalModifiers.NONE) {
         val applicationCursorKeys = activeBuffer { it.applicationCursorKeys } ?: return
@@ -344,6 +429,8 @@ internal class ConsoleStore(
         controller.close()
         sessionLeases.values.forEach { it.release() }
         sessionLeases.clear()
+        agentSessionIds.clear()
+        synchronized(bufferLock) { outputTails.clear(); buffers.clear() }
     }
 
     private fun createSession(environment: TerminalEnvironment, cols: Int, rows: Int) {
@@ -365,21 +452,27 @@ internal class ConsoleStore(
         }
     }
 
-    private fun startSession(environment: TerminalEnvironment, cols: Int, rows: Int) {
+    private fun startSession(
+        environment: TerminalEnvironment,
+        cols: Int,
+        rows: Int,
+        identityOverride: String? = null,
+        cwdOverride: String? = null,
+    ): String? {
         val rootfs = environment.linuxDistribution?.let { LinuxEnvironmentPaths.rootfsDir(appContext, it).absolutePath }
-        val identity = TerminalRuntime.defaultIdentity(environment, rootfs)
+        val identity = identityOverride ?: TerminalRuntime.defaultIdentity(environment, rootfs)
         val lease = if (identity == "user") {
             TerminalSessionLease.acquire(appContext) { sessionId -> scope.launch { closeSession(sessionId) } } ?: run {
                 _uiState.update { it.copy(failMessage = appContext.getString(R.string.capability_background_failed)) }
-                return
+                return null
             }
         } else null
-        val target = projectTarget
+        val target = if (identityOverride == null) projectTarget else null
         val result = try {
             controller.open(
                 environment = environment,
                 identity = identity,
-                cwd = target?.cwdFor(environment),
+                cwd = cwdOverride?.takeIf { it.isNotBlank() } ?: target?.cwdFor(environment),
                 cols = cols,
                 rows = rows,
                 onOutput = ::onOutput,
@@ -392,7 +485,7 @@ internal class ConsoleStore(
             lease?.release()
             throw failure
         }
-        when (result) {
+        return when (result) {
             is ConsoleSessionController.OpenResult.Ready -> {
                 if (lease != null) {
                     sessionLeases[result.sessionId] = lease
@@ -400,11 +493,14 @@ internal class ConsoleStore(
                         controller.closeSession(result.sessionId)
                         sessionLeases.remove(result.sessionId)?.release()
                         _uiState.update { it.copy(failMessage = appContext.getString(R.string.terminal_session_closed)) }
-                        return
+                        return null
                     }
                 }
                 synchronized(bufferLock) {
-                    buffers[result.sessionId] = TerminalScreenBuffer(cols, rows, SCROLLBACK_LINES).apply { applyTheme() }
+                    val initialOutput = outputTails.getOrPut(result.sessionId) { StringBuilder() }.toString()
+                    val buffer = TerminalScreenBuffer(cols, rows, SCROLLBACK_LINES).apply { applyTheme() }
+                    if (initialOutput.isNotEmpty()) buffer.feed(initialOutput.toByteArray(Charsets.UTF_8))
+                    buffers[result.sessionId] = buffer
                 }
                 sessionSizes[result.sessionId] = cols to rows
                 _uiState.update { state ->
@@ -414,13 +510,16 @@ internal class ConsoleStore(
                         environment = environment,
                         connected = true,
                         exited = false,
+                        failMessage = null,
                         frame = ConsoleFrame(),
                     )
                 }
+                result.sessionId
             }
             is ConsoleSessionController.OpenResult.Failed -> {
                 lease?.release()
                 _uiState.update { it.copy(connected = false, failMessage = result.message) }
+                null
             }
         }
     }
@@ -429,6 +528,11 @@ internal class ConsoleStore(
         var responses: String? = null
         var synchronizing = false
         synchronized(bufferLock) {
+            val tail = outputTails.getOrPut(sessionId) { StringBuilder() }
+            tail.append(chunk.toString(Charsets.UTF_8))
+            if (tail.length > MAX_AGENT_OUTPUT_CHARS) {
+                tail.delete(0, tail.length - MAX_AGENT_OUTPUT_CHARS)
+            }
             val buffer = buffers[sessionId] ?: return
             buffer.feed(chunk)
             responses = buffer.drainResponses()
