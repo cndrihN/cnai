@@ -197,8 +197,14 @@ internal object UbuntuDesktopSessionManager {
         AgentExecutionService.release(session.id)
     }
 
+    /**
+     * The launcher waits for the VNC listener before starting websockify.
+     * Do not probe RFB here: this readiness loop runs every 250 ms, and repeated
+     * connections that stop before the RFB handshake can trigger TigerVNC's
+     * failed-client blacklist before noVNC gets its first connection.
+     */
     private fun desktopServicesReady(): Boolean =
-        isVncProtocolReady() && isPortReady(NOVNC_PORT) && isNoVncPageReady()
+        isPortReady(NOVNC_PORT) && isNoVncPageReady()
 
     /** A listening TCP socket is not enough: TigerVNC must return its RFB protocol greeting. */
     private fun isVncProtocolReady(): Boolean = readVncProtocolBanner().startsWith("RFB ")
@@ -313,9 +319,14 @@ internal fun ubuntuDesktopLaunchCommand(): String = """
     echo "TigerVNC server process started; waiting for the X display and XFCE session."
     ready=0
     attempt=0
+    vnc_ready=0
     while [ "¤attempt" -lt 40 ]; do
-      if python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(.3); sys.exit(0 if s.connect_ex(("127.0.0.1",5901)) == 0 else 1)' &&
-          pgrep -x xfce4-session >/dev/null 2>&1; then
+      # Probe the VNC listener at most once. Repeated half-open RFB probes can
+      # be treated as failed clients and blacklist websockify's local connection.
+      if [ "¤vnc_ready" -ne 1 ] && python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(.3); sys.exit(0 if s.connect_ex(("127.0.0.1",5901)) == 0 else 1)'; then
+        vnc_ready=1
+      fi
+      if [ "¤vnc_ready" -eq 1 ] && pgrep -x xfce4-session >/dev/null 2>&1; then
         ready=1
         break
       fi
