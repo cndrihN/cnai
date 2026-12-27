@@ -235,18 +235,23 @@ jobs:
             adb -s 127.0.0.1:5555 shell dumpsys activity activities > "$RUNNER_TEMP/cnai-oracle-results/android-activities.txt" || true
             adb -s 127.0.0.1:5555 shell dumpsys meminfo > "$RUNNER_TEMP/cnai-oracle-results/android-meminfo.txt" || true
           fi
-          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
-            -o BatchMode=yes -o ConnectTimeout=10 \
-            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            "$ORACLE_USERNAME@$ORACLE_IP" \
-            "sudo docker logs --tail 1500 cnai-redroid-e2e 2>&1" \
-            > "$RUNNER_TEMP/cnai-oracle-results/redroid-container.log" || true
-          ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
-            -o BatchMode=yes -o ConnectTimeout=10 \
-            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            "$ORACLE_USERNAME@$ORACLE_IP" \
-            "echo '=== Host memory ==='; free -h; echo '=== Container stats ==='; sudo docker stats --no-stream cnai-redroid-e2e; echo '=== Container memory config ==='; sudo docker inspect cnai-redroid-e2e --format 'Memory={{.HostConfig.Memory}} MemorySwap={{.HostConfig.MemorySwap}} PidsLimit={{.HostConfig.PidsLimit}} State={{json .State}}'; echo '=== Kernel OOM records ==='; sudo dmesg -T | grep -Ei 'oom|out of memory|killed process|memory cgroup|binder' | tail -200 || true; echo '=== Host resource summary ==='; df -hT /; sudo docker system df; sudo docker ps --filter name=cnai-redroid-e2e" \
-            > "$RUNNER_TEMP/cnai-oracle-results/oracle-resource-summary.txt" 2>&1 || true
+          if [[ -n "${SSH_KEY:-}" && -s "${SSH_KEY:-}" && -n "${ORACLE_USERNAME:-}" && -n "${ORACLE_PORT:-}" && -n "${ORACLE_IP:-}" ]]; then
+            ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+              -o BatchMode=yes -o ConnectTimeout=10 \
+              -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              "$ORACLE_USERNAME@$ORACLE_IP" \
+              "sudo docker logs --tail 1500 cnai-redroid-e2e 2>&1" \
+              > "$RUNNER_TEMP/cnai-oracle-results/redroid-container.log" || true
+            ssh -i "$SSH_KEY" -p "$ORACLE_PORT" \
+              -o BatchMode=yes -o ConnectTimeout=10 \
+              -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              "$ORACLE_USERNAME@$ORACLE_IP" \
+              "echo '=== Host memory ==='; free -h; echo '=== Container stats ==='; sudo docker stats --no-stream cnai-redroid-e2e; echo '=== Container memory config ==='; sudo docker inspect cnai-redroid-e2e --format 'Memory={{.HostConfig.Memory}} MemorySwap={{.HostConfig.MemorySwap}} PidsLimit={{.HostConfig.PidsLimit}} State={{json .State}}'; echo '=== Kernel OOM records ==='; sudo dmesg -T | grep -Ei 'oom|out of memory|killed process|memory cgroup|binder' | tail -200 || true; echo '=== Host resource summary ==='; df -hT /; sudo docker system df; sudo docker ps --filter name=cnai-redroid-e2e" \
+              > "$RUNNER_TEMP/cnai-oracle-results/oracle-resource-summary.txt" 2>&1 || true
+          else
+            echo "Oracle SSH diagnostics skipped: the SSH tunnel/key was not prepared because an earlier workflow step failed." \
+              > "$RUNNER_TEMP/cnai-oracle-results/oracle-resource-summary.txt"
+          fi
 
       - name: Upload CNAI instrumentation XML/HTML, screenshot and logs
         if: always()
