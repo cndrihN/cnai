@@ -1,6 +1,14 @@
 name: CNAI - Oracle Redroid ARM64 E2E
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/libs.versions.toml"
+      - ".github/ubuntu/**"
+      - ".github/workflows/cnai-redroid-android-e2e.yml"
+      - "scripts/validate-ubuntu-rootfs.py"
   pull_request:
     branches: [main]
     paths:
