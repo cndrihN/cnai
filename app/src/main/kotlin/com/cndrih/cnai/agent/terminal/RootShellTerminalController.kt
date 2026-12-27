@@ -286,7 +286,7 @@ internal class RootShellTerminalController(
 
     private fun linuxEnvironmentAlias(sessionId: String): String? =
         when (sessionId.lowercase()) {
-            "linux", "ubuntu", "debian", "alpine" -> "linux"
+            "linux", "ubuntu", "debian", "alpine" -> sessionId.lowercase()
             else -> null
         }
 
@@ -299,7 +299,9 @@ internal class RootShellTerminalController(
 
         val linuxExecutables = setOf(
             "ssh", "scp", "sftp", "ftp", "lftp", "smbclient", "smbget", "mount.cifs",
-            "git", "gh", "python3", "pip3", "node", "npm", "java", "javac", "gradle",
+            "git", "gh", "python3", "pip3", "node", "npm", "yarn", "php", "php8.3", "php8.4", "composer",
+            "apache2", "apache2ctl", "mysqld", "mysql", "mysqladmin", "jadx",
+            "java", "javac", "gradle",
             "kotlinc", "kotlin", "kapt", "gcc", "g++", "clang", "cmake", "ninja",
             "cn-apt", "apt", "apt-get", "dpkg", "dpkg-query", "apt-file", "apk", "dnf",
             "pacman", "zypper", "ffmpeg", "ffprobe", "soffice", "libreoffice",
@@ -338,12 +340,15 @@ internal class RootShellTerminalController(
             "start" -> {
                 if (processSupervisor.isClosing) return errorJson("TERMINAL_CLOSED", "当前运行已结束，不能再启动任务")
                 val launcher = detachedSupervisor ?: return errorJson("BACKGROUND_UNAVAILABLE", "后台进程宿主不可用")
-                val environment = normalizeEnvironment(args.optString("environment", "android"))
+                val command = args.requiredText("command")
+                if (command.isBlank()) return errorJson("INVALID_ARGUMENT", "command 不能为空")
+                val requestedEnvironment = args.optString("environment").ifBlank {
+                    if (looksLikeLinuxEnvironmentCommand(command)) SELECTED_LINUX_WIRE_NAME else TerminalEnvironment.ANDROID.wireName
+                }
+                val environment = normalizeEnvironment(requestedEnvironment)
                 val identity = normalizeIdentity(args.optString("identity").ifBlank { defaultIdentity(environment) })
                 environmentPreflight(identity, environment)?.let { return it }
                 val cwd = normalizeCwd(args.optString("cwd").ifBlank { null }, environment, identity)
-                val command = args.requiredText("command")
-                if (command.isBlank()) return errorJson("INVALID_ARGUMENT", "command 不能为空")
                 jobs.start(launcher, command, cwd, identity, environment,
                     args.optString("description", "后台命令"), args.optLong("timeout_ms", 600_000))
             }
@@ -356,12 +361,18 @@ internal class RootShellTerminalController(
     }
 
     private fun terminalDaemon(args: JSONObject): String = when (args.optString("action").lowercase()) {
-        "start" -> daemonStart(
-            command = args.requiredText("command"),
-            cwd = args.optString("cwd").ifBlank { null },
-            identity = args.optString("identity"),
-            environment = args.optString("environment", "android"),
-        )
+        "start" -> {
+            val command = args.requiredText("command")
+            val requestedEnvironment = args.optString("environment").ifBlank {
+                if (looksLikeLinuxEnvironmentCommand(command)) SELECTED_LINUX_WIRE_NAME else TerminalEnvironment.ANDROID.wireName
+            }
+            daemonStart(
+                command = command,
+                cwd = args.optString("cwd").ifBlank { null },
+                identity = args.optString("identity"),
+                environment = requestedEnvironment,
+            )
+        }
         "list" -> daemonList()
         "logs" -> daemonLogs(args.optString("task_id"))
         "stop" -> daemonStop(args.optString("task_id"))
@@ -999,7 +1010,10 @@ internal class RootShellTerminalController(
         when (environment.ifBlank { TerminalEnvironment.ANDROID.wireName }.lowercase()) {
             TerminalEnvironment.ANDROID.wireName -> TerminalEnvironment.ANDROID
             SELECTED_LINUX_WIRE_NAME -> executionContext.linuxEnvironment
-            else -> throw IllegalArgumentException("environment 仅支持 android/linux")
+            TerminalEnvironment.UBUNTU.wireName -> TerminalEnvironment.UBUNTU
+            TerminalEnvironment.DEBIAN.wireName -> TerminalEnvironment.DEBIAN
+            TerminalEnvironment.ALPINE.wireName -> TerminalEnvironment.ALPINE
+            else -> throw IllegalArgumentException("environment 仅支持 android/linux/ubuntu/debian/alpine")
         }
 
     private fun environmentPreflight(
@@ -1081,7 +1095,7 @@ internal class RootShellTerminalController(
         if (environment.isLinux) linuxSharedMountsProvider() else emptyList()
 
     private fun rootfsPathFor(environment: TerminalEnvironment): String? =
-        if (environment.isLinux) executionContext.linuxRootfsPath else null
+        executionContext.rootfsPathFor(environment)
 
     private fun runText(
         identity: String,

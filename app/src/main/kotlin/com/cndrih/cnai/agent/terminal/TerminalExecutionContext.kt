@@ -23,13 +23,27 @@ internal data class TerminalExecutionContext(
     val projectLinuxCwd: String? = null,
     /** 所有文件访问权限；null 表示按当前系统授权实时判断，只在换算 PRoot 共享存储路径时读取。 */
     val publicStorageGranted: Boolean? = null,
+    /** Rootfs path per distro, including ready alternatives that are not the saved default. */
+    val linuxRootfsPaths: Map<TerminalEnvironment, String> = emptyMap(),
 ) {
     init {
         require(linuxEnvironment.isLinux)
     }
 
     val linuxBackend: LinuxExecutionBackend
-        get() = LinuxEnvironmentPaths.backendOf(linuxRootfsPath)
+        get() = LinuxEnvironmentPaths.backendOf(rootfsPathFor(linuxEnvironment))
+
+    fun rootfsPathFor(environment: TerminalEnvironment): String? {
+        if (!environment.isLinux) return null
+        return linuxRootfsPaths[environment]
+            ?: linuxRootfsPath.takeIf { environment == linuxEnvironment }
+    }
+
+    fun isLinuxEnvironmentReady(environment: TerminalEnvironment): Boolean =
+        LinuxEnvironmentPaths.rootfsReady(rootfsPathFor(environment))
+
+    val anyLinuxEnvironmentReady: Boolean
+        get() = LinuxDistribution.entries.any { isLinuxEnvironmentReady(it.terminalEnvironment) }
 
     val linuxIdentity: String
         get() = if (linuxBackend == LinuxExecutionBackend.PROOT) "user" else "root"
@@ -63,15 +77,16 @@ internal data class TerminalExecutionContext(
         projectAndroidCwd?.takeIf { it.isNotBlank() } ?: androidWorkspaceFor(identity)
 
     val linuxReady: Boolean
-        get() = LinuxEnvironmentPaths.rootfsReady(linuxRootfsPath)
+        get() = isLinuxEnvironmentReady(linuxEnvironment)
 
     val linuxCommonToolsReady: Boolean
-        get() = LinuxEnvironmentPaths.commonToolsReady(linuxRootfsPath)
+        get() = LinuxEnvironmentPaths.commonToolsReady(rootfsPathFor(linuxEnvironment))
 
     val linuxInstalledProfiles: List<String>
         get() {
-            if (!linuxReady || linuxRootfsPath.isNullOrBlank()) return emptyList()
-            val rootfs = File(linuxRootfsPath)
+            val rootfsPath = rootfsPathFor(linuxEnvironment)
+            if (!linuxReady || rootfsPath.isNullOrBlank()) return emptyList()
+            val rootfs = File(rootfsPath)
             return buildList {
                 LinuxPackageProfiles.ALL.forEach { profile ->
                     if (linuxPackageProfileReady(rootfs, profile)) add(profile.id)
@@ -153,15 +168,18 @@ internal data class TerminalExecutionContext(
     }
 
     fun identityFor(environment: TerminalEnvironment, rootAvailable: Boolean): String =
-        if (environment.isLinux) linuxIdentity else if (rootAvailable) "root" else "user"
+        if (environment.isLinux) {
+            if (LinuxEnvironmentPaths.backendOf(rootfsPathFor(environment)) == LinuxExecutionBackend.PROOT) "user" else "root"
+        } else if (rootAvailable) "root" else "user"
 
     /**
      * Advertise only command paths verified in this selected rootfs. This reports
      * installed command availability, not service reachability or granted privileges.
      */
     private fun linuxCliToolingDescription(): String? {
-        if (!linuxReady || linuxRootfsPath.isNullOrBlank()) return null
-        val rootfs = File(linuxRootfsPath)
+        val rootfsPath = rootfsPathFor(linuxEnvironment)
+        if (!linuxReady || rootfsPath.isNullOrBlank()) return null
+        val rootfs = File(rootfsPath)
         val groups = linkedMapOf(
             "source_control" to linkedMapOf(
                 "git" to "usr/bin/git", "git-lfs" to "usr/bin/git-lfs", "gh" to "usr/bin/gh",
@@ -186,12 +204,15 @@ internal data class TerminalExecutionContext(
             ),
             "development" to linkedMapOf(
                 "python3" to "usr/bin/python3", "pip3" to "usr/bin/pip3",
-                "node" to "usr/bin/node", "npm" to "usr/bin/npm",
+                "php" to "usr/bin/php", "php8.3" to "usr/bin/php8.3", "php8.4" to "usr/bin/php8.4",
+                "composer" to "usr/bin/composer",
+                "node" to "usr/bin/node", "npm" to "usr/bin/npm", "yarn" to "usr/bin/yarn",
                 "java" to "usr/bin/java", "javac" to "usr/bin/javac",
                 "gradle" to "usr/local/bin/gradle", "kotlinc" to "usr/local/bin/kotlinc",
                 "kotlin" to "usr/local/bin/kotlin", "kapt" to "usr/local/bin/kapt",
                 "gcc" to "usr/bin/gcc", "g++" to "usr/bin/g++", "clang" to "usr/bin/clang",
                 "cmake" to "usr/bin/cmake", "ninja" to "usr/bin/ninja",
+                "jadx" to "usr/local/bin/jadx",
                 "adb" to "usr/bin/adb", "apktool" to "usr/bin/apktool",
             ),
             "file_processing" to linkedMapOf(
@@ -216,6 +237,12 @@ internal data class TerminalExecutionContext(
                 "xlwt" to "usr/lib/python3/dist-packages/xlwt",
                 "odfpy" to "usr/lib/python3/dist-packages/odf",
                 "pandas" to "usr/lib/python3/dist-packages/pandas",
+            ),
+            "web_services" to linkedMapOf(
+                "apache2ctl" to "usr/sbin/apache2ctl", "apache2" to "usr/sbin/apache2",
+                "mysqld" to "usr/sbin/mysqld", "mysql" to "usr/bin/mysql",
+                "mysqladmin" to "usr/bin/mysqladmin",
+                "php-fpm8.3" to "usr/sbin/php-fpm8.3", "php-fpm8.4" to "usr/sbin/php-fpm8.4",
             ),
             "database_processing" to linkedMapOf(
                 "mdb-tables" to "usr/bin/mdb-tables", "mdb-schema" to "usr/bin/mdb-schema",
@@ -251,6 +278,44 @@ internal data class TerminalExecutionContext(
         }.trim()
     }
 
+    /**
+     * Report only enabled/ready rootfs environments and a bounded command inventory.
+     * This lets the model route a task to an existing distro without changing the user's
+     * persisted default selection or assuming that a missing rootfs can be bootstrapped.
+     */
+    private fun linuxEnvironmentInventoryDescription(rootAvailable: Boolean): String = buildString {
+        appendLine("linux_environment_inventory: explicit terminal environment values are ubuntu, debian and alpine; only usable=true environments may be selected. A chroot environment requires host Root; a PRoot environment uses the app UID.")
+        LinuxDistribution.entries.forEach { distribution ->
+            val environment = distribution.terminalEnvironment
+            val rootfsPath = rootfsPathFor(environment)
+            val ready = LinuxEnvironmentPaths.rootfsReady(rootfsPath)
+            val backendValue = rootfsPath?.let(LinuxEnvironmentPaths::backendOf)
+            val backend = backendValue?.wireName ?: "not_configured"
+            val usable = ready && (backendValue == LinuxExecutionBackend.PROOT || rootAvailable)
+            val commands = if (!usable || rootfsPath == null) {
+                emptyList()
+            } else {
+                val rootfs = File(rootfsPath)
+                listOf(
+                    "git" to "usr/bin/git", "python3" to "usr/bin/python3",
+                    "ssh" to "usr/bin/ssh", "curl" to "usr/bin/curl", "wget" to "usr/bin/wget",
+                    "java" to "usr/bin/java", "gradle" to "usr/local/bin/gradle",
+                    "php" to "usr/bin/php", "php8.3" to "usr/bin/php8.3", "php8.4" to "usr/bin/php8.4",
+                    "composer" to "usr/bin/composer", "node" to "usr/bin/node", "npm" to "usr/bin/npm",
+                    "yarn" to "usr/bin/yarn", "apache2ctl" to "usr/sbin/apache2ctl",
+                    "mysqld" to "usr/sbin/mysqld", "mysql" to "usr/bin/mysql",
+                    "ffmpeg" to "usr/bin/ffmpeg", "cmake" to "usr/bin/cmake", "jadx" to "usr/local/bin/jadx",
+                ).filter { (_, path) ->
+                    Files.exists(File(rootfs, path).toPath(), LinkOption.NOFOLLOW_LINKS)
+                }.map { (name, _) -> name }
+            }
+            appendLine(environment.wireName + ": ready=" + ready + " usable=" + usable + " backend=" + backend +
+                " commands=" + commands.ifEmpty { listOf("none") }.joinToString(",") +
+                if (ready && !usable) " reason=root_required" else "")
+        }
+        appendLine("Route to a usable alternative by passing its exact environment name to terminal/terminal_job/terminal_daemon; this does not change the saved default.")
+    }.trim()
+
     fun description(rootAvailable: Boolean): String = buildString {
         val androidIdentity = identityFor(TerminalEnvironment.ANDROID, rootAvailable)
         val androidCwd = androidCwdFor(androidIdentity)
@@ -266,6 +331,7 @@ internal data class TerminalExecutionContext(
             .append(", cwd=").append(JSONObject.quote(effectiveLinuxCwd))
             .also { if (!projectLinuxCwd.isNullOrBlank()) it.append(" [project]") }
             .appendLine(")")
+        appendLine(linuxEnvironmentInventoryDescription(rootAvailable))
         linuxCliToolingDescription()?.let { appendLine(it) }
         androidBuildToolchainDescription()?.let { appendLine(it) }
         append("android (host-only): identity=")
@@ -314,6 +380,9 @@ internal data class TerminalExecutionContext(
                     checkNotNull(environment.linuxDistribution),
                 ).absolutePath,
                 sharedMounts = SharedFolderMounts.current(),
+                linuxRootfsPaths = LinuxDistribution.entries.associate { distribution ->
+                    distribution.terminalEnvironment to LinuxEnvironmentPaths.rootfsDir(appContext, distribution).absolutePath
+                },
             )
         }
     }

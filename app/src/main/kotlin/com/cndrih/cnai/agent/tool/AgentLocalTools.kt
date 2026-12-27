@@ -107,6 +107,9 @@ internal class AgentLocalTools(
     browserSession: AgentBrowserSession? = null,
     browserSessionProvider: (() -> AgentBrowserSession)? = null,
     terminalExecutionContextOverride: TerminalExecutionContext? = null,
+    private val downloadExecutionGate: (String, JSONObject) -> ToolExecutionDecision = { _, _ ->
+        ToolExecutionDecision.Allow
+    },
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
 
     private val closed = AtomicBoolean(false)
@@ -248,6 +251,12 @@ internal class AgentLocalTools(
             }
             deviceToolPermissionError(effectiveName)?.let { return@runCatching it }
             memoryToolPermissionError(effectiveName)?.let { return@runCatching it }
+            when (val downloadDecision = downloadExecutionGate(effectiveName, args)) {
+                ToolExecutionDecision.Allow -> Unit
+                is ToolExecutionDecision.Reject -> return@runCatching textResult(
+                    errorResult(downloadDecision.code, downloadDecision.message),
+                )
+            }
             if (guiGeneration != null && !guiTools.matchesGeneration(guiGeneration)) {
                 guiTools.clearObservation()
                 if (AgentToolRequirements.requiresFreshObservation(effectiveName)) {

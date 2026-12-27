@@ -24,6 +24,7 @@ import com.cndrih.cnai.agent.roleplay.CharacterMemoryTools
 import com.cndrih.cnai.agent.project.ProjectRunContext
 import com.cndrih.cnai.agent.roleplay.RoleplayRunContext
 import com.cndrih.cnai.agent.terminal.TerminalExecutionContext
+import com.cndrih.cnai.agent.terminal.linux.LinuxDownloadConsentGate
 import com.cndrih.cnai.agent.scheduler.ScheduledTaskRunContext
 import com.cndrih.cnai.agent.scheduler.ScheduledTaskToolCatalog
 import com.cndrih.cnai.agent.scheduler.ScheduledTaskToolExecutor
@@ -313,6 +314,18 @@ internal class AgentRuntimeRunExecutor(
                 pendingSkillConflict = pendingSkillConflict,
                 virtualDisplayEnabled = { currentPermissions().virtualDisplay },
                 terminalExecutionContextOverride = requireNotNull(effectiveTerminalContext),
+                downloadExecutionGate = { toolName, toolArgs ->
+                    LinuxDownloadConsentGate(
+                        context = appContext,
+                        conversationScope = conversationId ?: request.effectiveModelSessionId,
+                        defaultLinuxEnvironment = effectiveTerminalContext.linuxEnvironment.wireName,
+                    ).evaluate(
+                        toolName = toolName,
+                        args = toolArgs,
+                        currentUserMessage = request.prompt,
+                        currentRunId = request.runId,
+                    )
+                },
             )
 
             val executor = createLocalTools(

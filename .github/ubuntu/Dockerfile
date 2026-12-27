@@ -1,6 +1,6 @@
 # Build a complete ARM64 Ubuntu desktop rootfs for offline inclusion in the CNAI APK.
 # The APK contains this archive; Android never downloads the OS at first launch.
-FROM --platform=linux/arm64 ubuntu:26.04
+FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=C.UTF-8
@@ -73,6 +73,138 @@ RUN test "$(dpkg --print-architecture)" = "arm64" \
     && rm -f /etc/machine-id /var/lib/dbus/machine-id \
     && touch /etc/machine-id \
     && ln -sf /etc/machine-id /var/lib/dbus/machine-id
+
+
+# ARM64 web-development toolchain. PHP comes from DEB.SURY.ORG's signed
+# Ubuntu Resolute ARM64 repository; Yarn uses its official signed Debian repo.
+# Apache/MySQL services remain stopped at image-build/runtime startup by policy-rc.d.
+RUN <<'CNAI_WEB_DEV_SETUP'
+set -eu
+apt-get update
+apt-get install -y --no-install-recommends gnupg
+
+install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
+curl -fsSL --retry 3 --retry-delay 2 https://packages.sury.org/php/apt.gpg \
+  -o /usr/share/keyrings/deb.sury.org-php.gpg
+PHP_REPO_FINGERPRINT="$(gpg --batch --show-keys --with-colons /usr/share/keyrings/deb.sury.org-php.gpg | awk -F: '$1 == "fpr" { print $10; exit }')"
+test "$PHP_REPO_FINGERPRINT" = "15058500A0235D97F5D10063B188E2B695BD4743"
+chmod 0644 /usr/share/keyrings/deb.sury.org-php.gpg
+cat > /etc/apt/sources.list.d/php.sources <<'PHP_SOURCE'
+Types: deb
+URIs: https://packages.sury.org/php/
+Suites: resolute
+Components: main
+Architectures: arm64
+Signed-By: /usr/share/keyrings/deb.sury.org-php.gpg
+PHP_SOURCE
+
+curl -fsSL --retry 3 --retry-delay 2 https://dl.yarnpkg.com/debian/pubkey.gpg \
+  -o /tmp/yarn-archive-keyring.asc
+gpg --batch --dearmor --yes -o /usr/share/keyrings/yarn-archive-keyring.gpg /tmp/yarn-archive-keyring.asc
+gpg --batch --show-keys --with-colons /usr/share/keyrings/yarn-archive-keyring.gpg \
+  | awk -F: '$1 == "fpr" { print $10 }' \
+  | grep -Fxq "4EF8150F4F2D7DE44F1DFF0BB42879CC6B38E118"
+chmod 0644 /usr/share/keyrings/yarn-archive-keyring.gpg
+cat > /etc/apt/sources.list.d/yarn.list <<'YARN_SOURCE'
+deb [signed-by=/usr/share/keyrings/yarn-archive-keyring.gpg] https://dl.yarnpkg.com/debian/ stable main
+YARN_SOURCE
+rm -f /tmp/yarn-archive-keyring.asc
+
+apt-get update
+apt-cache policy php8.3-cli php8.4-cli
+! apt-cache policy php8.3-cli php8.4-cli | grep -q 'Candidate: (none)'
+apt-get purge -y cmdtest || true
+apt-get install -y --no-install-recommends \
+  apache2 composer mysql-client mysql-server yarn \
+  php8.3-cli php8.3-common php8.3-fpm php8.3-curl php8.3-mbstring \
+  php8.3-xml php8.3-zip php8.3-bcmath php8.3-mysql php8.3-gd \
+  php8.3-intl php8.3-soap php8.3-opcache \
+  php8.4-cli php8.4-common php8.4-fpm php8.4-curl php8.4-mbstring \
+  php8.4-xml php8.4-zip php8.4-bcmath php8.4-mysql php8.4-gd \
+  php8.4-intl php8.4-soap php8.4-opcache
+update-alternatives --set php /usr/bin/php8.4
+a2enmod proxy_fcgi setenvif rewrite
+a2enconf php8.4-fpm
+printf 'ServerName localhost\n' > /etc/apache2/conf-available/cnai-servername.conf
+a2enconf cnai-servername
+
+# JADX is Java-based and architecture-independent; it runs on the native ARM64 JDK.
+JADX_VERSION=1.5.7
+curl -fL --retry 3 --retry-delay 2 \
+  "https://github.com/skylot/jadx/releases/download/v${JADX_VERSION}/jadx-${JADX_VERSION}.zip" \
+  -o /tmp/jadx.zip
+echo '1755e4242ade71a077438723689f404079592ec7764a3a0572f98fef94ebcbf3  /tmp/jadx.zip' | sha256sum -c -
+mkdir -p "/opt/jadx-${JADX_VERSION}"
+unzip -q /tmp/jadx.zip -d "/opt/jadx-${JADX_VERSION}"
+test -x "/opt/jadx-${JADX_VERSION}/bin/jadx"
+ln -sfn "/opt/jadx-${JADX_VERSION}/bin/jadx" /usr/local/bin/jadx
+ln -sfn "/opt/jadx-${JADX_VERSION}/bin/jadx-gui" /usr/local/bin/jadx-gui
+rm -f /tmp/jadx.zip
+
+# Fail the image build if any advertised command or PHP runtime is unusable.
+test "$(php8.3 -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" = "8.3"
+test "$(php8.4 -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" = "8.4"
+php8.3 -r 'foreach (["curl", "mbstring", "xml", "zip", "bcmath", "mysqli", "gd", "intl", "soap"] as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Missing PHP 8.3 extension: $ext\\n"); exit(1); } }'
+php8.4 -r 'foreach (["curl", "mbstring", "xml", "zip", "bcmath", "mysqli", "gd", "intl", "soap"] as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Missing PHP 8.4 extension: $ext\\n"); exit(1); } }'
+php -v
+composer --version --no-ansi
+node --version
+npm --version
+yarn --version
+apache2ctl -t
+php-fpm8.3 -t
+php-fpm8.4 -t
+mysqld --version
+mysql --version
+ffmpeg -version | head -n 1
+cmake --version | head -n 1
+jadx --version
+
+# Smoke-test a real temporary MySQL server without enabling or persisting a service.
+MYSQL_SMOKE_DIR="$(mktemp -d /tmp/cnai-mysql-smoke.XXXXXX)"
+MYSQL_SMOKE_DATA_DIR="$MYSQL_SMOKE_DIR/data"
+chown -R mysql:mysql "$MYSQL_SMOKE_DIR"
+MYSQL_SMOKE_PID=""
+cleanup_mysql_smoke() {
+  if [ -s "$MYSQL_SMOKE_DIR/mysql.pid" ]; then
+    MYSQL_SERVER_PID="$(cat "$MYSQL_SMOKE_DIR/mysql.pid")"
+    kill "$MYSQL_SERVER_PID" 2>/dev/null || true
+  fi
+  if [ -n "$MYSQL_SMOKE_PID" ]; then wait "$MYSQL_SMOKE_PID" 2>/dev/null || true; fi
+  rm -rf "$MYSQL_SMOKE_DIR"
+}
+trap cleanup_mysql_smoke EXIT
+command -v runuser >/dev/null
+# Run as the mysql OS account from the start. Passing --user=mysql to a root-started
+# mysqld makes MySQL try to chown its new data directory after dropping privileges.
+runuser -u mysql -- mysqld --no-defaults --datadir="$MYSQL_SMOKE_DATA_DIR" \
+  --initialize-insecure --log-error="$MYSQL_SMOKE_DIR/initialize.log"
+runuser -u mysql -- mysqld --no-defaults --datadir="$MYSQL_SMOKE_DATA_DIR" \
+  --socket="$MYSQL_SMOKE_DIR/mysql.sock" --pid-file="$MYSQL_SMOKE_DIR/mysql.pid" \
+  --skip-networking --log-error="$MYSQL_SMOKE_DIR/server.log" &
+MYSQL_SMOKE_PID=$!
+MYSQL_READY=0
+for attempt in $(seq 1 30); do
+  if mysqladmin --no-defaults --socket="$MYSQL_SMOKE_DIR/mysql.sock" -uroot ping >/dev/null 2>&1; then
+    MYSQL_READY=1
+    break
+  fi
+  if ! kill -0 "$MYSQL_SMOKE_PID" 2>/dev/null; then
+    cat "$MYSQL_SMOKE_DIR/server.log" >&2 || true
+    exit 1
+  fi
+  sleep 1
+done
+if [ "$MYSQL_READY" != "1" ]; then
+  cat "$MYSQL_SMOKE_DIR/server.log" >&2 || true
+  exit 1
+fi
+test "$(mysql --no-defaults --socket="$MYSQL_SMOKE_DIR/mysql.sock" -uroot -Nse 'SELECT 1')" = "1"
+cleanup_mysql_smoke
+trap - EXIT
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/* /var/tmp/*
+CNAI_WEB_DEV_SETUP
 
 # Android SDK command-line tools, build-tools and platform for offline APK builds.
 # Google publishes Linux build-tools native binaries for x86-64 only; qemu-user

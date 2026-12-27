@@ -1,80 +1,179 @@
-name: Cleanup merged PR branches
+name: Cleanup stale merged branches
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/cleanup-merged-branches.yml'
+  schedule:
+    # Weekly cleanup; only branches whose latest commit is already merged are eligible.
+    - cron: "23 3 * * 1"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview eligible branches without deleting them"
+        required: true
+        type: boolean
+        default: true
+      stale_days:
+        description: "Minimum age of the branch's latest commit"
+        required: true
+        type: number
+        default: 30
 
 permissions:
   contents: write
-  pull-requests: write
+  pull-requests: read
+
+concurrency:
+  group: cleanup-stale-merged-branches
+  cancel-in-progress: false
 
 jobs:
   cleanup:
-    name: Close stale PRs and delete verified merged branches
+    name: Delete only stale, fully merged, inactive branches
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Verify PRs and delete merged branches
+      - name: Find and safely remove eligible branches
         uses: actions/github-script@v7
         with:
           script: |
             const { owner, repo } = context.repo;
-            const targets = [
-              { branch: "branding/cnai-1.0", pr: 3, sha: "5202e251c120c902ef744b1b5b1878f2cf8639d6" },
-              { branch: "fix/runtime-service-package-binding", pr: 4, sha: "61cbb569e458f3dd0312cfdaf61930c65062d092" },
-              { branch: "fix/ubuntu-bundled-rootfs-install", pr: 5, sha: "68592dfb53ac8adf124c98b5003584b31941c342" },
-              { branch: "fix/ubuntu-nvidia-notification-splash", pr: 6, sha: "bd0b064257d5be47763c5e300506ced64c754360" },
-              { branch: "feat/lottie-startup-splash", pr: 7, sha: "f7614df808019ad67d26634a6631db5b4b5865af" }
-            ];
+            const repository = (await github.rest.repos.get({ owner, repo })).data;
+            const defaultBranch = repository.default_branch;
+            const manual = context.eventName === "workflow_dispatch";
+            const dryRun = manual ? core.getInput("dry_run") !== "false" : false;
+            const requestedAge = Number(core.getInput("stale_days") || "30");
+            const staleDays = Number.isInteger(requestedAge)
+              ? Math.min(3650, Math.max(30, requestedAge))
+              : 30;
+            const ageLimitMs = staleDays * 24 * 60 * 60 * 1000;
+            const now = Date.now();
 
-            // Close any still-open PR that reuses one of these exact old branch names.
-            const openPrs = await github.paginate(github.rest.pulls.list, {
+            // Never target the default branch or conventional long-lived branches.
+            const longLivedBranch = /^(?:main|master|develop|development|dev|staging|production|stable|release[/-].*|hotfix[/-].*|support[/-].*)$/i;
+            const ownRepository = `${owner}/${repo}`;
+
+            const branches = await github.paginate(github.rest.repos.listBranches, {
+              owner, repo, per_page: 100
+            });
+            const openPullRequests = await github.paginate(github.rest.pulls.list, {
               owner, repo, state: "open", per_page: 100
             });
-            for (const pr of openPrs) {
-              const target = targets.find(item => item.branch === pr.head.ref);
-              if (target && pr.head.repo?.full_name === `${owner}/${repo}` && pr.base.ref === "main") {
-                await github.rest.pulls.update({
-                  owner, repo, pull_number: pr.number, state: "closed"
-                });
-                core.info(`Closed stale PR #${pr.number} from ${target.branch}.`);
-              }
-            }
-            if (openPrs.length === 0) core.info("There are no open pull requests.");
+            const openPrHeads = new Set(
+              openPullRequests
+                .filter(pr => pr.head.repo?.full_name === ownRepository)
+                .map(pr => pr.head.ref)
+            );
 
-            for (const target of targets) {
-              const response = await github.rest.pulls.get({
-                owner, repo, pull_number: target.pr
-              });
-              const pr = response.data;
-              if (pr.state !== "closed" || !pr.merged_at || pr.head.ref !== target.branch ||
-                  pr.head.sha !== target.sha || pr.base.ref !== "main") {
-                throw new Error(`Safety check failed for PR #${target.pr} / ${target.branch}; branch will not be deleted.`);
+            const candidates = [];
+            const skipped = [];
+            for (const branch of branches) {
+              const name = branch.name;
+              if (name === defaultBranch || branch.protected || longLivedBranch.test(name)) {
+                skipped.push(`${name}: default/protected/long-lived branch`);
+                continue;
+              }
+              if (openPrHeads.has(name)) {
+                skipped.push(`${name}: has an open pull request`);
+                continue;
               }
 
-              let ref;
+              let commit;
               try {
-                ref = await github.rest.git.getRef({
-                  owner, repo, ref: `heads/${target.branch}`
+                commit = (await github.rest.repos.getCommit({
+                  owner, repo, ref: branch.commit.sha
+                })).data;
+              } catch (error) {
+                core.warning(`Could not inspect ${name}: ${error.message}`);
+                continue;
+              }
+
+              const commitDate = commit.commit.committer?.date || commit.commit.author?.date;
+              const committedAt = commitDate ? Date.parse(commitDate) : NaN;
+              if (!Number.isFinite(committedAt) || now - committedAt < ageLimitMs) {
+                skipped.push(`${name}: latest commit is newer than ${staleDays} days or has no valid date`);
+                continue;
+              }
+
+              // A branch is eligible only when its tip has no commits missing from the default branch.
+              let comparison;
+              try {
+                comparison = (await github.rest.repos.compareCommitsWithBasehead({
+                  owner, repo, basehead: `${defaultBranch}...${name}`
+                })).data;
+              } catch (error) {
+                core.warning(`Could not verify merge status for ${name}: ${error.message}`);
+                continue;
+              }
+              if (comparison.ahead_by !== 0) {
+                skipped.push(`${name}: ${comparison.ahead_by} commit(s) are not merged into ${defaultBranch}`);
+                continue;
+              }
+
+              candidates.push({ name, sha: branch.commit.sha, ageDays: Math.floor((now - committedAt) / 86400000) });
+            }
+
+            core.info(`Default branch: ${defaultBranch}`);
+            core.info(`Stale threshold: ${staleDays} days; mode: ${dryRun ? "DRY RUN" : "DELETE"}`);
+            for (const item of candidates) {
+              core.info(`Eligible: ${item.name} (latest commit ${item.ageDays} days old, fully merged)`);
+            }
+            for (const item of skipped) core.info(`Skipped: ${item}`);
+
+            let deleted = 0;
+            for (const candidate of candidates) {
+              if (dryRun) continue;
+
+              // Recheck open PRs, the branch tip, and ancestry immediately before deletion.
+              const latestOpenPullRequests = await github.paginate(github.rest.pulls.list, {
+                owner, repo, state: "open", per_page: 100
+              });
+              if (latestOpenPullRequests.some(pr =>
+                pr.head.repo?.full_name === ownRepository && pr.head.ref === candidate.name
+              )) {
+                core.warning(`Keeping ${candidate.name}: an open PR appeared during cleanup.`);
+                continue;
+              }
+
+              let currentRef;
+              try {
+                currentRef = await github.rest.git.getRef({
+                  owner, repo, ref: `heads/${candidate.name}`
                 });
               } catch (error) {
                 if (error.status === 404) {
-                  core.info(`Branch ${target.branch} is already absent.`);
+                  core.info(`Already absent: ${candidate.name}`);
                   continue;
                 }
                 throw error;
               }
+              if (currentRef.data.object.sha !== candidate.sha) {
+                core.warning(`Keeping ${candidate.name}: branch tip changed during cleanup.`);
+                continue;
+              }
 
-              if (ref.data.object.sha !== target.sha) {
-                throw new Error(`Branch ${target.branch} moved from its verified merged commit; refusing to delete it.`);
+              const finalComparison = (await github.rest.repos.compareCommitsWithBasehead({
+                owner, repo, basehead: `${defaultBranch}...${candidate.name}`
+              })).data;
+              if (finalComparison.ahead_by !== 0) {
+                core.warning(`Keeping ${candidate.name}: it is no longer fully merged.`);
+                continue;
               }
 
               await github.rest.git.deleteRef({
-                owner, repo, ref: `heads/${target.branch}`
+                owner, repo, ref: `heads/${candidate.name}`
               });
-              core.info(`Deleted merged branch: ${target.branch}`);
+              deleted += 1;
+              core.notice(`Deleted stale merged branch: ${candidate.name}`);
             }
 
-            core.notice("GitHub does not support deleting pull-request records. Merged/closed PR history is retained; only stale open PRs can be closed.");
+            core.summary
+              .addHeading("Stale merged branch cleanup")
+              .addTable([
+                [{ data: "Mode", header: true }, { data: "Stale threshold", header: true }, { data: "Eligible", header: true }, { data: "Deleted", header: true }],
+                [dryRun ? "Dry run" : "Scheduled/manual deletion", `${staleDays} days`, String(candidates.length), String(deleted)]
+              ])
+              .addList(candidates.map(item => `${item.name} — ${item.ageDays} days old`).concat(
+                candidates.length ? [] : ["No eligible branches found."]
+              ))
+              .write();
+
+            core.info(`Cleanup finished: ${candidates.length} eligible, ${deleted} deleted.`);
