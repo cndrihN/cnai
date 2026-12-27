@@ -151,7 +151,7 @@ class UbuntuDesktopActivity : ComponentActivity() {
             override fun run() {
                 if (view !== desktopView || isFinishing || isDestroyed) return
                 view.evaluateJavascript(
-                    "(function(){var c=document.getElementById('noVNC_canvas');return !!c && c.width>0 && c.height>0;})()",
+                    "(function(){var c=document.getElementById('noVNC_canvas');return !!c && c.width>0 && c.height>20;})()",
                 ) { result ->
                     if (result == "true") {
                         desktopCanvasReady = true
