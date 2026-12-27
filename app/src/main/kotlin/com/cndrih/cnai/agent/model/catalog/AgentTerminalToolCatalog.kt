@@ -71,7 +71,7 @@ internal object AgentTerminalToolCatalog {
         .put("command", text("action=exec 时必填的完整 Shell 命令字符串；使用实际环境支持的 Shell 语法。不要只提供环境名或 session_id。"))
         .put("timeout_ms", integer("命令超时毫秒，默认 30000，最多 180000。超时会终止命令；会话命令超时也会关闭会话。"))
         .put("merge_stderr", bool("是否把 stderr 合并到 stdout，默认 false。"))
-        .put("input", text("interactive_write 要原样送入 PTY stdin 的文本；包含 \n/\r 时即为回车，\u0003 可发送 Ctrl-C，转义序列可用于方向键/功能键。不要在模型输出中包含用户密码或私钥。"))
+        .put("input", text("interactive_write 要原样送入 PTY stdin 的文本；包含换行符时即为回车；可以发送 Ctrl-C、方向键/功能键转义序列。不要在模型输出中包含用户密码或私钥。"))
         .put("max_chars", integer("interactive_read 返回的输出尾部字符数，默认 12000，最大 16000；GitHub 设备码和访问令牌会自动脱敏。"))
         .put("cols", integer("interactive_open/resize 使用的 PTY 字符列数，默认 100，范围 40-240。"))
         .put("rows", integer("interactive_open/resize 使用的 PTY 字符行数，默认 32，范围 10-100。"))
