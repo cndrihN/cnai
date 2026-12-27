@@ -171,8 +171,15 @@ class LinuxAndNvidiaEndToEndTest {
             ) {
                 SystemClock.sleep(100)
             }
+            val desktopDiagnostics = UbuntuDesktopSessionManager.diagnosticSnapshot(context)
+            Log.i(
+                TAG,
+                "UBUNTU_E2E_VNC_DIAGNOSTICS webview=" + activity.desktopCanvasDiagnostic +
+                    " backend=" + desktopDiagnostics,
+            )
             assertTrue(
-                "noVNC HTML loaded, but the remote desktop canvas never became ready: " + activity.desktopCanvasError,
+                "noVNC HTML loaded, but the remote desktop canvas never became ready. " +
+                    "WebView=" + activity.desktopCanvasDiagnostic + "; backend=" + desktopDiagnostics,
                 activity.desktopCanvasReady,
             )
             Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_WEBVIEW_RENDERED_AND_VNC_CANVAS_READY")
@@ -556,7 +563,9 @@ class LinuxAndNvidiaEndToEndTest {
                     toolExecutor = preflightExecutor,
                     capabilitiesProvider = { AgentToolCapabilities(rootAvailable = false) },
                     toolFilter = ::terminalOnly,
-                    maxRounds = 3,
+                    // Live NVIDIA tool-call models can spend a few rounds reasoning before their first function call.
+                    // Six gives them room to invoke the required terminal tool and return a final confirmation.
+                    maxRounds = 6,
                 )
             }
             if (attempt.isSuccess && preflightCalls.get() > 0 && invalidPreflightCall.get() == null) {
