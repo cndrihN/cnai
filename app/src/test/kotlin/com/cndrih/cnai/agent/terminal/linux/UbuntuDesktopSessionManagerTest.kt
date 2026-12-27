@@ -22,8 +22,8 @@ class UbuntuDesktopSessionManagerTest {
         assertTrue("TigerVNC XDG parent must be created before migration", configSetup >= 0 && configSetup < vncStart)
 
         assertTrue("The startup loop must cache its first successful VNC probe", command.contains("vnc_ready=0"))
-        assertTrue("The VNC TCP probe must run only before readiness is cached", command.contains("""[ "$vnc_ready" -ne 1 ] && python3 -c"""))
-        assertTrue("XFCE readiness must reuse the cached VNC probe", command.contains("""[ "$vnc_ready" -eq 1 ] && pgrep -x xfce4-session"""))
+        assertTrue("The VNC TCP probe must run only before readiness is cached", command.contains("[ \"\$vnc_ready\" -ne 1 ] && python3 -c"))
+        assertTrue("XFCE readiness must reuse the cached VNC probe", command.contains("[ \"\$vnc_ready\" -eq 1 ] && pgrep -x xfce4-session"))
         assertTrue("The startup loop must contain only one VNC probe", command.split("socket.connect_ex((").size == 2)
     }
 }
