@@ -143,23 +143,25 @@ class LinuxAndNvidiaEndToEndTest {
 
             val launchIntent = Intent(context, UbuntuDesktopActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            desktopActivity = InstrumentationRegistry.getInstrumentation()
+            val activity = InstrumentationRegistry.getInstrumentation()
                 .startActivitySync(launchIntent) as UbuntuDesktopActivity
+            desktopActivity = activity
             val pageDeadline = System.currentTimeMillis() + 30_000L
             while (
-                !desktopActivity.desktopPageLoaded &&
-                desktopActivity.desktopPageError == null &&
+                !activity.desktopPageLoaded &&
+                activity.desktopPageError == null &&
                 System.currentTimeMillis() < pageDeadline
             ) {
                 SystemClock.sleep(100)
             }
             assertTrue(
-                "Ubuntu desktop Activity did not render noVNC: error=\${desktopActivity.desktopPageError}, url=\${desktopActivity.desktopWebViewUrl}",
-                desktopActivity.desktopPageLoaded,
+                "Ubuntu desktop Activity did not render noVNC: error=" + activity.desktopPageError +
+                    ", url=" + activity.desktopWebViewUrl,
+                activity.desktopPageLoaded,
             )
             assertTrue(
-                "Ubuntu desktop WebView opened an unexpected page: \${desktopActivity.desktopWebViewUrl}",
-                desktopActivity.desktopWebViewUrl.startsWith(UbuntuDesktopActivity.DESKTOP_PAGE_URL),
+                "Ubuntu desktop WebView opened an unexpected page: " + activity.desktopWebViewUrl,
+                activity.desktopWebViewUrl.startsWith(UbuntuDesktopActivity.DESKTOP_PAGE_URL),
             )
             Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_WEBVIEW_RENDERED")
         } finally {
