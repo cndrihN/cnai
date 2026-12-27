@@ -157,7 +157,7 @@ internal object UbuntuDesktopSessionManager {
         ).mapNotNull { relative ->
             val file = File(rootfs, relative)
             runCatching {
-                if (file.isFile) "--- $relative ---\\n" + file.readText().takeLast(4_000) else null
+                if (file.isFile) "--- $relative ---\n" + file.readText().takeLast(4_000) else null
             }.getOrNull()
         }
         return buildString {
@@ -167,8 +167,8 @@ internal object UbuntuDesktopSessionManager {
             append(", vnc_banner=").append(JSONObject.quote(banner))
             append(", novnc_port=").append(isPortReady(NOVNC_PORT))
             append(", novnc_page=").append(isNoVncPageReady())
-            if (processOutput.isNotBlank()) append("\\n--- launcher/websockify output ---\\n").append(processOutput)
-            logs.forEach { append("\\n").append(it) }
+            if (processOutput.isNotBlank()) append("\n--- launcher/websockify output ---\n").append(processOutput)
+            logs.forEach { append("\n").append(it) }
         }.takeLast(MAX_OUTPUT_CHARS * 2)
     }
 
