@@ -41,6 +41,10 @@ class UbuntuDesktopActivity : ComponentActivity() {
         private set
 
     @Volatile
+    internal var desktopCanvasDiagnostic: String? = null
+        private set
+
+    @Volatile
     private var currentDesktopUrl: String? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -151,15 +155,34 @@ class UbuntuDesktopActivity : ComponentActivity() {
             override fun run() {
                 if (view !== desktopView || isFinishing || isDestroyed) return
                 view.evaluateJavascript(
-                    "(function(){var c=document.getElementById('noVNC_canvas');return !!c && c.width>0 && c.height>20;})()",
+                    """(function(){
+                        var c=document.getElementById('noVNC_canvas');
+                        var canvases=Array.prototype.map.call(document.querySelectorAll('canvas'),function(x){
+                            return {id:x.id,width:x.width,height:x.height};
+                        });
+                        var r=window.UI && window.UI.rfb;
+                        var s=document.getElementById('noVNC_status');
+                        return {
+                            ready:!!c && c.width>0 && c.height>20,
+                            canvasExists:!!c,
+                            canvasWidth:c?c.width:0,
+                            canvasHeight:c?c.height:0,
+                            canvases:canvases,
+                            rfbState:r?r._rfb_connection_state:null,
+                            rfbInitState:r?r._rfb_init_state:null,
+                            status:s?s.innerText:null
+                        };
+                    })()""".trimIndent(),
                 ) { result ->
-                    if (result == "true") {
+                    desktopCanvasDiagnostic = result
+                    if (result?.contains("\"ready\":true") == true) {
                         desktopCanvasReady = true
                         desktopCanvasError = null
                         status.visibility = View.GONE
                     } else if (SystemClock.elapsedRealtime() - startedAt >= CANVAS_READY_TIMEOUT_MS) {
                         desktopCanvasReady = false
-                        desktopCanvasError = "noVNC loaded, but its remote display canvas stayed empty. Check XFCE, VNC and WebSocket connection logs."
+                        desktopCanvasError =
+                            "noVNC loaded, but the remote display canvas never became ready. WebView state=$result"
                         status.visibility = View.VISIBLE
                         status.text = "Ubuntu desktop did not attach to the VNC display. Tap to retry."
                     } else {
@@ -174,6 +197,7 @@ class UbuntuDesktopActivity : ComponentActivity() {
 
     private fun showLoadError(status: TextView, detail: String?) {
         desktopPageLoaded = false
+        desktopCanvasReady = false
         desktopPageError = detail ?: "Unknown WebView loading error"
         status.visibility = View.VISIBLE
         status.text = "Ubuntu desktop UI failed to load: ${desktopPageError}. Tap to retry."
@@ -186,6 +210,7 @@ class UbuntuDesktopActivity : ComponentActivity() {
             stopLoading()
             loadUrl("about:blank")
             clearHistory()
+            (parent as? ViewGroup)?.removeView(this)
             removeAllViews()
             destroy()
         }
