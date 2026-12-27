@@ -121,7 +121,11 @@ internal object UbuntuDesktopSessionManager {
         }
 
         val processOutput = synchronized(outputLock) { outputTail.toString().takeLast(MAX_OUTPUT_CHARS) }
-        val logs = listOf("root/.vnc/tigervnc-start.log", "root/.vnc/xfce.log").mapNotNull { relative ->
+        val logs = listOf(
+            "root/.vnc/tigervnc-start.log",
+            "root/.vnc/xfce.log",
+            "root/.config/tigervnc/xfce.log",
+        ).mapNotNull { relative ->
             val file = File(rootfs, relative)
             runCatching {
                 if (file.isFile) "--- $relative ---\n${file.readText().takeLast(3_500)}" else null
@@ -139,6 +143,49 @@ internal object UbuntuDesktopSessionManager {
         false
     }
 
+    /** Snapshot the live VNC/WebSocket side while the Activity is visible; used for diagnostics and E2E failures. */
+    fun diagnosticSnapshot(context: Context): String {
+        val rootfs = UbuntuEnvironmentPaths.rootfsDir(context.applicationContext)
+        val session = active
+        val processOutput = synchronized(outputLock) { outputTail.toString().takeLast(MAX_OUTPUT_CHARS) }
+        val banner = readVncProtocolBanner()
+        val logs = listOf(
+            "root/.vnc/tigervnc-start.log",
+            "root/.vnc/xfce.log",
+            "root/.config/tigervnc/xfce.log",
+        ).mapNotNull { relative ->
+            val file = File(rootfs, relative)
+            runCatching {
+                if (file.isFile) "--- $relative ---\\n" + file.readText().takeLast(4_000) else null
+            }.getOrNull()
+        }
+        return buildString {
+            append("process_alive=").append(session?.process?.isAlive == true)
+            append(", services_ready=").append(servicesReady)
+            append(", vnc_port=").append(isPortReady(VNC_PORT))
+            append(", vnc_banner=").append(JSONObject.quote(banner))
+            append(", novnc_port=").append(isPortReady(NOVNC_PORT))
+            append(", novnc_page=").append(isNoVncPageReady())
+            if (processOutput.isNotBlank()) append("\\n--- launcher/websockify output ---\\n").append(processOutput)
+            logs.forEach { append("\\n").append(it) }
+        }.takeLast(MAX_OUTPUT_CHARS * 2)
+    }
+
+    private fun readVncProtocolBanner(): String = runCatching {
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress("127.0.0.1", VNC_PORT), 250)
+            socket.soTimeout = 700
+            val buffer = ByteArray(12)
+            var offset = 0
+            while (offset < buffer.size) {
+                val read = socket.getInputStream().read(buffer, offset, buffer.size - offset)
+                if (read < 0) break
+                offset += read
+            }
+            buffer.copyOf(offset).decodeToString()
+        }
+    }.getOrDefault("unavailable")
+
     fun stop() {
         val session = synchronized(lock) {
             servicesReady = false
@@ -150,7 +197,10 @@ internal object UbuntuDesktopSessionManager {
     }
 
     private fun desktopServicesReady(): Boolean =
-        isPortReady(VNC_PORT) && isPortReady(NOVNC_PORT) && isNoVncPageReady()
+        isVncProtocolReady() && isPortReady(NOVNC_PORT) && isNoVncPageReady()
+
+    /** A listening TCP socket is not enough: TigerVNC must return its RFB protocol greeting. */
+    private fun isVncProtocolReady(): Boolean = readVncProtocolBanner().startsWith("RFB ")
 
     /** Verify the actual noVNC HTML, not merely that websockify has bound its TCP port. */
     private fun isNoVncPageReady(): Boolean = runCatching {
