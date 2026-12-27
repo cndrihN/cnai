@@ -163,7 +163,19 @@ class LinuxAndNvidiaEndToEndTest {
                 "Ubuntu desktop WebView opened an unexpected page: " + activity.desktopWebViewUrl,
                 activity.desktopWebViewUrl.startsWith(UbuntuDesktopActivity.DESKTOP_PAGE_URL),
             )
-            Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_WEBVIEW_RENDERED")
+            val canvasDeadline = System.currentTimeMillis() + 30_000L
+            while (
+                !activity.desktopCanvasReady &&
+                activity.desktopCanvasError == null &&
+                System.currentTimeMillis() < canvasDeadline
+            ) {
+                SystemClock.sleep(100)
+            }
+            assertTrue(
+                "noVNC HTML loaded, but the remote desktop canvas never became ready: " + activity.desktopCanvasError,
+                activity.desktopCanvasReady,
+            )
+            Log.i(TAG, "UBUNTU_E2E_STAGE=DESKTOP_WEBVIEW_RENDERED_AND_VNC_CANVAS_READY")
         } finally {
             desktopActivity?.let { activity ->
                 InstrumentationRegistry.getInstrumentation().runOnMainSync { activity.finish() }
