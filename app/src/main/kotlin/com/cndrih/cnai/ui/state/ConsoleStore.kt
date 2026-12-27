@@ -464,7 +464,7 @@ internal class ConsoleStore(
         val lease = if (identity == "user") {
             TerminalSessionLease.acquire(appContext) { sessionId -> scope.launch { closeSession(sessionId) } } ?: run {
                 _uiState.update { it.copy(failMessage = appContext.getString(R.string.capability_background_failed)) }
-                return
+                return null
             }
         } else null
         val target = if (identityOverride == null) projectTarget else null
