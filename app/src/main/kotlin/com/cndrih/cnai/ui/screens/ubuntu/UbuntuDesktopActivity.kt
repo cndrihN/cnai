@@ -156,17 +156,18 @@ class UbuntuDesktopActivity : ComponentActivity() {
                 if (view !== desktopView || isFinishing || isDestroyed) return
                 view.evaluateJavascript(
                     """(function(){
-                        var c=document.getElementById('noVNC_canvas');
                         var canvases=Array.prototype.map.call(document.querySelectorAll('canvas'),function(x){
                             return {id:x.id,width:x.width,height:x.height};
                         });
+                        var active=canvases.find(function(x){return x.width>20 && x.height>20;});
                         var r=window.UI && window.UI.rfb;
                         var s=document.getElementById('noVNC_status');
                         return {
-                            ready:!!c && c.width>0 && c.height>20,
-                            canvasExists:!!c,
-                            canvasWidth:c?c.width:0,
-                            canvasHeight:c?c.height:0,
+                            ready:!!active,
+                            canvasExists:!!active,
+                            canvasId:active?active.id:null,
+                            canvasWidth:active?active.width:0,
+                            canvasHeight:active?active.height:0,
                             canvases:canvases,
                             rfbState:r?r._rfb_connection_state:null,
                             rfbInitState:r?r._rfb_init_state:null,
