@@ -1,6 +1,7 @@
 package com.cndrih.cnai.agent.model.provider
 
 import com.cndrih.cnai.agent.model.ProviderReplayOrigin
+import com.cndrih.cnai.data.model.Model
 import com.cndrih.cnai.data.model.ProviderSourceTypes
 import com.cndrih.cnai.data.model.ReasoningEffort
 import com.cndrih.cnai.data.provider.ProviderConnectionProfile
