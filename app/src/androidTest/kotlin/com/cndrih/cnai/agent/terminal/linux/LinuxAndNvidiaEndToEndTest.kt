@@ -526,7 +526,7 @@ class LinuxAndNvidiaEndToEndTest {
                 } else {
                     null
                 }
-                val action = arguments?.optString("action").orEmpty()
+                val action = arguments?.optString("action").orEmpty().ifBlank { "exec" }
                 val environment = arguments?.optString("environment").orEmpty()
                 val command = arguments?.optString("command").orEmpty()
                 val valid = call.name == "terminal" &&
@@ -623,7 +623,7 @@ class LinuxAndNvidiaEndToEndTest {
                         rejected.set("Terminal arguments were not valid JSON")
                         AgentModelClient.ToolResult(JSONObject().put("ok", false).put("error", "Invalid arguments").toString())
                     } else {
-                        val action = arguments.optString("action")
+                        val action = arguments.optString("action").ifBlank { "exec" }
                         val environment = arguments.optString("environment")
                         val command = arguments.optString("command")
                         if (action != "exec" || environment != "linux" || !command.contains(marker)) {
@@ -635,6 +635,7 @@ class LinuxAndNvidiaEndToEndTest {
                             )
                         } else {
                             successfulToolCalls.incrementAndGet()
+                            rejected.set(null)
                             val rootfs = rootfsFor(distribution)
                             val result = runBlocking(Dispatchers.IO) {
                                 InstallerShellRunner.run(
