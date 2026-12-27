@@ -58,7 +58,7 @@ class AgentPromptBuilderTest {
         assertTrue(terminal.contains("terminal_job"))
         assertTrue(terminal.contains("terminal_daemon"))
         assertTrue(terminal.contains("environment=\"linux\""))
-        assertTrue(terminal.contains("绝不能把 linux/ubuntu/debian/alpine 填入 session_id"))
+        assertTrue(terminal.contains("Route to a usable alternative by passing its exact environment name"))
         assertTrue(terminal.contains("android (host-only)"))
         assertTrue(terminal.contains("Linux rootfs"))
         assertTrue(terminal.contains("linux_environment_inventory"))

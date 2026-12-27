@@ -157,7 +157,7 @@ class AgentToolCatalogTest {
             .getJSONObject("properties")
             .getJSONObject("environment")
 
-        assertEquals(listOf("android", "linux"), environment.getJSONArray("enum").stringValues())
+        assertEquals(listOf("android", "linux", "ubuntu", "debian", "alpine"), environment.getJSONArray("enum").stringValues())
         assertTrue(environment.getString("description").contains("android"))
         assertTrue(environment.getString("description").contains("linux"))
     }
@@ -176,7 +176,7 @@ class AgentToolCatalogTest {
         assertTrue(description.contains("environment=linux"))
         assertTrue(description.contains("Never put linux, ubuntu, debian or alpine in session_id"))
         assertTrue(description.contains("exactly from a successful action=open result"))
-        assertTrue(description.contains("automatically routed to the selected Linux rootfs"))
+        assertTrue(description.contains("automatically routed to the saved Linux selection when environment is omitted"))
     }
 
     @Test
