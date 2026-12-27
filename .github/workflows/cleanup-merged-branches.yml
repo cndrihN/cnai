@@ -48,7 +48,7 @@ jobs:
             const now = Date.now();
 
             // Never target the default branch or conventional long-lived branches.
-            const longLivedBranch = /^(main|master|develop|development|dev|staging|production|stable|release(?:\/|-)|hotfix(?:\/|-)|support(?:\/|-))($|\/|-)/i;
+            const longLivedBranch = /^(?:main|master|develop|development|dev|staging|production|stable|release[/-].*|hotfix[/-].*|support[/-].*)$/i;
             const ownRepository = `${owner}/${repo}`;
 
             const branches = await github.paginate(github.rest.repos.listBranches, {
