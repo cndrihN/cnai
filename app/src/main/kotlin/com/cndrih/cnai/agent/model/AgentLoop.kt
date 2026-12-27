@@ -7,6 +7,7 @@ import com.cndrih.cnai.agent.runtime.AgentTokenUsage
 import com.cndrih.cnai.agent.roleplay.RoleplayRunContext
 import com.cndrih.cnai.agent.subagent.AgentSubagentToolCatalog
 import com.cndrih.cnai.agent.subagent.SubagentActivitySnapshot
+import com.cndrih.cnai.agent.terminal.TerminalToolArgumentNormalizer
 import com.cndrih.cnai.agent.tool.AgentToolRequirements
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -874,7 +875,13 @@ internal class AgentLoop(
                 message = "工具未在本轮能力目录中提供，请使用当前可用工具",
             )
         }
-        val roundCall = if (toolCall.round == round) toolCall else toolCall.copy(round = round)
+        val normalizedCall = toolCall.copy(
+            argumentsJson = TerminalToolArgumentNormalizer.normalizeArguments(
+                toolName = toolCall.name,
+                argumentsJson = toolCall.argumentsJson,
+            ),
+        )
+        val roundCall = if (normalizedCall.round == round) normalizedCall else normalizedCall.copy(round = round)
         onEvent(
             AgentEvent.ToolStarted(
                 round = round,

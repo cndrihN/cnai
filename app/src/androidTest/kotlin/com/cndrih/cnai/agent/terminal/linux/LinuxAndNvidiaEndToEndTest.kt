@@ -1169,6 +1169,7 @@ class LinuxAndNvidiaEndToEndTest {
         val marker = "CNAI_GLM53_FLASH_TERMINAL_TOOL_OK"
         val calls = AtomicInteger(0)
         val accepted = AtomicInteger(0)
+        val rejectedCall = AtomicReference<String?>(null)
         val exitCode = AtomicReference<Int?>(null)
         val output = AtomicReference("")
         val rootfs = rootfsFor(LinuxDistribution.UBUNTU)
@@ -1184,6 +1185,10 @@ class LinuxAndNvidiaEndToEndTest {
                         args.optString("action").ifBlank { "exec" } == "exec" &&
                         args.optString("environment") == "linux" && command.contains(marker)
                     if (!valid) {
+                        rejectedCall.compareAndSet(
+                            null,
+                            "name=${call.name}, arguments=${call.argumentsJson.take(500)}",
+                        )
                         AgentModelClient.ToolResult(
                             JSONObject().put("ok", false)
                                 .put("code", if (command.isBlank()) "COMMAND_REQUIRED" else "INVALID_TOOL_ARGUMENTS")
@@ -1207,7 +1212,7 @@ class LinuxAndNvidiaEndToEndTest {
                                 .put("code", if (shell.exitCode == 0) "OK" else "COMMAND_FAILED")
                                 .put("exit_code", shell.exitCode)
                                 .put("stdout", shell.output.take(4_000))
-                                
+                                .put("stderr", shell.errorOutput.take(2_000))
                                 .toString(),
                         )
                     }
@@ -1231,7 +1236,10 @@ class LinuxAndNvidiaEndToEndTest {
             )
         }
         assertTrue("GLM did not invoke terminal; response=${response.content.take(300)}", calls.get() > 0)
-        assertTrue("GLM emitted no valid terminal command", accepted.get() > 0)
+        assertTrue(
+            "GLM emitted no valid terminal command; last rejected call=${rejectedCall.get().orEmpty()}",
+            accepted.get() > 0,
+        )
         assertEquals("GLM terminal execution failed: ${output.get()}", 0, exitCode.get())
         assertTrue(output.get(), output.get().contains(marker))
         Log.i(TAG, "GLM53_FLASH_TOOL_E2E=PASSED reasoning=clear_thinking+max")
