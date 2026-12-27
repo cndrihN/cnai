@@ -1,6 +1,6 @@
 # Build a complete ARM64 Ubuntu desktop rootfs for offline inclusion in the CNAI APK.
 # The APK contains this archive; Android never downloads the OS at first launch.
-FROM --platform=linux/arm64 ubuntu:26.04
+FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=C.UTF-8
@@ -166,14 +166,20 @@ MYSQL_SMOKE_DATA_DIR="$MYSQL_SMOKE_DIR/data"
 chown -R mysql:mysql "$MYSQL_SMOKE_DIR"
 MYSQL_SMOKE_PID=""
 cleanup_mysql_smoke() {
-  if [ -n "$MYSQL_SMOKE_PID" ]; then kill "$MYSQL_SMOKE_PID" 2>/dev/null || true; wait "$MYSQL_SMOKE_PID" 2>/dev/null || true; fi
+  if [ -s "$MYSQL_SMOKE_DIR/mysql.pid" ]; then
+    MYSQL_SERVER_PID="$(cat "$MYSQL_SMOKE_DIR/mysql.pid")"
+    kill "$MYSQL_SERVER_PID" 2>/dev/null || true
+  fi
+  if [ -n "$MYSQL_SMOKE_PID" ]; then wait "$MYSQL_SMOKE_PID" 2>/dev/null || true; fi
   rm -rf "$MYSQL_SMOKE_DIR"
 }
 trap cleanup_mysql_smoke EXIT
-# MySQL 8 requires --initialize-insecure to create a NEW datadir path.
-mysqld --no-defaults --user=mysql --datadir="$MYSQL_SMOKE_DATA_DIR" \
+command -v runuser >/dev/null
+# Run as the mysql OS account from the start. Passing --user=mysql to a root-started
+# mysqld makes MySQL try to chown its new data directory after dropping privileges.
+runuser -u mysql -- mysqld --no-defaults --datadir="$MYSQL_SMOKE_DATA_DIR" \
   --initialize-insecure --log-error="$MYSQL_SMOKE_DIR/initialize.log"
-mysqld --no-defaults --user=mysql --datadir="$MYSQL_SMOKE_DATA_DIR" \
+runuser -u mysql -- mysqld --no-defaults --datadir="$MYSQL_SMOKE_DATA_DIR" \
   --socket="$MYSQL_SMOKE_DIR/mysql.sock" --pid-file="$MYSQL_SMOKE_DIR/mysql.pid" \
   --skip-networking --log-error="$MYSQL_SMOKE_DIR/server.log" &
 MYSQL_SMOKE_PID=$!
@@ -183,9 +189,16 @@ for attempt in $(seq 1 30); do
     MYSQL_READY=1
     break
   fi
+  if ! kill -0 "$MYSQL_SMOKE_PID" 2>/dev/null; then
+    cat "$MYSQL_SMOKE_DIR/server.log" >&2 || true
+    exit 1
+  fi
   sleep 1
 done
-test "$MYSQL_READY" = "1"
+if [ "$MYSQL_READY" != "1" ]; then
+  cat "$MYSQL_SMOKE_DIR/server.log" >&2 || true
+  exit 1
+fi
 test "$(mysql --no-defaults --socket="$MYSQL_SMOKE_DIR/mysql.sock" -uroot -Nse 'SELECT 1')" = "1"
 cleanup_mysql_smoke
 trap - EXIT
