@@ -29,7 +29,6 @@ internal class LinuxDownloadConsentGate(
 
     private fun downloadPlan(toolName: String, args: JSONObject): DownloadPlan? {
         val action = args.optString("action").ifBlank { "exec" }.lowercase()
-        val forceApproval = toolName == "skills_install_from_github"
         val forceApproval = toolName == "skills_install_from_github" ||
             toolName.contains("download", ignoreCase = true) ||
             toolName.contains("install", ignoreCase = true)
@@ -62,12 +61,12 @@ internal class LinuxDownloadConsentGate(
 
             val commandStart = """(?:^|[\n;&|(){}"'])\s*(?:(?:sudo|command|env|busybox)\s+)*"""
             val apt = Regex(
-                """(?i)$commandStart(?:apt(?:-get)?|cn-apt)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:update|install|reinstall|upgrade|full-upgrade|dist-upgrade|autoremove|download|source|build-dep)\b""",
+                """(?i)$commandStart(?:apt(?:-get)?|cn-apt)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:update|install|reinstall|upgrade|full-upgrade|dist-upgrade|autoremove|remove|purge|download|source|build-dep)\b""",
             )
             if (apt.containsMatchIn(value)) return true
 
             val packageManagers = Regex(
-                """(?i)$commandStart(?:apk|dnf|yum|pacman|zypper|brew|flatpak|snap|conda)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:add|install|update|upgrade|download|refresh|pull|groupinstall)\b""",
+                """(?i)$commandStart(?:apk|cn-apk|dnf|yum|pacman|zypper|brew|flatpak|snap|conda)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:add|install|update|upgrade|download|refresh|pull|groupinstall|del|remove|purge|uninstall)\b""",
             )
             if (packageManagers.containsMatchIn(value)) return true
 

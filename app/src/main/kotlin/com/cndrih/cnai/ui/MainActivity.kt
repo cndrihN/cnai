@@ -14,12 +14,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +40,7 @@ import com.cndrih.cnai.ui.app.StartupSplashAnimation
 import com.cndrih.cnai.ui.app.installStartupSplash
 import com.cndrih.cnai.ui.components.DialogActions
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import com.cndrih.cnai.ui.screens.mcp.McpHostTouchGuard
 import java.util.Collections
@@ -149,11 +152,14 @@ class MainActivity : ComponentActivity() {
                                 show = true,
                                 backdrop = currentGlassOverlayBackdrop(),
                                 title = "Approve download or installation?",
-                                summary = request.summary,
                                 onDismissRequest = {
                                     DownloadApprovalCoordinator.respond(request.id, approved = false)
                                 },
                             ) {
+                                Text(
+                                    text = request.summary,
+                                    modifier = Modifier.padding(16.dp),
+                                )
                                 DialogActions(
                                     cancelText = "Disapprove",
                                     confirmText = "Approve & continue",
