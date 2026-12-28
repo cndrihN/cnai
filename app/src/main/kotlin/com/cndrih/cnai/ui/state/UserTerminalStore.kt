@@ -319,6 +319,37 @@ internal class UserTerminalStore(
         if (text.isEmpty()) return
         val sessionId = _uiState.value.activeSessionId ?: return
         if (!_uiState.value.running) return
+        if (LinuxDownloadConsentGate.requiresDownload(text)) {
+            scope.launch {
+                val environment = _uiState.value.sessions
+                    .firstOrNull { it.id == sessionId }
+                    ?.environment
+                    ?: _uiState.value.environment
+                val approved = DownloadApprovalCoordinator.requestApproval(
+                    source = "Manual interactive terminal",
+                    environment = environment.wireName,
+                    operation = text,
+                )
+                if (!approved) {
+                    appendSystemBlock(
+                        sessionId,
+                        "Download or installation cancelled. Nothing was sent to the interactive shell.",
+                    )
+                    return@launch
+                }
+                scope.launch(Dispatchers.IO) { controller.writeInput(sessionId, text + "\n") }
+                updateSessionBlocks(sessionId) { blocks ->
+                    blocks.map { block ->
+                        if (block.running) {
+                            appendTerminalBlockOutput(block, "\u001B[2m" + text + "\u001B[0m\n")
+                        } else {
+                            block
+                        }
+                    }
+                }
+            }
+            return
+        }
         scope.launch(Dispatchers.IO) { controller.writeInput(sessionId, text + "\n") }
         updateSessionBlocks(sessionId) { blocks ->
             blocks.map { block ->
