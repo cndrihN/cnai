@@ -22,7 +22,7 @@ PY
 zap.sh -cmd -version
 sqlmap --version
 wpscan --version
-gobuster version
+gobuster --version
 ffuf -V
 nmap --version | head -n 2
 msfconsole --help >/tmp/cnai-msfconsole-help.txt 2>&1

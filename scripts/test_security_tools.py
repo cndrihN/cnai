@@ -16,6 +16,11 @@ SPEC.loader.exec_module(cn_security_tools)
 
 
 class SecurityToolInventoryTests(unittest.TestCase):
+    def test_smoke_test_uses_gobuster_version_flag(self) -> None:
+        smoke = (ROOT / ".github" / "ubuntu" / "cnai-tool-smoke-test").read_text()
+        self.assertIn("gobuster --version", smoke)
+        self.assertNotIn("gobuster version", smoke)
+
     def test_optional_skipfish_missing_does_not_count_as_required_failure(self) -> None:
         self.assertEqual(
             "optional_upstream_unavailable",
