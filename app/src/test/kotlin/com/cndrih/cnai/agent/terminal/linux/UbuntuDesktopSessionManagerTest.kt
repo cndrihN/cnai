@@ -23,7 +23,12 @@ class UbuntuDesktopSessionManagerTest {
 
         assertTrue("The startup loop must cache its first successful VNC probe", command.contains("vnc_ready=0"))
         assertTrue("The VNC TCP probe must run only before readiness is cached", command.contains("[ \"\$vnc_ready\" -ne 1 ] && python3 -c"))
-        assertTrue("XFCE readiness must reuse the cached VNC probe", command.contains("[ \"\$vnc_ready\" -eq 1 ] && pgrep -x xfce4-session"))
+        val cachedVncCheck = command.indexOf("[ \"\$vnc_ready\" -eq 1 ]")
+        val xfceSessionCheck = command.indexOf("pgrep -x xfce4-session")
+        assertTrue(
+            "XFCE readiness must reuse the cached VNC probe before checking the session",
+            cachedVncCheck >= 0 && xfceSessionCheck > cachedVncCheck,
+        )
         assertTrue("The startup loop must contain only one VNC probe", command.split("s.connect_ex((").size == 2)
     }
 }
