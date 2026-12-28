@@ -25,11 +25,25 @@ wpscan --version
 gobuster --version
 ffuf -V
 nmap --version | head -n 2
-msfconsole --help >/tmp/cnai-msfconsole-help.txt 2>&1
-grep -qi 'metasploit' /tmp/cnai-msfconsole-help.txt
+if ! msfconsole -h >/tmp/cnai-msfconsole-help.txt 2>&1; then
+  cat /tmp/cnai-msfconsole-help.txt >&2
+  exit 31
+fi
+grep -Eqi 'Usage: msfconsole|Metasploit' /tmp/cnai-msfconsole-help.txt || {
+  cat /tmp/cnai-msfconsole-help.txt >&2
+  echo "MSFCONSOLE_HELP_OUTPUT_INVALID" >&2
+  exit 32
+}
 rm -f /tmp/cnai-msfconsole-help.txt
-msfvenom --help >/tmp/cnai-msfvenom-help.txt 2>&1
-grep -qi 'payload' /tmp/cnai-msfvenom-help.txt
+if ! msfvenom -h >/tmp/cnai-msfvenom-help.txt 2>&1; then
+  cat /tmp/cnai-msfvenom-help.txt >&2
+  exit 33
+fi
+grep -qi 'usage:' /tmp/cnai-msfvenom-help.txt || {
+  cat /tmp/cnai-msfvenom-help.txt >&2
+  echo "MSFVENOM_HELP_OUTPUT_INVALID" >&2
+  exit 34
+}
 rm -f /tmp/cnai-msfvenom-help.txt
 openvas -V
 if command -v skipfish-modernized >/dev/null 2>&1; then
