@@ -66,10 +66,12 @@ internal class LinuxDownloadConsentGate(
             if (apt.containsMatchIn(value)) return true
 
             val packageManagers = Regex(
-                """(?i)$commandStart(?:apk|cn-apk|dnf|yum|pacman|zypper|brew|flatpak|snap|conda)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:add|install|update|upgrade|download|refresh|pull|groupinstall|del|remove|purge|uninstall)\b""",
+                """(?i)$commandStart(?:apk|cn-apk|pkg|aptitude|dnf|yum|pacman|zypper|brew|flatpak|snap|conda|emerge|xbps-install|opkg|winget|choco|scoop)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:add|install|update|upgrade|download|refresh|pull|groupinstall|del|remove|purge|uninstall)\b""",
             )
             if (packageManagers.containsMatchIn(value)) return true
 
+            if (Regex("""(?i)$commandStartproot-distro\s+(?:install|remove)\b""").containsMatchIn(value)) return true
+            if (Regex("""(?i)$commandStartnix-env\s+-i\b|$commandStartnix\s+profile\s+install\b""").containsMatchIn(value)) return true
             if (Regex("""(?i)^\s*(?:curl|wget)\s+(?:--version|-V|--help|-h)\b""").matches(value)) return false
             val directDownloads = Regex(
                 """(?i)$commandStart(?:curl|wget|aria2c|fetch|ftpget|ftpput|lftp|scp|sftp|rsync)\b""",
