@@ -26,7 +26,7 @@ class TerminalToolArgumentNormalizerTest {
     }
 
     @Test fun omittedEnvironmentIsInferredForLinuxToolProbe() {
-        val command = "printf marker; for tool in sh bash tar grep git ssh scp jq; do if command -v \\"$tool\\"; then :; fi; done"
+        val command = "printf marker; for tool in sh bash tar grep git ssh scp jq; do if command -v \"\$tool\"; then :; fi; done"
         val original = JSONObject().put("action", "").put("command", command)
         val result = JSONObject(TerminalToolArgumentNormalizer.normalizeArguments("terminal", original.toString()))
         assertEquals("exec", result.getString("action"))
