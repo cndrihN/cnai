@@ -16,14 +16,17 @@ SPEC.loader.exec_module(cn_security_tools)
 
 
 class SecurityToolInventoryTests(unittest.TestCase):
-    def test_metasploit_smoke_test_uses_supported_help_flags_and_reports_errors(self) -> None:
+    def test_metasploit_smoke_test_validates_help_output_not_wrapper_exit_code(self) -> None:
         smoke = (ROOT / ".github" / "ubuntu" / "cnai-tool-smoke-test").read_text()
         self.assertIn("msfconsole -h", smoke)
         self.assertIn("msfvenom -h", smoke)
         self.assertNotIn("msfconsole --help", smoke)
         self.assertNotIn("msfvenom --help", smoke)
-        self.assertIn("MSFCONSOLE_HELP_OUTPUT_INVALID", smoke)
-        self.assertIn("MSFVENOM_HELP_OUTPUT_INVALID", smoke)
+        self.assertIn("MSFCONSOLE_HELP_OK", smoke)
+        self.assertIn("MSFVENOM_HELP_OK", smoke)
+        self.assertIn("|| MSFVENOM_HELP_EXIT=$?", smoke)
+        self.assertIn("Usage: .*msfvenom", smoke)
+        self.assertIn("-p, --payload", smoke)
 
     def test_smoke_test_uses_gobuster_version_flag(self) -> None:
         smoke = (ROOT / ".github" / "ubuntu" / "cnai-tool-smoke-test").read_text()

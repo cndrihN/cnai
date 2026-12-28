@@ -25,25 +25,27 @@ wpscan --version
 gobuster --version
 ffuf -V
 nmap --version | head -n 2
-if ! msfconsole -h >/tmp/cnai-msfconsole-help.txt 2>&1; then
-  cat /tmp/cnai-msfconsole-help.txt >&2
-  exit 31
-fi
+MSFCONSOLE_HELP_EXIT=0
+msfconsole -h >/tmp/cnai-msfconsole-help.txt 2>&1 || MSFCONSOLE_HELP_EXIT=$?
 grep -Eqi 'Usage: msfconsole|Metasploit' /tmp/cnai-msfconsole-help.txt || {
   cat /tmp/cnai-msfconsole-help.txt >&2
-  echo "MSFCONSOLE_HELP_OUTPUT_INVALID" >&2
-  exit 32
+  echo "MSFCONSOLE_HELP_OUTPUT_INVALID exit=$MSFCONSOLE_HELP_EXIT" >&2
+  exit 31
 }
+echo "MSFCONSOLE_HELP_OK exit=$MSFCONSOLE_HELP_EXIT"
 rm -f /tmp/cnai-msfconsole-help.txt
-if ! msfvenom -h >/tmp/cnai-msfvenom-help.txt 2>&1; then
-  cat /tmp/cnai-msfvenom-help.txt >&2
-  exit 33
-fi
-grep -qi 'usage:' /tmp/cnai-msfvenom-help.txt || {
-  cat /tmp/cnai-msfvenom-help.txt >&2
-  echo "MSFVENOM_HELP_OUTPUT_INVALID" >&2
-  exit 34
-}
+
+# Rapid7's msfvenom wrapper can render valid help and return a non-zero status.
+# Validate its documented usage/options, not the wrapper's help exit code.
+MSFVENOM_HELP_EXIT=0
+msfvenom -h >/tmp/cnai-msfvenom-help.txt 2>&1 || MSFVENOM_HELP_EXIT=$?
+grep -Eqi 'Usage: .*msfvenom' /tmp/cnai-msfvenom-help.txt &&
+  grep -Eqi -- '-p, --payload' /tmp/cnai-msfvenom-help.txt || {
+    cat /tmp/cnai-msfvenom-help.txt >&2
+    echo "MSFVENOM_HELP_OUTPUT_INVALID exit=$MSFVENOM_HELP_EXIT" >&2
+    exit 32
+  }
+echo "MSFVENOM_HELP_OK exit=$MSFVENOM_HELP_EXIT"
 rm -f /tmp/cnai-msfvenom-help.txt
 openvas -V
 if command -v skipfish-modernized >/dev/null 2>&1; then
