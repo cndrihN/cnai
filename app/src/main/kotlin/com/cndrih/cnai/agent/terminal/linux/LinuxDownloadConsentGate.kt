@@ -72,28 +72,28 @@ internal class LinuxDownloadConsentGate(
 
             val commandStart = """(?:^|[\n;&|(){}"'])\s*(?:(?:sudo|command|env|busybox)\s+)*"""
             val apt = Regex(
-                """(?i)$commandStart(?:apt(?:-get)?|cn-apt)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:update|install|reinstall|upgrade|full-upgrade|dist-upgrade|autoremove|remove|purge|download|source|build-dep)\b""",
+                """(?i)${commandStart}(?:apt(?:-get)?|cn-apt)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:update|install|reinstall|upgrade|full-upgrade|dist-upgrade|autoremove|remove|purge|download|source|build-dep)\b""",
             )
             if (apt.containsMatchIn(value)) return true
 
             val packageManagers = Regex(
-                """(?i)$commandStart(?:apk|cn-apk|pkg|aptitude|dnf|yum|pacman|zypper|brew|flatpak|snap|conda|emerge|xbps-install|opkg|winget|choco|scoop)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:add|install|update|upgrade|download|refresh|pull|groupinstall|del|remove|purge|uninstall)\b""",
+                """(?i)${commandStart}(?:apk|cn-apk|pkg|aptitude|dnf|yum|pacman|zypper|brew|flatpak|snap|conda|emerge|xbps-install|opkg|winget|choco|scoop)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:add|install|update|upgrade|download|refresh|pull|groupinstall|del|remove|purge|uninstall)\b""",
             )
             if (packageManagers.containsMatchIn(value)) return true
 
-            if (Regex("""(?i)$commandStartproot-distro\s+(?:install|remove)\b""").containsMatchIn(value)) return true
-            if (Regex("""(?i)$commandStartnix-env\s+-i\b|$commandStartnix\s+profile\s+install\b""").containsMatchIn(value)) return true
+            if (Regex("""(?i)${commandStart}proot-distro\s+(?:install|remove)\b""").containsMatchIn(value)) return true
+            if (Regex("""(?i)${commandStart}nix-env\s+-i\b|${commandStart}nix\s+profile\s+install\b""").containsMatchIn(value)) return true
             if (Regex("""(?i)^\s*(?:curl|wget)\s+(?:--version|-V|--help|-h)\b""").matches(value)) return false
             val directDownloads = Regex(
-                """(?i)$commandStart(?:curl|wget|aria2c|fetch|ftpget|ftpput|lftp|scp|sftp|rsync)\b""",
+                """(?i)${commandStart}(?:curl|wget|aria2c|fetch|ftpget|ftpput|lftp|scp|sftp|rsync)\b""",
             )
             if (directDownloads.containsMatchIn(value)) return true
 
-            if (Regex("""(?i)$commandStartgit\s+(?:clone|fetch|pull|submodule\s+update|lfs\s+pull)\b""").containsMatchIn(value)) return true
-            if (Regex("""(?i)$commandStartgh\s+(?:repo\s+clone|release\s+download)\b""").containsMatchIn(value)) return true
-            if (Regex("""(?i)$commandStart(?:docker|podman)\s+(?:pull|build)\b""").containsMatchIn(value)) return true
-            if (Regex("""(?i)$commandStartdocker\s+buildx\s+build\b""").containsMatchIn(value)) return true
-            if (Regex("""(?i)$commandStartdpkg\s+-i\b|$commandStartrpm\s+-i\b""").containsMatchIn(value)) return true
+            if (Regex("""(?i)${commandStart}git\s+(?:clone|fetch|pull|submodule\s+update|lfs\s+pull)\b""").containsMatchIn(value)) return true
+            if (Regex("""(?i)${commandStart}gh\s+(?:repo\s+clone|release\s+download)\b""").containsMatchIn(value)) return true
+            if (Regex("""(?i)${commandStart}(?:docker|podman)\s+(?:pull|build)\b""").containsMatchIn(value)) return true
+            if (Regex("""(?i)${commandStart}docker\s+buildx\s+build\b""").containsMatchIn(value)) return true
+            if (Regex("""(?i)${commandStart}dpkg\s+-i\b|${commandStart}rpm\s+-i\b""").containsMatchIn(value)) return true
 
             if (Regex("""(?i)\b(?:pip(?:3)?|pipx)\s+(?:install|download)\b|\bpython(?:3)?\s+-m\s+pip\s+(?:install|download)\b""").containsMatchIn(value)) return true
             if (Regex("""(?i)\buv\s+(?:pip\s+)?(?:install|tool\s+install|python\s+install|run)\b""").containsMatchIn(value)) return true

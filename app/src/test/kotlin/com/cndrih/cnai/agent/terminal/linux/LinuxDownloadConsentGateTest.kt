@@ -54,6 +54,21 @@ class LinuxDownloadConsentGateTest {
         }
     }
 
+    @Test fun detectsShellPrefixedDownloadAndInstallCommands() {
+        listOf(
+            "sudo proot-distro install debian",
+            "nix-env -iA nixpkgs.jq",
+            "nix profile install nixpkgs#jq",
+            "git fetch origin main",
+            "gh repo clone owner/repository",
+            "sudo docker buildx build -t sample .",
+            "sudo dpkg -i ./tool.deb",
+            "sudo rpm -i ./tool.rpm",
+        ).forEach { command ->
+            assertTrue("Not detected: $command", LinuxDownloadConsentGate.requiresDownload(command))
+        }
+    }
+
     @Test fun doesNotGateOrdinaryReadOnlyCommands() {
         listOf(
             "php -v",
