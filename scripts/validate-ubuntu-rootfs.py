@@ -25,7 +25,7 @@ REQUIRED_TOOL_PATHS = (
     "usr/bin/nikto",
     "usr/bin/wapiti",
     "usr/bin/lynis",
-    "usr/bin/openvas",
+    "usr/sbin/openvas",
     "usr/bin/r2",
     "usr/bin/rabin2",
     "usr/bin/yara",
