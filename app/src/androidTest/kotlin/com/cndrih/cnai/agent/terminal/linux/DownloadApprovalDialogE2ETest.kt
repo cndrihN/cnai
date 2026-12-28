@@ -7,6 +7,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.cndrih.cnai.data.datastore.SettingsDataStore
+import com.cndrih.cnai.agent.tool.ToolExecutionDecision
+import org.json.JSONObject
 import com.cndrih.cnai.ui.MainActivity
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -42,6 +44,33 @@ class DownloadApprovalDialogE2ETest {
             approve!!.click()
             assertTrue("Approval did not release the download", result.get(10, TimeUnit.SECONDS))
             assertTrue("Approval request was not cleared", awaitNoPendingRequest())
+        } finally {
+            DownloadApprovalCoordinator.pending.value?.let {
+                DownloadApprovalCoordinator.respond(it.id, approved = false)
+            }
+            setApprovalRequired(previous)
+        }
+    }
+
+    @Test
+    fun mcpDownloadToolUsesTheSameApprovalDialog() {
+        val previous = setApprovalRequired(true)
+        try {
+            launchMainActivity()
+            val device = UiDevice.getInstance(instrumentation)
+            val result = CompletableFuture.supplyAsync {
+                LinuxDownloadConsentGate("ubuntu").evaluate(
+                    "mcp_vendor_download_file",
+                    JSONObject().put("url", "https://example.invalid/tool.zip"),
+                )
+            }
+            val approve = device.wait(Until.findObject(By.text("Approve & continue")), 20_000L)
+            assertNotNull("MCP download did not show the global approval dialog", approve)
+            approve!!.click()
+            assertTrue(
+                "Approved MCP download was not released",
+                result.get(10, TimeUnit.SECONDS) == ToolExecutionDecision.Allow,
+            )
         } finally {
             DownloadApprovalCoordinator.pending.value?.let {
                 DownloadApprovalCoordinator.respond(it.id, approved = false)

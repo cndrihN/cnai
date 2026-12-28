@@ -5,6 +5,7 @@ import com.cndrih.cnai.core.logFailure
 import android.util.Base64
 import com.cndrih.cnai.agent.model.catalog.AgentToolSchema
 import com.cndrih.cnai.agent.model.provider.AgentModelClient
+import com.cndrih.cnai.agent.tool.ToolExecutionDecision
 import com.cndrih.cnai.core.AndroidAgentLogger
 import com.cndrih.cnai.data.model.McpAuthorizationType
 import com.cndrih.cnai.data.model.McpProtocolMode
@@ -457,9 +458,40 @@ internal fun String.takeUtf8Bytes(maxBytes: Int): String {
 internal class RoutingToolExecutor(
     private val local: AgentModelClient.ToolExecutor,
     private val mcp: McpToolExecutor,
+    private val downloadApprovalGate: ((String, JSONObject) -> ToolExecutionDecision)? = null,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
-    override fun execute(toolCall: AgentModelClient.ToolCall): AgentModelClient.ToolResult =
-        if (mcp.contains(toolCall.name)) mcp.execute(toolCall) else local.execute(toolCall)
+    override fun execute(toolCall: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
+        if (!mcp.contains(toolCall.name)) return local.execute(toolCall)
+        val gateTarget = downloadApprovalTarget(toolCall)
+        if (gateTarget != null) {
+            when (val decision = downloadApprovalGate?.invoke(gateTarget.first, gateTarget.second)
+                ?: ToolExecutionDecision.Allow) {
+                ToolExecutionDecision.Allow -> Unit
+                is ToolExecutionDecision.Reject -> return AgentModelClient.ToolResult(
+                    content = JSONObject()
+                        .put("ok", false)
+                        .put("code", decision.code)
+                        .put("message", decision.message)
+                        .toString(),
+                )
+            }
+        }
+        return mcp.execute(toolCall)
+    }
+
+    private fun downloadApprovalTarget(
+        toolCall: AgentModelClient.ToolCall,
+    ): Pair<String, JSONObject>? {
+        val args = runCatching { JSONObject(toolCall.argumentsJson.ifBlank { "{}" }) }
+            .getOrNull() ?: return null
+        if (toolCall.name == McpCatalogTools.CALL_TOOL) {
+            val targetName = args.optString("tool").trim()
+            if (targetName.isBlank()) return null
+            val targetArgs = args.optJSONObject("arguments") ?: JSONObject()
+            return targetName to targetArgs
+        }
+        return toolCall.name to args
+    }
 
     override fun close() {
         runCatching { mcp.close() }.logFailure("McpRunContext", "mcp.close()")

@@ -29,9 +29,13 @@ internal class LinuxDownloadConsentGate(
 
     private fun downloadPlan(toolName: String, args: JSONObject): DownloadPlan? {
         val action = args.optString("action").ifBlank { "exec" }.lowercase()
+        val requestedAction = args.optString("action").ifBlank { args.optString("operation") }.lowercase()
         val forceApproval = toolName == "skills_install_from_github" ||
             toolName.contains("download", ignoreCase = true) ||
-            toolName.contains("install", ignoreCase = true)
+            toolName.contains("install", ignoreCase = true) ||
+            requestedAction in setOf("download", "install", "package_install", "download_file") ||
+            args.optBoolean("download") ||
+            args.optBoolean("install")
         val operation = when (toolName) {
             "terminal" -> when (action) {
                 "exec" -> args.optString("command")
@@ -43,7 +47,14 @@ internal class LinuxDownloadConsentGate(
                 args.optString("command")
             }
             "skills_install_from_github" -> args.toString()
-            else -> if (forceApproval) args.toString() else return null
+            else -> {
+                if (forceApproval) {
+                    args.toString()
+                } else {
+                    val command = args.optString("command").ifBlank { args.optString("script") }
+                    command.takeIf(::requiresDownload) ?: return null
+                }
+            }
         }
         if (operation.isBlank() || (!forceApproval && !requiresDownload(operation))) return null
         return DownloadPlan(

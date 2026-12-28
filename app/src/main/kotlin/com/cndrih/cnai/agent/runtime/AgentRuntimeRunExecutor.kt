@@ -236,6 +236,11 @@ internal class AgentRuntimeRunExecutor(
                     entrySurfaceGuard, checkpointRecorder,
                 )
             }
+            val downloadApprovalGate: (String, JSONObject) -> ToolExecutionDecision = { toolName, toolArgs ->
+                LinuxDownloadConsentGate(
+                    defaultLinuxEnvironment = effectiveTerminalContext.linuxEnvironment.wireName,
+                ).evaluate(toolName = toolName, args = toolArgs)
+            }
             fun createLocalTools(
                 targetBrowserRunId: String,
                 targetBrowserSession: com.cndrih.cnai.agent.browser.AgentBrowserSession? = null,
@@ -314,11 +319,7 @@ internal class AgentRuntimeRunExecutor(
                 pendingSkillConflict = pendingSkillConflict,
                 virtualDisplayEnabled = { currentPermissions().virtualDisplay },
                 terminalExecutionContextOverride = requireNotNull(effectiveTerminalContext),
-                downloadExecutionGate = { toolName, toolArgs ->
-                    LinuxDownloadConsentGate(
-                        defaultLinuxEnvironment = effectiveTerminalContext.linuxEnvironment.wireName,
-                    ).evaluate(toolName = toolName, args = toolArgs)
-                },
+                downloadExecutionGate = downloadApprovalGate,
             )
 
             val executor = createLocalTools(
@@ -329,6 +330,7 @@ internal class AgentRuntimeRunExecutor(
             val routingExecutor = RoutingToolExecutor(
                 local = executor,
                 mcp = McpToolExecutor(mcpSnapshot),
+                        downloadApprovalGate = downloadApprovalGate,
             )
             toolExecutor = routingExecutor
             toolsBinding = runController.register(routingExecutor::close)
@@ -448,6 +450,7 @@ internal class AgentRuntimeRunExecutor(
                     val childRouting = RoutingToolExecutor(
                         local = childLocalTools,
                         mcp = McpToolExecutor(mcpSnapshot),
+                        downloadApprovalGate = downloadApprovalGate,
                     )
                     resourceScope.attachCloseable(childRouting)
                     AgentModelClient.ToolExecutor { subCall ->
