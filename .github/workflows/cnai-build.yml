@@ -280,7 +280,8 @@ jobs:
           fi
           rm -rf "$ROOTFS_FIXTURE_DIR"
           mkdir -p "$ROOTFS_FIXTURE_DIR/etc" "$ROOTFS_FIXTURE_DIR/bin"
-          printf '%s\\n' 'ID=ubuntu' 'VERSION_ID="26.04"' > "$ROOTFS_FIXTURE_DIR/etc/os-release"
+          printf '%s\n' 'ID=ubuntu' > "$ROOTFS_FIXTURE_DIR/etc/os-release"
+          printf '%s\n' 'VERSION_ID="26.04"' >> "$ROOTFS_FIXTURE_DIR/etc/os-release"
           cat > "$ROOTFS_FIXTURE_DIR/bin/sh" <<'CNAI_TEST_SHELL'
           #!/bin/sh
           exit 0
