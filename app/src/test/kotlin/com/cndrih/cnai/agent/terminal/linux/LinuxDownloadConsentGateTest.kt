@@ -58,6 +58,7 @@ class LinuxDownloadConsentGateTest {
         listOf(
             "sudo proot-distro install debian",
             "nix-env -iA nixpkgs.jq",
+            "nix-env --install jq",
             "nix profile install nixpkgs#jq",
             "git fetch origin main",
             "gh repo clone owner/repository",

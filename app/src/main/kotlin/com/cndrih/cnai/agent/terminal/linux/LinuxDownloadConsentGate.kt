@@ -82,7 +82,7 @@ internal class LinuxDownloadConsentGate(
             if (packageManagers.containsMatchIn(value)) return true
 
             if (Regex("""(?i)${commandStart}proot-distro\s+(?:install|remove)\b""").containsMatchIn(value)) return true
-            if (Regex("""(?i)${commandStart}nix-env\s+-i\b|${commandStart}nix\s+profile\s+install\b""").containsMatchIn(value)) return true
+            if (Regex("""(?i)${commandStart}nix-env\s+(?:-i[A-Za-z]*|--install)\b|${commandStart}nix\s+profile\s+install\b""").containsMatchIn(value)) return true
             if (Regex("""(?i)^\s*(?:curl|wget)\s+(?:--version|-V|--help|-h)\b""").matches(value)) return false
             val directDownloads = Regex(
                 """(?i)${commandStart}(?:curl|wget|aria2c|fetch|ftpget|ftpput|lftp|scp|sftp|rsync)\b""",
