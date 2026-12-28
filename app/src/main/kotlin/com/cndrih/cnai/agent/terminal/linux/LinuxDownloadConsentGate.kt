@@ -77,10 +77,14 @@ internal class LinuxDownloadConsentGate(
             if (apt.containsMatchIn(value)) return true
 
             val packageManagers = Regex(
-                """(?i)${commandStart}(?:apk|cn-apk|pkg|aptitude|dnf|yum|pacman|zypper|brew|flatpak|snap|conda|emerge|xbps-install|opkg|winget|choco|scoop)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:add|install|update|upgrade|download|refresh|pull|groupinstall|del|remove|purge|uninstall)\b""",
+                """(?i)${commandStart}(?:apk|cn-apk|pkg|aptitude|dnf|yum|pacman|zypper|brew|flatpak|snap|conda|opkg|winget|choco|scoop)\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*(?:add|install|update|upgrade|download|refresh|pull|groupinstall|del|remove|purge|uninstall)\b""",
             )
             if (packageManagers.containsMatchIn(value)) return true
 
+            // emerge and xbps-install encode the install action in the executable name.
+            // Require a package operand so help/version queries remain read-only.
+            if (Regex("""(?i)${commandStart}emerge\s+(?:--?[A-Za-z][\w-]*(?:=\S+)?\s+)*[^\s-][^\s]*""").containsMatchIn(value)) return true
+            if (Regex("""(?i)${commandStart}xbps-install\s+(?:-[A-Za-z]+\s+)*(?!-)[A-Za-z0-9][^\s]*""").containsMatchIn(value)) return true
             if (Regex("""(?i)${commandStart}proot-distro\s+(?:install|remove)\b""").containsMatchIn(value)) return true
             if (Regex("""(?i)${commandStart}nix-env\s+(?:-i[A-Za-z]*|--install)\b|${commandStart}nix\s+profile\s+install\b""").containsMatchIn(value)) return true
             if (Regex("""(?i)^\s*(?:curl|wget)\s+(?:--version|-V|--help|-h)\b""").matches(value)) return false
