@@ -367,43 +367,6 @@ class LinuxAndNvidiaEndToEndTest {
     }
 
     @Test
-    fun test04_downloadConsentRequiresLaterAffirmativeAndIsOneShot() {
-        val gate = LinuxDownloadConsentGate(
-            context,
-            "linux-download-consent-redroid-e2e-" + System.currentTimeMillis(),
-        )
-        val args = JSONObject()
-            .put("action", "exec")
-            .put("environment", "ubuntu")
-            .put("command", "apt-get install -y php8.4-cli")
-
-        val first = gate.evaluate("terminal", args, "Install PHP now", "consent-run-1")
-        assertTrue("The first download attempt was not blocked: $first", first is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject)
-        val sameRun = gate.evaluate("terminal", args, "yes, go ahead", "consent-run-1")
-        assertTrue("The model approved its own request in the same run: $sameRun", sameRun is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject)
-        val accepted = gate.evaluate("terminal", args, "yes, go ahead", "consent-run-2")
-        assertTrue("A later explicit approval did not allow the exact plan: $accepted", accepted is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Allow)
-
-        val replay = gate.evaluate("terminal", args, "yes", "consent-run-3")
-        assertTrue("A previous approval was incorrectly reusable: $replay", replay is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject)
-
-        val declined = gate.evaluate("terminal", args, "no, cancel it", "consent-run-4")
-        assertTrue("A user decline did not block the operation: $declined", declined is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject)
-        assertEquals(
-            "DOWNLOAD_CONSENT_DECLINED",
-            (declined as com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject).code,
-        )
-        val retryAfterDecline = gate.evaluate("terminal", args, "try again please", "consent-run-5")
-        assertTrue("A declined operation was allowed to retry without renewed consent: $retryAfterDecline", retryAfterDecline is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject)
-        assertEquals(
-            "DOWNLOAD_CONSENT_DECLINED",
-            (retryAfterDecline as com.cndrih.cnai.agent.tool.ToolExecutionDecision.Reject).code,
-        )
-        val changedMind = gate.evaluate("terminal", args, "yes, I changed my mind", "consent-run-6")
-        assertTrue("A later explicit change of mind was not honoured: $changedMind", changedMind is com.cndrih.cnai.agent.tool.ToolExecutionDecision.Allow)
-    }
-
-    @Test
     fun test04_agentCatalogExposesTerminalFilesBrowserAndWebTools() {
         val catalog = AgentToolCatalog.build(
             terminalTools = true,

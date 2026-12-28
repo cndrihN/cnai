@@ -241,7 +241,58 @@ jobs:
         run: |
           set -euo pipefail
           cd "$SOURCE_DIR"
+
+          # Android/Robolectric's package parser uses signed 32-bit file-map sizes.
+          # The production Ubuntu rootfs is >2 GiB, so it cannot be mapped by the
+          # JVM test APK. Swap in a tiny gzip fixture for unit tests only, and
+          # always restore the real rootfs before APK packaging or on failure.
+          ROOTFS_ASSET="$SOURCE_DIR/app/src/main/assets/ubuntu/ubuntu-26.04.1-arm64-rootfs.rootfs"
+          ROOTFS_CHECKSUM="$ROOTFS_ASSET.sha256"
+          ROOTFS_BACKUP="$RUNNER_TEMP/cnai-production-ubuntu-rootfs.rootfs"
+          CHECKSUM_BACKUP="$RUNNER_TEMP/cnai-production-ubuntu-rootfs.rootfs.sha256"
+          if [[ ! -s "$ROOTFS_ASSET" ]]; then
+            echo "::error::Staged Ubuntu rootfs asset is missing before unit tests."
+            exit 1
+          fi
+          rm -f "$ROOTFS_BACKUP" "$CHECKSUM_BACKUP"
+          restore_production_rootfs() {
+            local status=$?
+            trap - EXIT
+            if [[ -s "$ROOTFS_BACKUP" ]]; then
+              rm -f "$ROOTFS_ASSET"
+              mv "$ROOTFS_BACKUP" "$ROOTFS_ASSET"
+              touch "$ROOTFS_ASSET"
+            fi
+            if [[ -s "$CHECKSUM_BACKUP" ]]; then
+              rm -f "$ROOTFS_CHECKSUM"
+              mv "$CHECKSUM_BACKUP" "$ROOTFS_CHECKSUM"
+              touch "$ROOTFS_CHECKSUM"
+            fi
+            exit "$status"
+          }
+          trap restore_production_rootfs EXIT
+
+          mv "$ROOTFS_ASSET" "$ROOTFS_BACKUP"
+          if [[ -f "$ROOTFS_CHECKSUM" ]]; then
+            mv "$ROOTFS_CHECKSUM" "$CHECKSUM_BACKUP"
+          fi
+          printf '%s\\n' 'CNAI_ROBOLECTRIC_ROOTFS_FIXTURE' | gzip -n > "$ROOTFS_ASSET"
+          (cd "$(dirname "$ROOTFS_ASSET")" && sha256sum "$(basename "$ROOTFS_ASSET")" > "$(basename "$ROOTFS_CHECKSUM")")
+          echo "Using a small rootfs fixture for Robolectric; production archive remains backed up at $ROOTFS_BACKUP."
+          ls -lh "$ROOTFS_ASSET"
+
           bash scripts/gradle-retry.sh ./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest
+
+      - name: Upload unit test reports
+        if: always() && steps.prepare.outputs.skip_build != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: CNAI-Unit-Test-Reports-${{ github.run_number }}
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Build Debug APK (unit tests skipped)
         if: steps.prepare.outputs.skip_build != 'true'
