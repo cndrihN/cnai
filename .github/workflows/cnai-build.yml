@@ -268,7 +268,7 @@ jobs:
               mv "$CHECKSUM_BACKUP" "$ROOTFS_CHECKSUM"
               touch "$ROOTFS_CHECKSUM"
             fi
-            exit "$status"
+            return "$status"
           }
           trap restore_production_rootfs EXIT
 
