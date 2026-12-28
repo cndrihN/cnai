@@ -181,4 +181,4 @@ test -r /proc/self/status
 grep -q '^Name:' /proc/self/status
 printf '%s\n' CNAI_UBUNTU_SECURITY_TOOLS_OK
 
-printf '%s\\n' CNAI_UBUNTU_DOCUMENT_MEDIA_SECURITY_TOOLS_OK
+printf '%s\n' CNAI_UBUNTU_DOCUMENT_MEDIA_SECURITY_TOOLS_OK
