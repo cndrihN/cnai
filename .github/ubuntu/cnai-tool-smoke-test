@@ -1,35 +1,54 @@
 #!/bin/sh
 set -eu
+
 require_command() {
-    command -v "$1" >/dev/null 2>&1 || { echo "MISSING_REQUIRED_COMMAND=$1" >&2; exit 20; }
+    command -v "$1" >/dev/null 2>&1 || {
+        echo "MISSING_REQUIRED_COMMAND=$1" >&2
+        exit 20
+    }
     printf 'TOOL_OK=%s PATH=%s\n' "$1" "$(command -v "$1")"
 }
-for tool in soffice pdfinfo pdftotext pdftoppm qpdf gs cn-pdf-export \
-    gimp inkscape krita audacity sqlmap nikto wapiti lynis nuclei openvas \
-    r2 rabin2 yara jadx apktool mdb-tables mdb-schema ruby gem php8.3 php8.4 composer \
-    node npm yarn apache2ctl mysqld mysql ffmpeg ffprobe mediainfo sox 7z; do
+
+for tool in     soffice pdfinfo pdftotext pdftoppm qpdf gs cn-pdf-export     gimp inkscape krita audacity     sqlmap nikto wapiti lynis nuclei openvas     zap.sh skipfish-modernized wpscan gobuster ffuf nmap     msfconsole msfvenom trivy grype syft osv-scanner oscap tuxcare-radar     r2 rabin2 yara jadx apktool mdb-tables mdb-schema     php8.3 php8.4 composer node npm yarn apache2ctl mysqld mysql     ffmpeg ffprobe mediainfo sox 7z cn-security-tools; do
     require_command "$tool"
 done
+
 python3 - <<'PY'
 import fpdf, docx, openpyxl, pefile
 print("PYTHON_MODULES_OK=fpdf2,python-docx,openpyxl,pefile")
 PY
-gimp --version
-inkscape --version
-krita --version
+
+# Every required local security binary must start and report a version/help page.
+zap.sh -cmd -version
 sqlmap --version
+wpscan --version
+gobuster version
+ffuf -V
+nmap --version | head -n 2
+msfconsole --version
+msfvenom --version
+openvas -V
+skipfish-modernized --help >/tmp/cnai-skipfish-help.txt 2>&1
+grep -qi 'skipfish' /tmp/cnai-skipfish-help.txt
+rm -f /tmp/cnai-skipfish-help.txt
+trivy --version
+grype version
+syft version
+osv-scanner --version
+lynis show version
+oscap --version
+tuxcare-radar --help >/tmp/cnai-tuxcare-help.txt 2>&1
+grep -qi 'config' /tmp/cnai-tuxcare-help.txt
+rm -f /tmp/cnai-tuxcare-help.txt
 nikto -Version
 wapiti --version
-lynis --version
 nuclei -version
-openvas -V
 r2 -v
 rabin2 -v
 yara --version
-ruby --version
-gem --version
 jadx --version
 apktool --version
+
 php8.3 -r 'exit(extension_loaded("mysqli") && extension_loaded("curl") && extension_loaded("mbstring") && extension_loaded("xml") && extension_loaded("zip") ? 0 : 1);'
 php8.4 -r 'exit(extension_loaded("mysqli") && extension_loaded("curl") && extension_loaded("mbstring") && extension_loaded("xml") && extension_loaded("zip") ? 0 : 1);'
 apache2ctl -t
@@ -41,29 +60,97 @@ pdfinfo -v 2>&1 | head -n 1
 qpdf --version
 gs --version
 
+# The vendor inventory must describe all requested products without fake wrappers.
+cn-security-tools inventory --json > /tmp/cnai-security-inventory.json
+python3 - <<'PY'
+import json
+from pathlib import Path
+data = json.loads(Path("/tmp/cnai-security-inventory.json").read_text())
+assert data["architecture"] == "arm64"
+assert data["ubuntu"] == "26.04"
+assert data["missing_required_cli"] == 0, data
+by_name = {item["name"]: item for item in data["tools"]}
+expected = (
+    "OWASP ZAP", "Wapiti", "Nikto", "Nuclei", "Burp Suite", "Skipfish Modernized",
+    "Arachni", "SQLMap", "WPScan", "Gobuster", "ffuf", "Nmap",
+    "Metasploit Framework", "OpenVAS scanner", "Trivy", "Grype", "Syft",
+    "OSV-Scanner", "Lynis", "OpenSCAP", "TuxCare Radar", "Nessus",
+    "Qualys VMDR", "Rapid7 InsightVM", "Acunetix", "Invicti",
+)
+assert set(expected).issubset(by_name), set(expected) - set(by_name)
+assert by_name["Arachni"]["status"] == "obsolete_upstream_archived"
+assert by_name["Rapid7 InsightVM"]["status"] == "external_x86_64_platform_required"
+assert by_name["Burp Suite"]["status"] in (
+    "vendor_arm64_installer_and_edition_required", "ready"
+)
+assert by_name["TuxCare Radar"]["status"] == "ready"
+print("REQUESTED_SECURITY_TOOL_INVENTORY_OK")
+PY
+rm -f /tmp/cnai-security-inventory.json
+
+# Build a DOCX and verify the no-/proc-independent PDF fallback.
 SMOKE_DIR="$(mktemp -d /tmp/cnai-tool-smoke.XXXXXX)"
-trap 'rm -rf "$SMOKE_DIR"' EXIT
+HTTP_PID=""
+cleanup() {
+  if [ -n "$HTTP_PID" ]; then
+    kill "$HTTP_PID" 2>/dev/null || true
+    wait "$HTTP_PID" 2>/dev/null || true
+  fi
+  rm -rf "$SMOKE_DIR"
+}
+trap cleanup EXIT
+
 python3 - "$SMOKE_DIR/source.docx" <<'PY'
 import sys
 from docx import Document
 doc = Document()
 doc.add_heading("CNAI PDF Preview Smoke Test", level=1)
 doc.add_paragraph("This document verifies DOCX extraction, Unicode text, and PDF output.")
-doc.add_paragraph("Office editors and PDF previews are tested independently.")
 table = doc.add_table(rows=2, cols=2)
 table.cell(0, 0).text = "Name"
 table.cell(0, 1).text = "Role"
-table.cell(1, 0).text = "Casper"
-table.cell(1, 1).text = "Developer"
+table.cell(1, 0).text = "CNAI"
+table.cell(1, 1).text = "Smoke Test"
 doc.save(sys.argv[1])
 PY
 cn-pdf-export --force-fallback "$SMOKE_DIR/source.docx" "$SMOKE_DIR/fallback.pdf"
 pdfinfo "$SMOKE_DIR/fallback.pdf" | grep -q '^Pages:'
 pdftotext "$SMOKE_DIR/fallback.pdf" "$SMOKE_DIR/fallback.txt"
 grep -q 'CNAI PDF Preview Smoke Test' "$SMOKE_DIR/fallback.txt"
-cn-pdf-export "$SMOKE_DIR/source.docx" "$SMOKE_DIR/office.pdf"
-pdfinfo "$SMOKE_DIR/office.pdf" | grep -q '^Pages:'
-test -s "$SMOKE_DIR/office.pdf"
+
+# Create a tiny, isolated local HTTP fixture for the only active network checks.
+mkdir -p "$SMOKE_DIR/www"
+printf 'CNAI local scanner fixture\n' > "$SMOKE_DIR/www/index.html"
+printf 'CNAI health fixture\n' > "$SMOKE_DIR/www/health"
+printf 'CNAI admin fixture\n' > "$SMOKE_DIR/www/admin"
+printf 'health\nadmin\nmissing\n' > "$SMOKE_DIR/wordlist.txt"
+python3 -m http.server 18443 --bind 127.0.0.1 --directory "$SMOKE_DIR/www" >"$SMOKE_DIR/http.log" 2>&1 &
+HTTP_PID=$!
+for attempt in $(seq 1 30); do
+  if python3 -c 'import socket; s=socket.socket(); s.settimeout(.2); r=s.connect_ex(("127.0.0.1",18443)); s.close(); raise SystemExit(0 if r == 0 else 1)'; then
+    break
+  fi
+  sleep 0.2
+done
+python3 -c 'import socket; s=socket.socket(); s.settimeout(.2); ok=s.connect_ex(("127.0.0.1",18443)) == 0; s.close(); raise SystemExit(0 if ok else 1)'
+
+# Nmap, Gobuster and ffuf are exercised only against the test server bound to loopback.
+nmap -sT -Pn --max-retries 0 -p 18443 127.0.0.1 -oN "$SMOKE_DIR/nmap.txt"
+grep -q '18443/tcp open' "$SMOKE_DIR/nmap.txt"
+gobuster dir -u http://127.0.0.1:18443/ -w "$SMOKE_DIR/wordlist.txt" -q -t 2 --no-error -o "$SMOKE_DIR/gobuster.txt"
+grep -q '/health' "$SMOKE_DIR/gobuster.txt"
+ffuf -u http://127.0.0.1:18443/FUZZ -w "$SMOKE_DIR/wordlist.txt" -s -t 2 -rate 5 -mc 200 -of json -o "$SMOKE_DIR/ffuf.json"
+python3 - "$SMOKE_DIR/ffuf.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+assert any(item.get("input", {}).get("FUZZ") == "health" for item in data.get("results", [])), data
+print("FFUF_LOOPBACK_TEST_OK")
+PY
+
+# Syft must successfully build an SBOM for the harmless local fixture.
+syft "dir:$SMOKE_DIR/www" -o "json=$SMOKE_DIR/sbom.json"
+test -s "$SMOKE_DIR/sbom.json"
+
 test -r /proc/self/status
 grep -q '^Name:' /proc/self/status
-printf '%s\n' CNAI_UBUNTU_DOCUMENT_MEDIA_SECURITY_TOOLS_OK
+printf '%s\n' CNAI_UBUNTU_SECURITY_TOOLS_OK

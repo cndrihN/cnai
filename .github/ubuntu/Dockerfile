@@ -16,8 +16,13 @@ ENV PATH=/usr/local/bin:/opt/kotlin-compiler-2.4.21/kotlinc/bin:/opt/android-sdk
 
 COPY cn-pdf-export.py /usr/local/lib/cnai/cn-pdf-export.py
 COPY cnai-tool-smoke-test /usr/local/bin/cnai-tool-smoke-test
-RUN chmod 0755 /usr/local/lib/cnai/cn-pdf-export.py /usr/local/bin/cnai-tool-smoke-test \
-    && ln -sfn /usr/local/lib/cnai/cn-pdf-export.py /usr/local/bin/cn-pdf-export
+COPY cn-security-tools.py /usr/local/lib/cnai/cn-security-tools.py
+COPY SECURITY_TOOLS.md /usr/share/doc/cnai/SECURITY_TOOLS.md
+COPY metasploit-framework.asc /usr/share/keyrings/metasploit-framework.asc
+RUN mkdir -p /usr/share/doc/cnai \
+    && chmod 0755 /usr/local/lib/cnai/cn-pdf-export.py /usr/local/bin/cnai-tool-smoke-test /usr/local/lib/cnai/cn-security-tools.py \
+    && ln -sfn /usr/local/lib/cnai/cn-pdf-export.py /usr/local/bin/cn-pdf-export \
+    && ln -sfn /usr/local/lib/cnai/cn-security-tools.py /usr/local/bin/cn-security-tools
 
 RUN test "$(dpkg --print-architecture)" = "arm64" \
     && . /etc/os-release && test "$VERSION_ID" = "26.04" \
@@ -214,10 +219,110 @@ fi
 test "$(mysql --no-defaults --socket="$MYSQL_SMOKE_DIR/mysql.sock" -uroot -Nse 'SELECT 1')" = "1"
 cleanup_mysql_smoke
 trap - EXIT
-cnai-tool-smoke-test
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/* /var/tmp/*
 CNAI_WEB_DEV_SETUP
+
+# Complete the supported ARM64 security CLI set. Vendor-only products are listed by
+# cn-security-tools instead of being redistributed or represented by fake executables.
+RUN <<'CNAI_SECURITY_TOOLS_SETUP'
+set -eu
+apt-get update
+apt-get install -y --no-install-recommends \
+  ffuf gobuster openscap-scanner \
+  pkgconf libidn2-dev libpcre2-dev libssl-dev zlib1g-dev
+
+# Official Rapid7 signing key and ARM64 Debian repository.
+gpg --batch --dearmor --yes -o /usr/share/keyrings/metasploit-framework.gpg /usr/share/keyrings/metasploit-framework.asc
+chmod 0644 /usr/share/keyrings/metasploit-framework.gpg
+cat > /etc/apt/sources.list.d/metasploit-framework.list <<'METASPLOIT_SOURCE'
+deb [arch=arm64 signed-by=/usr/share/keyrings/metasploit-framework.gpg] https://downloads.metasploit.com/data/releases/metasploit-framework/apt lucid main
+METASPLOIT_SOURCE
+
+# TuxCare documents this signed APT repository for Ubuntu ARM64.
+curl -fsSL --retry 3 --retry-delay 2 https://repo.tuxcare.com/radar/tuxcare.gpg \
+  -o /usr/share/keyrings/tuxcare.gpg
+chmod 0644 /usr/share/keyrings/tuxcare.gpg
+cat > /etc/apt/sources.list.d/tuxcare-radar.sources <<'TUXCARE_SOURCE'
+Types: deb
+URIs: https://repo.tuxcare.com/radar/ubuntu/26.04
+Suites: stable
+Components: main
+Architectures: arm64
+Signed-By: /usr/share/keyrings/tuxcare.gpg
+TUXCARE_SOURCE
+
+apt-get update
+apt-get install -y --no-install-recommends metasploit-framework tuxcare-radar
+
+# WPScan is distributed as a Ruby gem. Its database API token remains customer-managed.
+gem install wpscan --version 4.2.1 --no-document
+
+# OWASP ZAP official Linux package, executed on the already-installed ARM64 OpenJDK.
+curl -fL --retry 3 --retry-delay 2 \
+  https://github.com/zaproxy/zaproxy/releases/download/v2.17.1/ZAP_2.17.1_Linux.tar.gz \
+  -o /tmp/ZAP_2.17.1_Linux.tar.gz
+echo '422ef5424c291a6ed7154894e83df3f4e6fbad511465c0ceaf0fc47b0eb24a58  /tmp/ZAP_2.17.1_Linux.tar.gz' | sha256sum -c -
+tar -xzf /tmp/ZAP_2.17.1_Linux.tar.gz -C /opt
+test -x /opt/ZAP_2.17.1/zap.sh
+ln -sfn /opt/ZAP_2.17.1/zap.sh /usr/local/bin/zap.sh
+rm -f /tmp/ZAP_2.17.1_Linux.tar.gz
+
+# Trivy ARM64 release.
+curl -fL --retry 3 --retry-delay 2 \
+  https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-ARM64.tar.gz \
+  -o /tmp/trivy_0.77.0_Linux-ARM64.tar.gz
+echo 'fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595  /tmp/trivy_0.77.0_Linux-ARM64.tar.gz' | sha256sum -c -
+tar -xzf /tmp/trivy_0.77.0_Linux-ARM64.tar.gz -C /tmp
+install -m 0755 /tmp/trivy /usr/local/bin/trivy
+rm -f /tmp/trivy_0.77.0_Linux-ARM64.tar.gz /tmp/trivy
+
+# Grype ARM64 release.
+curl -fL --retry 3 --retry-delay 2 \
+  https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_arm64.tar.gz \
+  -o /tmp/grype_0.124.0_linux_arm64.tar.gz
+echo 'aa47fcf12b17facbb55c7d620ce2eb819e2bc4a2fd3f1b5a67c416532cb5f145  /tmp/grype_0.124.0_linux_arm64.tar.gz' | sha256sum -c -
+tar -xzf /tmp/grype_0.124.0_linux_arm64.tar.gz -C /tmp
+install -m 0755 /tmp/grype /usr/local/bin/grype
+rm -f /tmp/grype_0.124.0_linux_arm64.tar.gz /tmp/grype
+
+# Syft ARM64 release.
+curl -fL --retry 3 --retry-delay 2 \
+  https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_arm64.tar.gz \
+  -o /tmp/syft_1.58.0_linux_arm64.tar.gz
+echo '3d9c44f7ce58599d3bd81461dfec1db79d0df5590485376831b079896448b1e2  /tmp/syft_1.58.0_linux_arm64.tar.gz' | sha256sum -c -
+tar -xzf /tmp/syft_1.58.0_linux_arm64.tar.gz -C /tmp
+install -m 0755 /tmp/syft /usr/local/bin/syft
+rm -f /tmp/syft_1.58.0_linux_arm64.tar.gz /tmp/syft
+
+# OSV-Scanner ARM64 binary.
+curl -fL --retry 3 --retry-delay 2 \
+  https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_arm64 \
+  -o /usr/local/bin/osv-scanner
+echo '883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc  /usr/local/bin/osv-scanner' | sha256sum -c -
+chmod 0755 /usr/local/bin/osv-scanner
+
+# Skipfish Modernized v3.1.0 is a separately named, maintained ARM64 source build.
+curl -fL --retry 3 --retry-delay 2 \
+  https://gitlab.com/-/project/85852111/uploads/ffd1e592cf0934d61ad400c4df7d4da9/skipfish-modernized-3.1.0.tar.gz \
+  -o /tmp/skipfish-modernized-3.1.0.tar.gz
+echo '806820fdadcc698861ef77e695ea03bc1ed7e4387c6346bb9c5af727fff90dd6  /tmp/skipfish-modernized-3.1.0.tar.gz' | sha256sum -c -
+mkdir -p /tmp/skipfish-modernized-build
+tar -xzf /tmp/skipfish-modernized-3.1.0.tar.gz -C /tmp/skipfish-modernized-build
+cd /tmp/skipfish-modernized-build/skipfish-modernized-3.1.0
+make
+make test
+test -x ./skipfish-modernized
+install -m 0755 ./skipfish-modernized /usr/local/bin/skipfish-modernized
+cd /
+rm -rf /tmp/skipfish-modernized-build /tmp/skipfish-modernized-3.1.0.tar.gz
+
+# Verify every required local CLI and run non-invasive localhost/document smoke tests.
+cn-security-tools doctor
+cnai-tool-smoke-test
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/* /var/tmp/*
+CNAI_SECURITY_TOOLS_SETUP
 
 # Android SDK command-line tools, build-tools and platform for offline APK builds.
 # Google publishes Linux build-tools native binaries for x86-64 only; qemu-user

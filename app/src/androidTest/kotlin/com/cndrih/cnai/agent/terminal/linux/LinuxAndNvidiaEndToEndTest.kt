@@ -260,7 +260,7 @@ class LinuxAndNvidiaEndToEndTest {
         val result = runBlocking(Dispatchers.IO) {
             InstallerShellRunner.run(
                 command = "cnai-tool-smoke-test",
-                timeoutSeconds = 300,
+                timeoutSeconds = 480,
                 environment = TerminalEnvironment.UBUNTU,
                 linuxRootfsPath = rootfs.absolutePath,
             )
