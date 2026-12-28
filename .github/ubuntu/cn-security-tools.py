@@ -8,6 +8,17 @@ import shutil
 import sys
 from pathlib import Path
 
+OPTIONAL_LOCAL_COMMANDS = {"skipfish-modernized"}
+
+
+def tool_status(command: str, path: str | None) -> str:
+    if path:
+        return "ready"
+    if command in OPTIONAL_LOCAL_COMMANDS:
+        return "optional_upstream_unavailable"
+    return "missing_required_cli"
+
+
 LOCAL_TOOLS = [
     ("OWASP ZAP", "zap.sh"),
     ("Wapiti", "wapiti"),
@@ -55,8 +66,13 @@ def inventory() -> list[dict[str, str | None]]:
             note = "Installed CLI. Vulnerability databases/templates/feeds may need a separately approved update."
         items.append({
             "name": name, "command": command, "path": path,
-            "status": "ready" if path else "missing_required_cli",
-            "note": note if path else "Required ARM64 CLI was not found in PATH.",
+            "status": tool_status(command, path),
+            "note": (
+                note if path else
+                "Optional community source was blocked or unavailable; this scanner was not installed."
+                if command in OPTIONAL_LOCAL_COMMANDS else
+                "Required ARM64 CLI was not found in PATH."
+            ),
         })
 
     # These products are deliberately not treated as bundled local tools.

@@ -13,6 +13,10 @@ MAX_EXPANDED_BYTES = 8 * 1024 * 1024 * 1024
 
 # The embedded Ubuntu rootfs must carry the pinned ARM64 development toolchain,
 # document, database and multimedia processing dependencies.
+OPTIONAL_TOOL_PATHS = (
+    "usr/local/bin/skipfish-modernized",
+)
+
 REQUIRED_TOOL_PATHS = (
     "usr/local/bin/cn-security-tools",
     "usr/local/lib/cnai/cn-security-tools.py",
@@ -23,7 +27,6 @@ REQUIRED_TOOL_PATHS = (
     "usr/local/bin/grype",
     "usr/local/bin/syft",
     "usr/local/bin/osv-scanner",
-    "usr/local/bin/skipfish-modernized",
     "usr/local/bin/wpscan",
     "usr/bin/gobuster",
     "usr/bin/ffuf",
@@ -246,6 +249,9 @@ def main() -> int:
             raise ValueError(
                 "missing required toolchain or Office/database/media dependencies in Ubuntu rootfs: " + ", ".join(missing_build_paths)
             )
+        missing_optional_paths = [path for path in OPTIONAL_TOOL_PATHS if path not in available_paths]
+        if missing_optional_paths:
+            print("Optional upstream tools not present: " + ", ".join(missing_optional_paths))
         for path, target in hardlinks:
             if target not in available_paths:
                 raise ValueError(f"hardlink '{path}' references missing archive path '{target}'")

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Regression tests for optional versus required security-tool inventory status."""
+from __future__ import annotations
+
+import importlib.util
+import pathlib
+import unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SOURCE = ROOT / ".github" / "ubuntu" / "cn-security-tools.py"
+SPEC = importlib.util.spec_from_file_location("cn_security_tools", SOURCE)
+assert SPEC is not None and SPEC.loader is not None
+cn_security_tools = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(cn_security_tools)
+
+
+class SecurityToolInventoryTests(unittest.TestCase):
+    def test_optional_skipfish_missing_does_not_count_as_required_failure(self) -> None:
+        self.assertEqual(
+            "optional_upstream_unavailable",
+            cn_security_tools.tool_status("skipfish-modernized", None),
+        )
+
+    def test_installed_skipfish_is_reported_ready(self) -> None:
+        self.assertEqual(
+            "ready",
+            cn_security_tools.tool_status("skipfish-modernized", "/usr/local/bin/skipfish-modernized"),
+        )
+
+    def test_missing_required_cli_still_fails_doctor(self) -> None:
+        self.assertEqual("missing_required_cli", cn_security_tools.tool_status("nmap", None))
+
+    def test_inventory_keeps_skipfish_as_an_explicit_optional_entry(self) -> None:
+        with mock.patch.object(cn_security_tools, "locate", return_value=None):
+            items = cn_security_tools.inventory()
+        skipfish = next(item for item in items if item["command"] == "skipfish-modernized")
+        self.assertEqual("optional_upstream_unavailable", skipfish["status"])
+        self.assertIn("Optional community source", skipfish["note"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,14 +4,14 @@ The embedded Ubuntu 26.04 ARM64 rootfs contains the open-source local command-li
 
 - `cn-security-tools inventory` — show each tool's detected path and support state.
 - `cn-security-tools inventory --json` — machine-readable inventory for AI models.
-- `cn-security-tools doctor` — exit non-zero if any required packaged local CLI is absent.
+- `cn-security-tools doctor` — exit non-zero if any required packaged local CLI is absent; optional upstream tools are reported separately.
 - `cnai-tool-smoke-test` — version/help checks, package inventory checks, PDF export checks, and a loopback-only Nmap test.
 
 ## Packaged local CLI tools
 
-OWASP ZAP, Wapiti, Nikto, Nuclei, Skipfish Modernized, SQLMap, WPScan, Gobuster, ffuf, Nmap, Metasploit Framework, OpenVAS scanner/GVM, Trivy, Grype, Syft, OSV-Scanner, Lynis, OpenSCAP and TuxCare Radar.
+OWASP ZAP, Wapiti, Nikto, Nuclei, SQLMap, WPScan, Gobuster, ffuf, Nmap, Metasploit Framework, OpenVAS scanner/GVM, Trivy, Grype, Syft, OSV-Scanner, Lynis, OpenSCAP and TuxCare Radar. Skipfish Modernized v3.1.0 is an optional source-built tool: CNAI uses the maintainer's immutable release upload and verifies its SHA-256 when GitLab is reachable; if the upstream host blocks the build runner, the rootfs remains buildable and the inventory reports `optional_upstream_unavailable`.
 
-Skipfish Modernized is a separately maintained community modernization of the historical Skipfish code. It is installed as `skipfish-modernized`, not as the obsolete original `skipfish` executable. Arachni's upstream repository is archived and marks the scanner obsolete, so CNAI does not install it as a production-ready tool.
+Skipfish Modernized is a separately maintained community modernization of the historical Skipfish code. When its immutable upstream release is reachable, it is built and installed as `skipfish-modernized`, not as the obsolete original `skipfish` executable. GitLab availability is outside CNAI's control, so the tool is optional and never blocks the rootfs build; its inventory status clearly distinguishes it from required packaged CLIs. Arachni's upstream repository is archived and marks the scanner obsolete, so CNAI does not install it as a production-ready tool.
 
 ## Vendor / remote-only products
 

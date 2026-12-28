@@ -9,7 +9,7 @@ require_command() {
     printf 'TOOL_OK=%s PATH=%s\n' "$1" "$(command -v "$1")"
 }
 
-for tool in     soffice pdfinfo pdftotext pdftoppm qpdf gs cn-pdf-export     gimp inkscape krita audacity     sqlmap nikto wapiti lynis nuclei openvas     zap.sh skipfish-modernized wpscan gobuster ffuf nmap     msfconsole msfvenom trivy grype syft osv-scanner oscap tuxcare-radar     r2 rabin2 yara jadx apktool mdb-tables mdb-schema     php8.3 php8.4 composer node npm yarn apache2ctl mysqld mysql     ffmpeg ffprobe mediainfo sox 7z cn-security-tools; do
+for tool in     soffice pdfinfo pdftotext pdftoppm qpdf gs cn-pdf-export     gimp inkscape krita audacity     sqlmap nikto wapiti lynis nuclei openvas     zap.sh wpscan gobuster ffuf nmap     msfconsole msfvenom trivy grype syft osv-scanner oscap tuxcare-radar     r2 rabin2 yara jadx apktool mdb-tables mdb-schema     php8.3 php8.4 composer node npm yarn apache2ctl mysqld mysql     ffmpeg ffprobe mediainfo sox 7z cn-security-tools; do
     require_command "$tool"
 done
 
@@ -32,9 +32,13 @@ msfvenom --help >/tmp/cnai-msfvenom-help.txt 2>&1
 grep -qi 'payload' /tmp/cnai-msfvenom-help.txt
 rm -f /tmp/cnai-msfvenom-help.txt
 openvas -V
-skipfish-modernized --help >/tmp/cnai-skipfish-help.txt 2>&1
-grep -qi 'skipfish' /tmp/cnai-skipfish-help.txt
-rm -f /tmp/cnai-skipfish-help.txt
+if command -v skipfish-modernized >/dev/null 2>&1; then
+  skipfish-modernized --help >/tmp/cnai-skipfish-help.txt 2>&1
+  grep -qi 'skipfish' /tmp/cnai-skipfish-help.txt
+  rm -f /tmp/cnai-skipfish-help.txt
+else
+  echo 'OPTIONAL_TOOL_UNAVAILABLE=skipfish-modernized'
+fi
 trivy --version
 grype version
 syft version
@@ -81,6 +85,9 @@ expected = (
     "Qualys VMDR", "Rapid7 InsightVM", "Acunetix", "Invicti",
 )
 assert set(expected).issubset(by_name), set(expected) - set(by_name)
+assert by_name["Skipfish Modernized"]["status"] in (
+    "ready", "optional_upstream_unavailable"
+)
 assert by_name["Arachni"]["status"] == "obsolete_upstream_archived"
 assert by_name["Rapid7 InsightVM"]["status"] == "external_x86_64_platform_required"
 assert by_name["Burp Suite"]["status"] in (
