@@ -28,6 +28,9 @@ internal data class VerifiedArtifact(
 internal class VerifiedArtifactDownloader(
     private val httpClient: OkHttpClient = defaultHttpClient(),
     private val logger: AgentLogger = AndroidAgentLogger,
+    private val approvalRequester: suspend (source: String, environment: String, operation: String) -> Boolean = { source, environment, operation ->
+        DownloadApprovalCoordinator.requestApproval(source, environment, operation)
+    },
 ) {
     suspend fun download(
         artifact: VerifiedArtifact,
@@ -37,10 +40,10 @@ internal class VerifiedArtifactDownloader(
         target.parentFile?.mkdirs()
         if (verify(artifact, target)) return true
         val host = runCatching { Uri.parse(artifact.url).host }.getOrNull().orEmpty()
-        val approved = DownloadApprovalCoordinator.requestApproval(
-            source = "CNAI verified-artifact installer",
-            environment = "CNAI app storage / Linux installer",
-            operation = "Download ${artifact.id} v${artifact.version} (${artifact.sizeBytes} bytes) from ${host.ifBlank { "the configured artifact source" }}",
+        val approved = approvalRequester(
+            "CNAI verified-artifact installer",
+            "CNAI app storage / Linux installer",
+            "Download ${artifact.id} v${artifact.version} (${artifact.sizeBytes} bytes) from ${host.ifBlank { "the configured artifact source" }}",
         )
         if (!approved) {
             logger.warn("Verified artifact action=download id=${artifact.id} outcome=denied_by_user")

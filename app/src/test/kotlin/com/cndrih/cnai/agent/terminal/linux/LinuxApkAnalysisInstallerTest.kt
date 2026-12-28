@@ -118,7 +118,7 @@ class LinuxApkAnalysisInstallerTest {
         )
         val target = File(temporaryFolder.root, artifact.fileName)
 
-        assertTrue(VerifiedArtifactDownloader(client, NoopLogger).download(artifact, target))
+        assertTrue(VerifiedArtifactDownloader(client, NoopLogger) { _, _, _ -> true }.download(artifact, target))
         assertEquals(listOf("official.invalid", "fallback.invalid"), requestedHosts)
         assertEquals("abc", target.readText())
     }
@@ -144,10 +144,34 @@ class LinuxApkAnalysisInstallerTest {
         )
         val target = File(temporaryFolder.root, artifact.fileName)
 
-        assertTrue(VerifiedArtifactDownloader(client, NoopLogger).download(artifact, target))
+        assertTrue(VerifiedArtifactDownloader(client, NoopLogger) { _, _, _ -> true }.download(artifact, target))
         assertEquals(listOf("mirror.invalid"), requestedHosts)
     }
 
+    @Test
+    fun deniedApprovalStopsBeforeAnyNetworkRequest() = runBlocking {
+        var requests = 0
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                requests += 1
+                response(chain.request(), 200, "abc".encodeToByteArray())
+            }
+            .build()
+        val artifact = VerifiedArtifact(
+            id = "fixture",
+            version = "1",
+            fileName = "denied-fixture.bin",
+            url = "https://official.invalid/fixture.bin",
+            sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            sizeBytes = 3,
+        )
+        val target = File(temporaryFolder.root, artifact.fileName)
+        val downloader = VerifiedArtifactDownloader(client, NoopLogger) { _, _, _ -> false }
+
+        assertFalse(downloader.download(artifact, target))
+        assertEquals("Denied downloads must never issue an HTTP request", 0, requests)
+        assertFalse("Denied downloads must not leave a partial artifact", target.exists())
+    }
     private fun response(request: Request, code: Int, body: ByteArray): Response =
         Response.Builder()
             .request(request)
