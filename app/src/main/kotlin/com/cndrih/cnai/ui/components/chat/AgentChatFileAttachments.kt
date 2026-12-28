@@ -475,48 +475,11 @@ internal fun SentFileReferenceFlow(
 ) {
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         references.forEach { reference ->
-            Row(
-                modifier = Modifier
-                    .height(38.dp)
-                    .widthIn(max = 280.dp)
-                    .squircleSurface(
-                        color = MiuixTheme.colorScheme.surface,
-                        cornerRadius = 12.dp,
-                    )
-                    .squircleBorder(
-                        width = 0.5.dp,
-                        color = MiuixTheme.colorScheme.outline.copy(alpha = 0.45f),
-                        cornerRadius = 12.dp,
-                    )
-                    .padding(horizontal = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    painter = rememberSymbolPainter(
-                        if (reference.kind == AgentFileReferenceKind.Directory) {
-                            MiuixIcons.Symbol.Folder
-                        } else {
-                            MiuixIcons.Symbol.File
-                        },
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier.size(17.dp),
-                    tint = MiuixTheme.colorScheme.primary,
-                )
-                Text(
-                    text = reference.displayName +
-                        if (reference.kind == AgentFileReferenceKind.Directory) "/" else "",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            ChatFileAttachmentPreview(reference = reference)
         }
     }
 }

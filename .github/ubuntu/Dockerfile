@@ -14,22 +14,29 @@ ENV ANDROID_PLATFORM=android-37.2
 ENV REPO_OS_OVERRIDE=linux
 ENV PATH=/usr/local/bin:/opt/kotlin-compiler-2.4.21/kotlinc/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/build-tools/37.0.0:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
 
+COPY cn-pdf-export.py /usr/local/lib/cnai/cn-pdf-export.py
+COPY cnai-tool-smoke-test /usr/local/bin/cnai-tool-smoke-test
+RUN chmod 0755 /usr/local/lib/cnai/cn-pdf-export.py /usr/local/bin/cnai-tool-smoke-test \
+    && ln -sfn /usr/local/lib/cnai/cn-pdf-export.py /usr/local/bin/cn-pdf-export
+
 RUN test "$(dpkg --print-architecture)" = "arm64" \
     && . /etc/os-release && test "$VERSION_ID" = "26.04" \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
        7zip adb apt-file apktool bash bash-completion binutils brotli build-essential bzip2 ca-certificates \
        cifs-utils clang cmake coreutils cpio curl dbus dbus-x11 diffutils dnsutils dos2unix \
-       fd-find ffmpeg file findutils flac fonts-dejavu-core gawk ghostscript git git-lfs grep gzip htop \
-       iperf3 iproute2 iputils-ping jq lame less lftp libc6-amd64-cross libgcc-s1-amd64-cross \
-       libreoffice-base libreoffice-calc libreoffice-impress libreoffice-java-common libreoffice-writer \
-       locales lsof lz4 mdbtools mediainfo moreutils mtr-tiny nano net-tools netcat-openbsd nfs-common nmap \
+       audacity fd-find ffmpeg file findutils flac fonts-dejavu-core gawk gimp ghostscript git git-lfs grep gzip htop \
+       iperf3 iproute2 iputils-ping inkscape imagemagick jq krita lame less lftp libc6-amd64-cross libgcc-s1-amd64-cross \
+       libreoffice-base libreoffice-calc libreoffice-draw libreoffice-impress libreoffice-java-common libreoffice-writer \
+       locales lsof lynis lz4 mdbtools mediainfo moreutils mtr-tiny nano net-tools netcat-openbsd nfs-common nikto nmap \
        ninja-build novnc openjdk-21-jdk-headless openssh-client opus-tools patch pigz pkg-config \
-       poppler-utils procps psmisc python3 python3-docx python3-odf python3-openpyxl python3-pandas \
-       python3-pip python3-venv python3-xlrd python3-xlwt qemu-user qpdf rename \
-       nodejs npm ripgrep rsync sed smbclient socat sox sqlite3 strace sudo tar tcpdump telnet \
+       openvas-scanner gvm poppler-utils procps psmisc python3 python3-docx python3-fpdf python3-odf \
+       python3-openpyxl python3-pandas python3-pefile python3-pip python3-venv \
+       ruby ruby-dev libcurl4-openssl-dev libxml2-dev libxslt1-dev \
+       python3-xlrd python3-xlwt qemu-user qpdf radare2 rename \
+       nodejs npm ripgrep rsync sed smbclient socat sox sqlmap sqlite3 strace sudo tar tcpdump telnet \
        tigervnc-standalone-server tnftp traceroute tree unzip util-linux vim-tiny vorbis-tools websockify \
-       wget whois xfce4 xfce4-terminal xfonts-base x11-xserver-utils xmlstarlet xxd xz-utils \
+       wapiti wget whois xfce4 xfce4-terminal xfonts-base x11-xserver-utils xmlstarlet xxd xz-utils yara \
        yq zip zstd \
     && mkdir -p /etc/apt/apt.conf.d /etc/apt/keyrings /usr/local/bin /root/.vnc /workspace /opt \
     && curl -fsSL --retry 3 --retry-delay 2 https://cli.github.com/packages/githubcli-archive-keyring.gpg \
@@ -62,6 +69,11 @@ RUN test "$(dpkg --print-architecture)" = "arm64" \
     && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinc-js /usr/local/bin/kotlinc-js \
     && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlin-dce-js /usr/local/bin/kotlin-dce-js \
     && ln -sfn /opt/kotlin-compiler-2.4.21/kotlinc/bin/kotlinp /usr/local/bin/kotlinp \
+    && curl -fL --retry 3 --retry-delay 2 https://github.com/projectdiscovery/nuclei/releases/download/v3.11.1/nuclei_3.11.1_linux_arm64.zip -o /tmp/nuclei_3.11.1_linux_arm64.zip \
+    && echo '8044e3d9768ba0a744b2872c1a87e813006f013da97ca9f50f7661a4203bec07  /tmp/nuclei_3.11.1_linux_arm64.zip' | sha256sum -c - \
+    && unzip -q /tmp/nuclei_3.11.1_linux_arm64.zip -d /tmp/cnai-nuclei \
+    && install -m 0755 /tmp/cnai-nuclei/nuclei /usr/local/bin/nuclei \
+    && rm -rf /tmp/nuclei_3.11.1_linux_arm64.zip /tmp/cnai-nuclei \
     && rm -f /tmp/kotlin-compiler-2.4.21.zip \
     && printf '#!/bin/sh\nunset SESSION_MANAGER\nunset DBUS_SESSION_BUS_ADDRESS\nexec dbus-launch --exit-with-session startxfce4 >>/root/.vnc/xfce.log 2>&1\n' \
        > /root/.vnc/xstartup \
@@ -202,6 +214,7 @@ fi
 test "$(mysql --no-defaults --socket="$MYSQL_SMOKE_DIR/mysql.sock" -uroot -Nse 'SELECT 1')" = "1"
 cleanup_mysql_smoke
 trap - EXIT
+cnai-tool-smoke-test
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/* /var/tmp/*
 CNAI_WEB_DEV_SETUP

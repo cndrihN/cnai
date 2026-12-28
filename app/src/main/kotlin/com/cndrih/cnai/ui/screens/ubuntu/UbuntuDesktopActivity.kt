@@ -156,22 +156,40 @@ class UbuntuDesktopActivity : ComponentActivity() {
                 if (view !== desktopView || isFinishing || isDestroyed) return
                 view.evaluateJavascript(
                     """(function(){
-                        var canvases=Array.prototype.map.call(document.querySelectorAll('canvas'),function(x){
-                            return {id:x.id,width:x.width,height:x.height};
-                        });
-                        var active=canvases.find(function(x){return x.width>20 && x.height>20;});
-                        var r=window.UI && window.UI.rfb;
-                        var s=document.getElementById('noVNC_status');
+                        var canvasElements=Array.prototype.slice.call(document.querySelectorAll('canvas'));
+                        var canvas=canvasElements.find(function(x){return x.width>20 && x.height>20;});
+                        var canvases=canvasElements.map(function(x){return {id:x.id,width:x.width,height:x.height};});
+                        var active=canvas?{id:canvas.id,width:canvas.width,height:canvas.height}:null;
+                        var connected=document.documentElement.classList.contains('noVNC_connected');
+                        var pixelCount=0, pixelError=null;
+                        if(canvas){
+                            try {
+                                var ctx=canvas.getContext('2d');
+                                if(ctx){
+                                    var sample=ctx.getImageData(0,0,canvas.width,canvas.height);
+                                    var data=sample.data;
+                                    var step=Math.max(1,Math.floor(Math.sqrt((canvas.width*canvas.height)/900)));
+                                    for(var y=0;y<canvas.height;y+=step){
+                                        for(var x=0;x<canvas.width;x+=step){
+                                            var offset=(y*canvas.width+x)*4;
+                                            if(data[offset]>24 || data[offset+1]>24 || data[offset+2]>24) pixelCount++;
+                                        }
+                                    }
+                                }
+                            } catch(e) { pixelError=String(e); }
+                        }
+                        var framebufferReady=!!active && pixelCount>=8;
                         return {
-                            ready:!!active,
+                            ready:connected && framebufferReady,
+                            connected:connected,
                             canvasExists:!!active,
                             canvasId:active?active.id:null,
                             canvasWidth:active?active.width:0,
                             canvasHeight:active?active.height:0,
-                            canvases:canvases,
-                            rfbState:r?r._rfb_connection_state:null,
-                            rfbInitState:r?r._rfb_init_state:null,
-                            status:s?s.innerText:null
+                            nonBackgroundPixels:pixelCount,
+                            pixelError:pixelError,
+                            noVncConnectedClass:document.documentElement.classList.contains('noVNC_connected'),
+                            status:(document.getElementById('noVNC_status')||{}).innerText||null
                         };
                     })()""".trimIndent(),
                 ) { result ->

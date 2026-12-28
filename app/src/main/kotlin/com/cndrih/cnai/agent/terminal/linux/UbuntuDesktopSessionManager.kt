@@ -303,7 +303,7 @@ internal fun ubuntuDesktopLaunchCommand(): String = """
 
     chmod 0700 /root/.vnc
     chmod 1777 /tmp /tmp/.X11-unix
-    for required in tigervncserver websockify python3 pgrep startxfce4 dbus-launch; do
+    for required in tigervncserver websockify python3 pgrep startxfce4 dbus-launch xset; do
       command -v "¤required" >/dev/null 2>&1 || {
         echo "Missing required desktop command: ¤required"
         exit 69
@@ -326,7 +326,10 @@ internal fun ubuntuDesktopLaunchCommand(): String = """
       if [ "¤vnc_ready" -ne 1 ] && python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(.3); sys.exit(0 if s.connect_ex(("127.0.0.1",5901)) == 0 else 1)'; then
         vnc_ready=1
       fi
-      if [ "¤vnc_ready" -eq 1 ] && pgrep -x xfce4-session >/dev/null 2>&1; then
+      if [ "¤vnc_ready" -eq 1 ] && \
+          pgrep -x xfce4-session >/dev/null 2>&1 && \
+          pgrep -x xfce4-panel >/dev/null 2>&1 && \
+          DISPLAY=:1 xset -q >/dev/null 2>&1; then
         ready=1
         break
       fi
@@ -344,6 +347,6 @@ internal fun ubuntuDesktopLaunchCommand(): String = """
       done
       exit 71
     fi
-    echo "XFCE desktop ready on VNC display :1."
+    echo "XFCE session, panel, X server, and VNC display are ready on :1."
     exec websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5901
 """.trimIndent().replace('¤', '$')

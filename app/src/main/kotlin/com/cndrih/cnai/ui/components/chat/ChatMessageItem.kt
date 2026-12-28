@@ -877,6 +877,14 @@ private fun AgentMessageBlock(
             }
         }
 
+        AssistantLocalFilePreviews(
+            content = message.content,
+            visible = !message.isStreaming && revealComplete,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp),
+        )
+
         AnimatedVisibility(
             visible = !message.isStreaming &&
                 message.sources.isNotEmpty() &&

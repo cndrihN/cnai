@@ -127,6 +127,7 @@ class LinuxAndNvidiaEndToEndTest {
         Log.i(TAG, "UBUNTU_E2E_STAGE=SHELL_CHECK_END")
         Log.i(TAG, "UBUNTU_E2E_STAGE=WEB_DEV_TOOLCHAIN_BEGIN")
         assertUbuntuWebDevToolchain(rootfs)
+        assertUbuntuDocumentMediaSecurityTools(rootfs)
         assertUbuntuExplicitTerminalEnvironmentRouting(rootfs)
         Log.i(TAG, "UBUNTU_E2E_STAGE=WEB_DEV_TOOLCHAIN_END")
 
@@ -185,7 +186,7 @@ class LinuxAndNvidiaEndToEndTest {
                     " backend=" + desktopDiagnostics,
             )
             assertTrue(
-                "noVNC HTML loaded, but the remote desktop canvas never became ready. " +
+                "noVNC HTML loaded, but a connected non-empty Ubuntu desktop framebuffer never arrived. " +
                     "WebView=" + activity.desktopCanvasDiagnostic + "; backend=" + desktopDiagnostics,
                 activity.desktopCanvasReady,
             )
@@ -253,6 +254,27 @@ class LinuxAndNvidiaEndToEndTest {
         )
         assertTrue(result.output.contains("CNAI_UBUNTU_WEB_DEV_TOOLCHAIN_OK"))
         Log.i(TAG, "Ubuntu web-development toolchain smoke passed: " + result.output.takeLast(5000))
+    }
+
+    private fun assertUbuntuDocumentMediaSecurityTools(rootfs: File) {
+        val result = runBlocking(Dispatchers.IO) {
+            InstallerShellRunner.run(
+                command = "cnai-tool-smoke-test",
+                timeoutSeconds = 300,
+                environment = TerminalEnvironment.UBUNTU,
+                linuxRootfsPath = rootfs.absolutePath,
+            )
+        }
+        assertEquals(
+            "Ubuntu document/media/security/RE tools failed: exit=" + result.exitCode + " output=" + result.output,
+            0,
+            result.exitCode,
+        )
+        assertTrue(
+            "Ubuntu PDF and security tool smoke did not complete: " + result.output,
+            result.output.contains("CNAI_UBUNTU_DOCUMENT_MEDIA_SECURITY_TOOLS_OK"),
+        )
+        Log.i(TAG, "Ubuntu document/media/security tool smoke passed: " + result.output.takeLast(6000))
     }
 
     private fun assertUbuntuExplicitTerminalEnvironmentRouting(rootfs: File) {
