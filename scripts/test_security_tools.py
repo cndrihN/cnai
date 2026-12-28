@@ -9,10 +9,30 @@ from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / ".github" / "ubuntu" / "cn-security-tools.py"
+VALIDATOR_SOURCE = ROOT / "scripts" / "validate-ubuntu-rootfs.py"
+VALIDATOR_SPEC = importlib.util.spec_from_file_location("validate_ubuntu_rootfs", VALIDATOR_SOURCE)
+assert VALIDATOR_SPEC is not None and VALIDATOR_SPEC.loader is not None
+validate_ubuntu_rootfs = importlib.util.module_from_spec(VALIDATOR_SPEC)
+VALIDATOR_SPEC.loader.exec_module(validate_ubuntu_rootfs)
+
 SPEC = importlib.util.spec_from_file_location("cn_security_tools", SOURCE)
 assert SPEC is not None and SPEC.loader is not None
 cn_security_tools = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(cn_security_tools)
+
+
+class UbuntuRootfsValidatorPathTests(unittest.TestCase):
+    def test_lynis_in_usr_sbin_is_accepted(self) -> None:
+        missing = validate_ubuntu_rootfs.missing_required_tool_paths({"usr/sbin/lynis"})
+        self.assertNotIn("usr/sbin/lynis or usr/bin/lynis", missing)
+
+    def test_lynis_usr_bin_compatibility_path_is_accepted(self) -> None:
+        missing = validate_ubuntu_rootfs.missing_required_tool_paths({"usr/bin/lynis"})
+        self.assertNotIn("usr/sbin/lynis or usr/bin/lynis", missing)
+
+    def test_missing_lynis_reports_both_supported_paths(self) -> None:
+        missing = validate_ubuntu_rootfs.missing_required_tool_paths(set())
+        self.assertIn("usr/sbin/lynis or usr/bin/lynis", missing)
 
 
 class SecurityToolInventoryTests(unittest.TestCase):

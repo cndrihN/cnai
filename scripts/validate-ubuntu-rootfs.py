@@ -11,10 +11,29 @@ import tarfile
 MAX_ENTRIES = 200_000
 MAX_EXPANDED_BYTES = 8 * 1024 * 1024 * 1024
 
+
+def missing_required_tool_paths(available_paths: set[str]) -> list[str]:
+    """Return missing required archive paths, allowing known package path aliases."""
+    missing = [
+        path for path in REQUIRED_TOOL_PATHS
+        if path not in available_paths
+    ]
+    for aliases in REQUIRED_TOOL_PATH_ALIASES:
+        if not any(path in available_paths for path in aliases):
+            missing.append(" or ".join(aliases))
+    return missing
+
+
 # The embedded Ubuntu rootfs must carry the pinned ARM64 development toolchain,
 # document, database and multimedia processing dependencies.
 OPTIONAL_TOOL_PATHS = (
     "usr/local/bin/skipfish-modernized",
+)
+
+# Debian/Ubuntu packages place Lynis in /usr/sbin. Some distributions expose
+# a compatibility path in /usr/bin, so accept either real archive entry.
+REQUIRED_TOOL_PATH_ALIASES = (
+    ("usr/sbin/lynis", "usr/bin/lynis"),
 )
 
 REQUIRED_TOOL_PATHS = (
@@ -44,7 +63,6 @@ REQUIRED_TOOL_PATHS = (
     "usr/bin/sqlmap",
     "usr/bin/nikto",
     "usr/bin/wapiti",
-    "usr/bin/lynis",
     "usr/sbin/openvas",
     "usr/bin/r2",
     "usr/bin/rabin2",
@@ -244,7 +262,7 @@ def main() -> int:
             )
 
         available_paths = set(records)
-        missing_build_paths = [path for path in REQUIRED_TOOL_PATHS if path not in available_paths]
+        missing_build_paths = missing_required_tool_paths(available_paths)
         if missing_build_paths:
             raise ValueError(
                 "missing required toolchain or Office/database/media dependencies in Ubuntu rootfs: " + ", ".join(missing_build_paths)
