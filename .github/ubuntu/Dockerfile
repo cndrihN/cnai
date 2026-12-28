@@ -302,20 +302,21 @@ curl -fL --retry 3 --retry-delay 2 \
 echo '883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc  /usr/local/bin/osv-scanner' | sha256sum -c -
 chmod 0755 /usr/local/bin/osv-scanner
 
-# Skipfish Modernized v3.1.0 is a separately named, maintained ARM64 source build.
+# Skipfish Modernized v3.1.0 is built from its immutable versioned GitLab tag archive.
+# Do not use the old GitLab project-upload attachment URL: that asset returns HTTP 404.
 curl -fL --retry 3 --retry-delay 2 \
-  https://gitlab.com/-/project/85852111/uploads/ffd1e592cf0934d61ad400c4df7d4da9/skipfish-modernized-3.1.0.tar.gz \
-  -o /tmp/skipfish-modernized-3.1.0.tar.gz
-echo '806820fdadcc698861ef77e695ea03bc1ed7e4387c6346bb9c5af727fff90dd6  /tmp/skipfish-modernized-3.1.0.tar.gz' | sha256sum -c -
+  https://gitlab.com/fusiontechstrategies/skipfish-modernized/-/archive/v3.1.0/skipfish-modernized-v3.1.0.tar.gz \
+  -o /tmp/skipfish-modernized-v3.1.0.tar.gz
 mkdir -p /tmp/skipfish-modernized-build
-tar -xzf /tmp/skipfish-modernized-3.1.0.tar.gz -C /tmp/skipfish-modernized-build
-cd /tmp/skipfish-modernized-build/skipfish-modernized-3.1.0
+tar -xzf /tmp/skipfish-modernized-v3.1.0.tar.gz \
+  -C /tmp/skipfish-modernized-build --strip-components=1
+cd /tmp/skipfish-modernized-build
 make
 make test
 test -x ./skipfish-modernized
 install -m 0755 ./skipfish-modernized /usr/local/bin/skipfish-modernized
 cd /
-rm -rf /tmp/skipfish-modernized-build /tmp/skipfish-modernized-3.1.0.tar.gz
+rm -rf /tmp/skipfish-modernized-build /tmp/skipfish-modernized-v3.1.0.tar.gz
 
 # Verify every required local CLI and run non-invasive localhost/document smoke tests.
 cn-security-tools doctor
