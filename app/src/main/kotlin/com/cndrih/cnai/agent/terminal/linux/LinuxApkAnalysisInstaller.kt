@@ -2,6 +2,7 @@ package com.cndrih.cnai.agent.terminal.linux
 
 import android.content.Context
 import com.cndrih.cnai.core.AndroidAgentLogger
+import com.cndrih.cnai.agent.terminal.linux.DownloadApprovalCoordinator
 import com.cndrih.cnai.core.CnNamingCompatibility
 import com.cndrih.cnai.core.safeLogType
 import java.io.File
@@ -133,6 +134,14 @@ internal class LinuxApkAnalysisInstaller(
 
         coroutineContext.ensureActive()
         onProgress(ApkAnalysisInstallProgress(ApkAnalysisInstallStage.INSTALLING_JAVA))
+        if (!DownloadApprovalCoordinator.requestApproval(
+                source = "APK analysis tool installer",
+                environment = distribution.wireName,
+                operation = linuxApkJavaInstallCommand(distribution),
+            )
+        ) {
+            return@withContext ApkAnalysisInstallResult.Failed(ApkAnalysisInstallStage.INSTALLING_JAVA)
+        }
         if (!installJava(rootfs)) {
             return@withContext ApkAnalysisInstallResult.Failed(ApkAnalysisInstallStage.INSTALLING_JAVA)
         }

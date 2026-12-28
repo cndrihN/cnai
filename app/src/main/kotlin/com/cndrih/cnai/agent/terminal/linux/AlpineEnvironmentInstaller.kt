@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import com.cndrih.cnai.R
 import com.cndrih.cnai.core.AndroidAgentLogger
+import com.cndrih.cnai.agent.terminal.linux.DownloadApprovalCoordinator
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -163,6 +164,18 @@ internal class AlpineEnvironmentInstaller(
         }
         if (AlpineEnvironmentPaths.commonToolsReady(rootfs.absolutePath)) {
             return@withContext AlpineInstallResult.AlreadyReady
+        }
+        if (!DownloadApprovalCoordinator.requestApproval(
+                source = "Alpine environment installer",
+                environment = "Alpine ARM64",
+                operation = "Install the Alpine common development package profile using APK",
+            )
+        ) {
+            return@withContext AlpineInstallResult.Failed(
+                AlpineInstallStage.INSTALLING_TOOLS,
+                code = "DOWNLOAD_APPROVAL_DENIED",
+                message = "The user denied the Alpine package installation.",
+            )
         }
         onProgress(AlpineInstallProgress(AlpineInstallStage.CHECKING))
         preflightFailure(rootfs)?.let { return@withContext it }

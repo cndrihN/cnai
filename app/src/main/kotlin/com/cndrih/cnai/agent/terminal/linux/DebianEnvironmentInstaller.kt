@@ -151,6 +151,18 @@ internal class DebianEnvironmentInstaller(
         var rootfs = rootfsDir()
         if (!baseRootfsReady(rootfs)) return@withContext DebianInstallResult.BaseNotInstalled
         if (commonToolsReady(rootfs)) return@withContext DebianInstallResult.AlreadyReady
+        if (!DownloadApprovalCoordinator.requestApproval(
+                source = "Debian environment installer",
+                environment = "Debian ARM64",
+                operation = "Install the Debian common development package profile using APT",
+            )
+        ) {
+            return@withContext DebianInstallResult.Failed(
+                DebianInstallStage.INSTALLING_TOOLS,
+                code = "DOWNLOAD_APPROVAL_DENIED",
+                message = "The user denied the Debian package installation.",
+            )
+        }
         onProgress(DebianInstallProgress(DebianInstallStage.CHECKING))
         preflightFailure(rootfs)?.let { return@withContext it }
         rootfs = rootfsDir()

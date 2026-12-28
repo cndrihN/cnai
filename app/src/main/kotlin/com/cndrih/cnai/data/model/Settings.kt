@@ -24,5 +24,7 @@ data class Settings(
     val selectedModelId: String? = null,
     val memoryEnabled: Boolean = true,
     val startupConversationMode: StartupConversationMode = StartupConversationMode.NEW_CONVERSATION,
+    /** Require a user approval dialog before CNAI downloads or installs anything. */
+    val requireDownloadApproval: Boolean = true,
     val appearance: AppearanceSettings = AppearanceSettings(),
 )

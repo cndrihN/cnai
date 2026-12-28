@@ -3,6 +3,7 @@ package com.cndrih.cnai.agent.terminal.linux
 import com.cndrih.cnai.core.AndroidAgentLogger
 import com.cndrih.cnai.core.AgentLogger
 import com.cndrih.cnai.core.safeLogType
+import android.net.Uri
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -35,6 +36,16 @@ internal class VerifiedArtifactDownloader(
     ): Boolean {
         target.parentFile?.mkdirs()
         if (verify(artifact, target)) return true
+        val host = runCatching { Uri.parse(artifact.url).host }.getOrNull().orEmpty()
+        val approved = DownloadApprovalCoordinator.requestApproval(
+            source = "CNAI verified-artifact installer",
+            environment = "CNAI app storage / Linux installer",
+            operation = "Download ${artifact.id} v${artifact.version} (${artifact.sizeBytes} bytes) from ${host.ifBlank { "the configured artifact source" }}",
+        )
+        if (!approved) {
+            logger.warn("Verified artifact action=download id=${artifact.id} outcome=denied_by_user")
+            return false
+        }
         val candidates = (artifact.preferredUrls + artifact.url + artifact.fallbackUrls).distinct()
         for ((attempt, url) in candidates.withIndex()) {
             target.delete()

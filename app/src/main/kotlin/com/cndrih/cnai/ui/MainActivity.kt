@@ -27,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.cndrih.cnai.agent.mcp.server.CnMcpServerHost
 import com.cndrih.cnai.agent.runtime.AgentRuntimeService
+import com.cndrih.cnai.agent.terminal.linux.DownloadApprovalCoordinator
 import com.cndrih.cnai.agent.voice.CnAssistantOverlayService
 import com.cndrih.cnai.core.AndroidAgentLogger
 import com.cndrih.cnai.data.repository.AppearanceSettingsRepository
@@ -35,6 +36,9 @@ import com.cndrih.cnai.ui.app.AgentAppTheme
 import com.cndrih.cnai.ui.app.PredictiveBackController
 import com.cndrih.cnai.ui.app.StartupSplashAnimation
 import com.cndrih.cnai.ui.app.installStartupSplash
+import com.cndrih.cnai.ui.components.DialogActions
+import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import com.cndrih.cnai.ui.screens.mcp.McpHostTouchGuard
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -68,6 +72,8 @@ class MainActivity : ComponentActivity() {
                 var showStartupSplash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
                 val appearance by AppearanceSettingsRepository.settingsFlow()
                     .collectAsStateWithLifecycle(initialValue = initialAppearance)
+                val pendingDownloadApproval by DownloadApprovalCoordinator.pending
+                    .collectAsStateWithLifecycle(initialValue = null)
 
                 LaunchedEffect(appearance.predictiveBackEnabled) {
                     val enabled = appearance.predictiveBackEnabled
@@ -137,6 +143,28 @@ class MainActivity : ComponentActivity() {
                             StartupSplashAnimation(
                                 onFinished = { showStartupSplash = false },
                             )
+                        }
+                        pendingDownloadApproval?.let { request ->
+                            GlassDialog(
+                                show = true,
+                                backdrop = currentGlassOverlayBackdrop(),
+                                title = "Approve download or installation?",
+                                summary = request.summary,
+                                onDismissRequest = {
+                                    DownloadApprovalCoordinator.respond(request.id, approved = false)
+                                },
+                            ) {
+                                DialogActions(
+                                    cancelText = "Disapprove",
+                                    confirmText = "Approve & continue",
+                                    onCancel = {
+                                        DownloadApprovalCoordinator.respond(request.id, approved = false)
+                                    },
+                                    onConfirm = {
+                                        DownloadApprovalCoordinator.respond(request.id, approved = true)
+                                    },
+                                )
+                            }
                         }
                     }
                 }

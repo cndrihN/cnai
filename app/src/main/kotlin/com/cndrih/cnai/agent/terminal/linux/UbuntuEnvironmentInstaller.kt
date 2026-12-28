@@ -95,6 +95,15 @@ internal class UbuntuEnvironmentInstaller(
     ): Boolean = installMutex.withLockIo {
         installationError = null
         if (status().baseReady) return@withLockIo true
+        val approved = DownloadApprovalCoordinator.requestApproval(
+            source = "Ubuntu environment installer",
+            environment = "Ubuntu 26.04.1 ARM64",
+            operation = "Install the embedded Ubuntu desktop by extracting the bundled rootfs into CNAI private storage (no OS download).",
+        )
+        if (!approved) {
+            installationError = "Ubuntu installation was cancelled in the approval dialog."
+            return@withLockIo false
+        }
         if (!supportsArm64Rootfs(Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT)) {
             installationError = "Ubuntu 26.04.1 requires ARM64 execution support. Android 15/API 35 x86_64 emulators with ARM64 ABI translation are supported."
             return@withLockIo false

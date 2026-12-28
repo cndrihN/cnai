@@ -316,15 +316,8 @@ internal class AgentRuntimeRunExecutor(
                 terminalExecutionContextOverride = requireNotNull(effectiveTerminalContext),
                 downloadExecutionGate = { toolName, toolArgs ->
                     LinuxDownloadConsentGate(
-                        context = appContext,
-                        conversationScope = conversationId ?: request.effectiveModelSessionId,
                         defaultLinuxEnvironment = effectiveTerminalContext.linuxEnvironment.wireName,
-                    ).evaluate(
-                        toolName = toolName,
-                        args = toolArgs,
-                        currentUserMessage = request.prompt,
-                        currentRunId = request.runId,
-                    )
+                    ).evaluate(toolName = toolName, args = toolArgs)
                 },
             )
 

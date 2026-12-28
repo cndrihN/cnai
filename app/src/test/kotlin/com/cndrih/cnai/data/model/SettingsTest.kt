@@ -11,6 +11,12 @@ class SettingsTest {
     }
 
     @Test
+    fun downloadApprovalIsEnabledByDefaultAndCanBeDisabled() {
+        assertTrue(Settings().requireDownloadApproval)
+        assertEquals(false, Settings(requireDownloadApproval = false).requireDownloadApproval)
+    }
+
+    @Test
     fun appearanceUsesBackwardCompatibleDefaults() {
         assertEquals(AppearanceSettings(), Settings().appearance)
     }

@@ -33,6 +33,8 @@ import com.cndrih.cnai.agent.voice.AssistantRoleHelper
 import com.cndrih.cnai.config.PowerAssistantTarget
 import com.cndrih.cnai.config.Prefs
 import com.cndrih.cnai.data.model.ReasoningEffort
+import com.cndrih.cnai.data.model.Settings as AgentSettings
+import com.cndrih.cnai.data.datastore.SettingsDataStore
 import com.cndrih.cnai.data.model.StartupConversationMode
 import com.cndrih.cnai.data.model.enabledModel
 import com.cndrih.cnai.data.provider.BuiltinProviders
@@ -110,6 +112,9 @@ private fun SettingsPageContent(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val enhancementHistory = remember(context.applicationContext) { EnhancementSettingsHistory(context) }
+    val agentSettings by SettingsDataStore.settingsFlow().collectAsStateWithLifecycle(
+        initialValue = SettingsDataStore.cachedSettingsOrNull() ?: AgentSettings(),
+    )
     var hasConnectedFramework by remember { mutableStateOf(enhancementHistory.hasConnected) }
 
     // 无障碍状态走异步查询，避免首帧进入设置页时在主线程触发同步 Binder IPC。
@@ -544,6 +549,26 @@ private fun SettingsPageContent(
                     summary = stringResource(R.string.settings_virtual_display_summary),
                     key = Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED,
                     history = enhancementHistory,
+                )
+                SwitchPreference(
+                    title = "Require approval for downloads and installs",
+                    summary = "Ask before network downloads, package-manager operations, dependency installs and tool downloads. Turn off to allow these operations automatically.",
+                    checked = agentSettings.requireDownloadApproval,
+                    onCheckedChange = { required ->
+                        coroutineScope.launch {
+                            runCatching {
+                                SettingsDataStore.updateSettings { current ->
+                                    current.copy(requireDownloadApproval = required)
+                                }
+                            }.onFailure {
+                                Toast.makeText(
+                                    context.applicationContext,
+                                    context.getString(R.string.settings_write_failed),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.ui_linux_tool_environment_314d22),

@@ -8,6 +8,8 @@ import com.cndrih.cnai.agent.terminal.DetachedTaskStatus
 import com.cndrih.cnai.agent.terminal.DetachedTaskSupervisor
 import com.cndrih.cnai.agent.terminal.linux.LinuxEnvironmentPaths
 import com.cndrih.cnai.agent.terminal.linux.SharedFolderMounts
+import com.cndrih.cnai.agent.terminal.linux.DownloadApprovalCoordinator
+import com.cndrih.cnai.agent.terminal.linux.LinuxDownloadConsentGate
 import com.cndrih.cnai.agent.terminal.TerminalEnvironment
 import com.cndrih.cnai.agent.terminal.TerminalRuntime
 import com.cndrih.cnai.agent.terminal.UserTerminalController
@@ -279,6 +281,17 @@ internal class UserTerminalStore(
         val environment = state.environment
         scope.launch {
             val sessionId = ensureSession(state, environment) ?: return@launch
+            if (LinuxDownloadConsentGate.requiresDownload(command)) {
+                val approved = DownloadApprovalCoordinator.requestApproval(
+                    source = "Manual terminal",
+                    environment = environment.wireName,
+                    operation = command,
+                )
+                if (!approved) {
+                    appendSystemBlock(sessionId, "Download or installation cancelled. No command was executed.")
+                    return@launch
+                }
+            }
             val cwdAtStart = _uiState.value.sessions.find { it.id == sessionId }?.cwd.orEmpty()
             val id = ++blockId
             appendBlock(

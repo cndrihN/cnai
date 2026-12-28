@@ -30,6 +30,7 @@ import com.cndrih.cnai.agent.terminal.TerminalEnvironment
 import com.cndrih.cnai.agent.terminal.terminalEnvironment
 import com.cndrih.cnai.agent.tool.AgentToolCapabilities
 import com.cndrih.cnai.data.model.Model
+import com.cndrih.cnai.data.datastore.SettingsDataStore
 import com.cndrih.cnai.data.model.ModelSource
 import com.cndrih.cnai.data.model.ModelReasoningCapabilities
 import com.cndrih.cnai.data.model.ReasoningEffort
@@ -1408,11 +1409,16 @@ class LinuxAndNvidiaEndToEndTest {
         private const val PROBE_CONCURRENCY = 4
 
         private lateinit var context: Context
+        private var previousDownloadApprovalRequired: Boolean = true
 
         @JvmStatic
         @BeforeClass
         fun prepareAppAndLinuxStorage() {
             context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+            runBlocking(Dispatchers.IO) {
+                previousDownloadApprovalRequired = SettingsDataStore.settings().requireDownloadApproval
+                SettingsDataStore.updateSettings { it.copy(requireDownloadApproval = false) }
+            }
             UbuntuDesktopSessionManager.stop()
             UbuntuEnvironmentPaths.rootfsDir(context).deleteRecursively()
             LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.DEBIAN, LinuxExecutionBackend.PROOT)
@@ -1431,6 +1437,11 @@ class LinuxAndNvidiaEndToEndTest {
         @JvmStatic
         @AfterClass
         fun cleanLinuxStorage() {
+            cleanup("Restore download approval setting") {
+                runBlocking(Dispatchers.IO) {
+                    SettingsDataStore.updateSettings { it.copy(requireDownloadApproval = previousDownloadApprovalRequired) }
+                }
+            }
             cleanup("Stop Ubuntu desktop") { UbuntuDesktopSessionManager.stop() }
             cleanup("Remove Ubuntu rootfs") { UbuntuEnvironmentPaths.rootfsDir(context).deleteRecursively() }
             cleanup("Remove Debian rootfs") {
