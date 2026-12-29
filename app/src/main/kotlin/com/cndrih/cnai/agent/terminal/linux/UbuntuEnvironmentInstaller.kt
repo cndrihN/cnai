@@ -46,7 +46,7 @@ internal class UbuntuEnvironmentInstaller(
     private fun androidBuildSupportReady(targetRoot: File): Boolean =
         File(targetRoot, "usr/local/bin/cnai-android-sdk-accept-licenses").canExecute() &&
             File(targetRoot, "root/.gradle/init.d/cnai-android-google-maven.init.gradle").isFile &&
-            File(targetRoot, "opt/android-sdk/licenses/android-sdk-license").isFile
+            File(targetRoot, "opt/android-sdk/licenses/android-sdk-license").let { it.isFile && it.length() > 0L }
 
     private fun writeRuntimeHelpers(targetRoot: File) {
         writeExecutable(targetRoot, "usr/local/bin/cn-apt", aptHelperScript())
