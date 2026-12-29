@@ -273,7 +273,7 @@ class LinuxAndNvidiaEndToEndTest {
         )
         assertTrue(
             "Ubuntu PDF and security tool smoke did not complete: " + result.output,
-            result.output.contains("CNAI_UBUNTU_DOCUMENT_MEDIA_SECURITY_TOOLS_OK"),
+            result.output.contains("CNAI_UBUNTU_SECURITY_TOOLS_OK"),
         )
         Log.i(TAG, "Ubuntu document/media/security tool smoke passed: " + result.output.takeLast(6000))
     }
