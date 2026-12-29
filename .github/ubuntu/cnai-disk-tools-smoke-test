@@ -161,7 +161,7 @@ sgdisk --verify "$TEST_ROOT/gpt.img" >/dev/null
 parted --script "$TEST_ROOT/gpt.img" unit s print > "$TEST_ROOT/parted.txt"
 grep -q 'CNAI_TEST' "$TEST_ROOT/parted.txt"
 kpartx -l "$TEST_ROOT/gpt.img" > "$TEST_ROOT/kpartx.txt"
-testdisk /list "$TEST_ROOT/gpt.img" > "$TEST_ROOT/testdisk.txt" 2>&1
+timeout 25 testdisk /list "$TEST_ROOT/gpt.img" > "$TEST_ROOT/testdisk.txt" 2>&1
 grep -Eqi 'GPT|EFI GPT|CNAI_TEST' "$TEST_ROOT/testdisk.txt" || \
   echo "TESTDISK_READ_ONLY_SCAN_COMPLETED"
 echo "GPT_PARTITION_TOOLCHAIN_OK"
@@ -182,7 +182,7 @@ mkfs.ext4 -F -q "$TEST_ROOT/ext4.img"
 e2fsck -fn "$TEST_ROOT/ext4.img" >/dev/null
 
 truncate -s 128M "$TEST_ROOT/ntfs.img"
-mkntfs --force --quick "$TEST_ROOT/ntfs.img" >/dev/null
+mkntfs -F -Q "$TEST_ROOT/ntfs.img" >/dev/null
 ntfsfix --no-action "$TEST_ROOT/ntfs.img" >/dev/null
 
 truncate -s 256M "$TEST_ROOT/btrfs.img"
@@ -194,7 +194,7 @@ mkfs.xfs --force --quiet "$TEST_ROOT/xfs.img" >/dev/null
 xfs_repair -n "$TEST_ROOT/xfs.img" >/dev/null
 
 truncate -s 128M "$TEST_ROOT/f2fs.img"
-mkfs.f2fs --force "$TEST_ROOT/f2fs.img" >/dev/null
+mkfs.f2fs -f "$TEST_ROOT/f2fs.img" >/dev/null
 fsck.f2fs -f "$TEST_ROOT/f2fs.img" >/dev/null
 echo "FILESYSTEM_FORMAT_AND_CHECK_OK=fat,exfat,ext4,ntfs,btrfs,xfs,f2fs"
 
