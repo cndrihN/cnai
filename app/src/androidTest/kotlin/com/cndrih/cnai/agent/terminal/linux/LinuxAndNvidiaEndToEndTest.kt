@@ -265,14 +265,23 @@ class LinuxAndNvidiaEndToEndTest {
         val gradleInit = File(rootfs, "root/.gradle/init.d/cnai-android-google-maven.gradle")
 
         assertTrue("Embedded Android SDK manager is missing", sdkManager.isFile && sdkManager.canExecute())
-        assertTrue("Android SDK licence was not accepted in the Ubuntu image build", acceptedLicense.isFile && acceptedLicense.length() > 0L)
+        assertTrue(
+            "Android SDK licence was not accepted in the Ubuntu image build",
+            acceptedLicense.isFile && acceptedLicense.length() > 0L,
+        )
         assertTrue("CNAI SDK licence acceptance helper is missing", acceptanceHelper.isFile && acceptanceHelper.canExecute())
         assertTrue("Global Google Maven Gradle init script is missing", gradleInit.isFile)
-        assertTrue("Gradle init script does not configure AndroidX dependencies", gradleInit.readText().contains("dependencyResolutionManagement.repositories"))
-        assertTrue("Gradle init script does not configure plugin repositories", gradleInit.readText().contains("pluginManagement.repositories"))
+        assertTrue(
+            "Gradle init script does not configure AndroidX dependencies",
+            gradleInit.readText().contains("dependencyResolutionManagement.repositories"),
+        )
+        assertTrue(
+            "Gradle init script does not configure plugin repositories",
+            gradleInit.readText().contains("pluginManagement.repositories"),
+        )
 
-        // Exercise the interactive yes -> sdkmanager pipe without changing the real SDK or
-        // depending on Google's live licence prompt wording.
+        // Exercise the yes -> sdkmanager pipe against a fake SDK manager so this test
+        // does not alter the production SDK or rely on live Google licence prompt text.
         val fixturePath = "/tmp/cnai-android-sdk-acceptance-e2e"
         val fixture = File(rootfs, fixturePath.removePrefix("/"))
         fixture.deleteRecursively()
@@ -281,24 +290,23 @@ class LinuxAndNvidiaEndToEndTest {
         fakeSdkManager.writeText(
             """
                 #!/bin/sh
-                printf '%s\\n' "\$@" > /tmp/cnai-android-sdk-acceptance-e2e/arguments.txt
+                printf '%s\n' "§@" > /tmp/cnai-android-sdk-acceptance-e2e/arguments.txt
                 IFS= read -r answer
-                printf '%s\\n' "\$answer" > /tmp/cnai-android-sdk-acceptance-e2e/answer.txt
-                mkdir -p "\$ANDROID_SDK_ROOT/licenses"
-                printf '%s\\n' accepted-by-instrumentation > "\$ANDROID_SDK_ROOT/licenses/android-sdk-license"
-            """.trimIndent() + "\\n",
+                printf '%s\n' "§answer" > /tmp/cnai-android-sdk-acceptance-e2e/answer.txt
+                mkdir -p "§ANDROID_SDK_ROOT/licenses"
+                printf '%s\n' accepted-by-instrumentation > "§ANDROID_SDK_ROOT/licenses/android-sdk-license"
+            """.trimIndent().replace('§', 36.toChar()) + "\n",
         )
         assertTrue("Could not make fake sdkmanager executable", fakeSdkManager.setExecutable(true, false))
         val licenseCommand = """
             set -eu
-            ANDROID_SDK_ROOT=$fixturePath/sdk ANDROID_SDKMANAGER=$fixturePath/fake-sdkmanager \\
-              /usr/local/bin/cnai-android-sdk-accept-licenses
-            grep -Fx -- '--licenses' $fixturePath/arguments.txt
-            grep -Fx -- '--sdk_root=$fixturePath/sdk' $fixturePath/arguments.txt
-            test "$(cat $fixturePath/answer.txt)" = "y"
-            test -s $fixturePath/sdk/licenses/android-sdk-license
-            printf '%s\\n' CNAI_ANDROID_SDK_LICENSE_ACCEPTANCE_OK
-        """.trimIndent()
+            ANDROID_SDK_ROOT=${fixturePath}/sdk ANDROID_SDKMANAGER=${fixturePath}/fake-sdkmanager /usr/local/bin/cnai-android-sdk-accept-licenses
+            grep -Fx -- '--licenses' ${fixturePath}/arguments.txt
+            grep -Fx -- '--sdk_root=${fixturePath}/sdk' ${fixturePath}/arguments.txt
+            test "$(cat ${fixturePath}/answer.txt)" = "y"
+            test -s ${fixturePath}/sdk/licenses/android-sdk-license
+            printf '%s\n' CNAI_ANDROID_SDK_LICENSE_ACCEPTANCE_OK
+        """.trimIndent().replace('${fixturePath}', "${fixturePath}")
         val licenseResult = runBlocking(Dispatchers.IO) {
             InstallerShellRunner.run(
                 command = licenseCommand,
@@ -312,15 +320,18 @@ class LinuxAndNvidiaEndToEndTest {
             0,
             licenseResult.exitCode,
         )
-        assertTrue(licenseResult.output.contains("CNAI_ANDROID_SDK_LICENSE_ACCEPTANCE_OK"))
+        assertTrue(
+            "Android SDK acceptance helper did not finish: ${licenseResult.output}",
+            licenseResult.output.contains("CNAI_ANDROID_SDK_LICENSE_ACCEPTANCE_OK"),
+        )
 
-        // Launch a real Gradle initialization to prove Google Maven is injected before settings
-        // are evaluated for both plugin resolution and AndroidX/Material dependency resolution.
+        // Run a real Gradle settings initialization to verify the repositories are injected
+        // before settings evaluation for both plugin and AndroidX/Material dependency resolution.
         val projectPath = "/tmp/cnai-android-google-maven-e2e"
         val project = File(rootfs, projectPath.removePrefix("/"))
         project.deleteRecursively()
         assertTrue("Could not create Google Maven Gradle fixture", project.mkdirs())
-        File(project, "settings.gradle").writeText("rootProject.name = 'cnai-google-maven-e2e'\\n")
+        File(project, "settings.gradle").writeText("rootProject.name = 'cnai-google-maven-e2e'\n")
         File(project, "verify.init.gradle").writeText(
             """
                 gradle.settingsEvaluated { settings ->
@@ -339,11 +350,11 @@ class LinuxAndNvidiaEndToEndTest {
                     }
                     println("CNAI_ANDROID_GOOGLE_MAVEN_OK")
                 }
-            """.trimIndent() + "\\n",
+            """.trimIndent() + "\n",
         )
         val gradleResult = runBlocking(Dispatchers.IO) {
             InstallerShellRunner.run(
-                command = "gradle --no-daemon --offline -p $projectPath -I $projectPath/verify.init.gradle -q help",
+                command = "gradle --no-daemon --offline -p ${projectPath} -I ${projectPath}/verify.init.gradle -q help",
                 timeoutSeconds = 120,
                 environment = TerminalEnvironment.UBUNTU,
                 linuxRootfsPath = rootfs.absolutePath,
@@ -354,7 +365,10 @@ class LinuxAndNvidiaEndToEndTest {
             0,
             gradleResult.exitCode,
         )
-        assertTrue("Google Maven was not available to Gradle settings: ${gradleResult.output}", gradleResult.output.contains("CNAI_ANDROID_GOOGLE_MAVEN_OK"))
+        assertTrue(
+            "Google Maven was not available to Gradle settings: ${gradleResult.output}",
+            gradleResult.output.contains("CNAI_ANDROID_GOOGLE_MAVEN_OK"),
+        )
         fixture.deleteRecursively()
         project.deleteRecursively()
         Log.i(TAG, "Ubuntu Android SDK licence acceptance and Google Maven E2E checks passed")
