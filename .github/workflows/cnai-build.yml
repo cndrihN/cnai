@@ -564,10 +564,10 @@ jobs:
         if: steps.prepare.outputs.skip_build != 'true' && github.event_name != 'pull_request'
         run: |
           set -euo pipefail
-          python3 scripts/package_release_assets.py split \
-            --input-dir "$RUNNER_TEMP/cnai-release" \
-            --output-dir "$RUNNER_TEMP/cnai-release-assets" \
-            --chunk-bytes 1887436800
+          python3 scripts/package_release_assets.py \
+            --source "$RUNNER_TEMP/cnai-release" \
+            --output "$RUNNER_TEMP/cnai-release-assets" \
+            --chunk-bytes 1500000000
           echo "Prepared GitHub-release-safe APK/XAPK parts and SHA-256 manifests:"
           find "$RUNNER_TEMP/cnai-release-assets" -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
 
@@ -588,7 +588,7 @@ jobs:
           - Version code: $VERSION_CODE
           - Source commit: $CNAI_IMPORT_COMMIT
           - APK and universal ARM64 XAPK files are published as ordered parts below 2 GiB per GitHub asset.
-          - Download every part and its .parts.json manifest, then run: python3 assemble_release_asset.py assemble --manifest '<asset-name>.parts.json'
+          - Download every part, its matching .parts.json manifest, and assemble_cnai_release.py into the same directory, then run: python3 assemble_cnai_release.py
           - The assembler verifies each part and the reconstructed file with SHA-256.
           - A signed release APK/XAPK is attached only when persistent release-signing secrets are configured; otherwise use the debug build.
 
@@ -596,19 +596,12 @@ jobs:
           EOF
           )"
 
-          RELEASE_UPLOAD_DIR="$RUNNER_TEMP/cnai-release-upload"
-          python3 scripts/package_release_assets.py \
-            --source "$RUNNER_TEMP/cnai-release" \
-            --output "$RELEASE_UPLOAD_DIR"
+          # Reuse the integrity-checked files produced by the preceding split step.
+          # Repackaging here would repeat multi-gigabyte reads and writes.
+          RELEASE_UPLOAD_DIR="$RUNNER_TEMP/cnai-release-assets"
+          test -d "$RELEASE_UPLOAD_DIR"
           echo "Release upload files (maximum 1.8 GB per file):"
-          ls -lh "$RELEASE_UPLOAD_DIR"
-
-          RELEASE_UPLOAD_DIR="$RUNNER_TEMP/cnai-release-upload"
-          python3 scripts/package_release_assets.py \
-            --source "$RUNNER_TEMP/cnai-release" \
-            --output "$RELEASE_UPLOAD_DIR"
-          echo "Release upload files (maximum 1.8 GB per file):"
-          ls -lh "$RELEASE_UPLOAD_DIR"
+          find "$RELEASE_UPLOAD_DIR" -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
 
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "$RELEASE_UPLOAD_DIR"/* \
