@@ -80,8 +80,8 @@ probe_command libvirtd-version libvirtd --version
 probe_command qemu-img-version qemu-img --version
 probe_command qemu-arm-version qemu-system-aarch64 --version
 probe_command qemu-x86-version qemu-system-x86_64 --version
-probe_command testdisk-list-help testdisk /help
-probe_command photorec-help photorec /help
+probe_command testdisk-list-help testdisk --help
+probe_command photorec-help photorec --help
 probe_command f3write-help f3write --help
 probe_command f3read-help f3read --help
 probe_command f3probe-help f3probe --help
@@ -112,7 +112,9 @@ probe_command mtp-detect-help mtp-detect --help
 probe_command mtp-files-help mtp-files --help
 probe_command jmtpfs-help jmtpfs --help
 probe_command go-mtpfs-help go-mtpfs -h
-probe_command gvfsd-version gvfsd --version
+GVFSD="$(find /usr/libexec /usr/lib/gvfs -type f -name gvfsd -print -quit 2>/dev/null || true)"
+[ -n "$GVFSD" ] && [ -x "$GVFSD" ] || fail "GVFS daemon binary is missing"
+probe_command gvfsd-version "$GVFSD" --version
 probe_command udisksctl-version udisksctl --version
 probe_command usb-modeswitch-version usb_modeswitch --version
 probe_command lsusb-version lsusb --version
