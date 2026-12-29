@@ -52,7 +52,7 @@ ovmf qemu-efi-aarch64 qemu-system-arm qemu-system-x86
 testdisk gddrescue f3 gparted parted gdisk dosfstools exfatprogs ntfs-3g
 e2fsprogs btrfs-progs xfsprogs f2fs-tools hfsprogs udftools smartmontools
 hdparm nvme-cli qemu-utils xorriso genisoimage libarchive-tools 7zip disktype
-squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime mkbootimg jmtpfs
+squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime libmtp-common mkbootimg jmtpfs
 go-mtpfs gvfs-backends usbutils udisks2 usb-modeswitch lsscsi pv rsync adb
 fastboot fuse3
 "
@@ -132,8 +132,8 @@ probe_command mkbootfs-help mkbootfs --help
 
 # Verify the USB/MTP integration packages ship their runtime hooks and GVFS
 # MTP backend. A physical phone is intentionally not required in this test.
-dpkg -L libmtp-common | grep -E '/udev/rules.d/69-libmtp\\.rules
-dpkg -L gvfs-backends | grep -E 'gvfsd-mtp|mtp.*volume' >/dev/null || \
+dpkg -L libmtp-common | grep -Fxq '/usr/lib/udev/rules.d/69-libmtp.rules' || \
+  fail "libmtp-common MTP udev rules are missing"
   fail "GVFS MTP backend is missing"
 echo "MTP_UDEV_AND_GVFS_BACKEND_OK"
 

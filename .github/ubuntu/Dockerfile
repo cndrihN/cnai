@@ -104,7 +104,7 @@ apt-get install -y --no-install-recommends \
   testdisk gddrescue f3 gparted parted gdisk dosfstools exfatprogs ntfs-3g \
   e2fsprogs btrfs-progs xfsprogs f2fs-tools hfsprogs udftools smartmontools \
   hdparm nvme-cli qemu-utils xorriso genisoimage libarchive-tools 7zip disktype \
-  squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime mkbootimg \
+  squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime libmtp-common mkbootimg \
   go-mtpfs gvfs-backends usbutils udisks2 usb-modeswitch lsscsi pv rsync adb \
   fastboot fuse3
 
@@ -139,7 +139,7 @@ import pathlib
 import sys
 
 source = pathlib.Path(sys.argv[1]).read_bytes()
-git_blob = b"blob " + str(len(source)).encode("ascii") + b"\\0" + source
+git_blob = b"blob " + str(len(source)).encode("ascii") + b"\0" + source
 actual = hashlib.sha1(git_blob).hexdigest()
 expected = "a45c6a20a064a8fc5b0011d0c742a7c999ccbf52"
 if actual != expected:

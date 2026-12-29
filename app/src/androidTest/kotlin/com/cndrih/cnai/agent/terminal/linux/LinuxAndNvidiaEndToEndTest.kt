@@ -469,18 +469,18 @@ class LinuxAndNvidiaEndToEndTest {
             TEST_ROOT="$(mktemp -d /tmp/cnai-boot-image-e2e.XXXXXX)"
             trap 'rm -rf "$TEST_ROOT"' EXIT
             mkdir -p "$TEST_ROOT/ramdisk-root/etc"
-            printf 'CNAI instrumentation ramdisk\\n' > "$TEST_ROOT/ramdisk-root/etc/init.rc"
-            printf 'CNAI instrumentation kernel\\n' > "$TEST_ROOT/kernel.bin"
+            printf 'CNAI instrumentation ramdisk\n' > "$TEST_ROOT/ramdisk-root/etc/init.rc"
+            printf 'CNAI instrumentation kernel\n' > "$TEST_ROOT/kernel.bin"
             mkbootfs "$TEST_ROOT/ramdisk-root" > "$TEST_ROOT/ramdisk.cpio"
             gzip -n -c "$TEST_ROOT/ramdisk.cpio" > "$TEST_ROOT/ramdisk.cpio.gz"
-            mkbootimg --kernel "$TEST_ROOT/kernel.bin" \\
-                --ramdisk "$TEST_ROOT/ramdisk.cpio.gz" \\
-                --header_version 0 --pagesize 4096 \\
+            mkbootimg --kernel "$TEST_ROOT/kernel.bin" \
+                --ramdisk "$TEST_ROOT/ramdisk.cpio.gz" \
+                --header_version 0 --pagesize 4096 \
                 --output "$TEST_ROOT/boot.img"
             unpackbootimg --boot_img "$TEST_ROOT/boot.img" --out "$TEST_ROOT/unpacked"
             cmp "$TEST_ROOT/kernel.bin" "$TEST_ROOT/unpacked/kernel"
             cmp "$TEST_ROOT/ramdisk.cpio.gz" "$TEST_ROOT/unpacked/ramdisk"
-            printf '%s\\n' CNAI_ANDROID_BOOT_IMAGE_TOOLS_OK
+            printf '%s\n' CNAI_ANDROID_BOOT_IMAGE_TOOLS_OK
         """.trimIndent()
         val result = runBlocking(Dispatchers.IO) {
             InstallerShellRunner.run(
