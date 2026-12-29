@@ -77,7 +77,7 @@ class ReleaseAssetPackagingTests(unittest.TestCase):
         manifest = self.output / "large.apk.parts.json"
         import json
         data = json.loads(manifest.read_text(encoding="utf-8"))
-        (self.output / data["parts"][0]["name"]).write_bytes(b"corrupt")
+        (self.output / data["parts"][0]["name"]).write_bytes(b"broken")
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
             ASSEMBLER.assemble_release_assets(self.output)
 
