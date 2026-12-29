@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import hashlib
 import importlib.util
 import tempfile
@@ -38,7 +39,7 @@ class ReleaseAssetPackagingTests(unittest.TestCase):
         self.assertEqual([], oversized)
         self.assertEqual(source.read_bytes(), (self.output / source.name).read_bytes())
         self.assertTrue((self.output / "small.apk.sha256").is_file())
-        self.assertFalse((self.output / "small.apk.parts").exists())
+        self.assertFalse((self.output / "small.apk.parts.json").exists())
 
     def test_oversized_asset_is_split_and_round_trips_with_checksum(self) -> None:
         payload = bytes(range(251)) * 9
@@ -46,11 +47,11 @@ class ReleaseAssetPackagingTests(unittest.TestCase):
         oversized = package_release_assets(self.source, self.output, max_asset_bytes=700, chunk_bytes=600)
         self.assertEqual(["large.xapk"], oversized)
         self.assertFalse((self.output / "large.xapk").exists())
-        manifest = self.output / "large.xapk.parts"
-        names = manifest.read_text(encoding="utf-8").splitlines()
-        self.assertGreater(len(names), 1)
-        for name in names:
-            self.assertLessEqual((self.output / name).stat().st_size, 700)
+        manifest = self.output / "large.xapk.parts.json"
+        data = __import__("json").loads(manifest.read_text(encoding="utf-8"))
+        self.assertGreater(len(data["parts"]), 1)
+        for part in data["parts"]:
+            self.assertLessEqual(part["size_bytes"], 700)
         self.assertTrue((self.output / "large.xapk.sha256").is_file())
         self.assertTrue((self.output / "assemble_cnai_release.py").is_file())
         self.assertTrue((self.output / "README-ASSEMBLE-LARGE-ASSETS.txt").is_file())
@@ -62,18 +63,21 @@ class ReleaseAssetPackagingTests(unittest.TestCase):
     def test_missing_part_is_reported(self) -> None:
         self._write_asset("large.apk", b"0123456789abcdef")
         package_release_assets(self.source, self.output, max_asset_bytes=8, chunk_bytes=6)
-        manifest = self.output / "large.apk.parts"
-        missing_name = manifest.read_text(encoding="utf-8").splitlines()[-1]
-        (self.output / missing_name).unlink()
-        with self.assertRaises(FileNotFoundError):
+        manifest = self.output / "large.apk.parts.json"
+        import json
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        (self.output / data["parts"][-1]["name"]).unlink()
+        with self.assertRaisesRegex(ValueError, "Missing release part"):
             ASSEMBLER.assemble_release_assets(self.output)
 
     def test_corrupted_parts_fail_sha256_verification(self) -> None:
         self._write_asset("large.apk", b"0123456789abcdef")
         package_release_assets(self.source, self.output, max_asset_bytes=8, chunk_bytes=6)
-        first = (self.output / "large.apk.parts").read_text(encoding="utf-8").splitlines()[0]
-        (self.output / first).write_bytes(b"corrupt")
-        with self.assertRaises(ValueError):
+        manifest = self.output / "large.apk.parts.json"
+        import json
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        (self.output / data["parts"][0]["name"]).write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
             ASSEMBLER.assemble_release_assets(self.output)
 
 
