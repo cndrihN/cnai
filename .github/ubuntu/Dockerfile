@@ -104,7 +104,7 @@ apt-get install -y --no-install-recommends \
   testdisk gddrescue f3 gparted parted gdisk dosfstools exfatprogs ntfs-3g \
   e2fsprogs btrfs-progs xfsprogs f2fs-tools hfsprogs udftools smartmontools \
   hdparm nvme-cli qemu-utils xorriso genisoimage libarchive-tools 7zip disktype \
-  squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime \
+  squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime mkbootimg \
   go-mtpfs gvfs-backends usbutils udisks2 usb-modeswitch lsscsi pv rsync adb \
   fastboot fuse3
 
@@ -118,6 +118,79 @@ curl -fL --retry 3 --retry-delay 2 \
 echo 'cbf7936e8b4ab932886d3aff9a6e540ddfb51dd9273d51e177fec4b5dea2f949  '"$JMTPFS_DEB" | sha256sum -c -
 apt-get install -y --no-install-recommends "$JMTPFS_DEB"
 rm -f "$JMTPFS_DEB"
+
+# Ubuntu's mkbootimg package supplies mkbootimg and unpack_bootimg.
+# Keep the conventional unpackbootimg spelling available for existing scripts.
+test -x /usr/bin/mkbootimg
+test -x /usr/bin/unpack_bootimg
+ln -sfn /usr/bin/unpack_bootimg /usr/local/bin/unpackbootimg
+
+# Build AOSP mkbootfs from its upstream source. The minimal fs_config shim
+# preserves on-disk modes and uses root ownership for this host-side ramdisk tool.
+MKBOOTFS_DIR=/tmp/cnai-mkbootfs
+mkdir -p "$MKBOOTFS_DIR/include/private" "$MKBOOTFS_DIR/include/android-base"
+curl -fsSL --retry 3 --retry-delay 2 \
+  'https://android.googlesource.com/platform/system/core/+/refs/heads/main/mkbootfs/mkbootfs.cpp?format=TEXT' \
+  -o "$MKBOOTFS_DIR/mkbootfs.cpp.b64"
+base64 -d "$MKBOOTFS_DIR/mkbootfs.cpp.b64" > "$MKBOOTFS_DIR/mkbootfs.cpp"
+python3 - "$MKBOOTFS_DIR/mkbootfs.cpp" <<'PY'
+import hashlib
+import pathlib
+import sys
+
+source = pathlib.Path(sys.argv[1]).read_bytes()
+git_blob = b"blob " + str(len(source)).encode("ascii") + b"\\0" + source
+actual = hashlib.sha1(git_blob).hexdigest()
+expected = "a45c6a20a064a8fc5b0011d0c742a7c999ccbf52"
+if actual != expected:
+    raise SystemExit(f"AOSP mkbootfs source checksum mismatch: {actual}")
+print("AOSP_MKBOOTFS_SOURCE_VERIFIED=" + actual)
+PY
+cat > "$MKBOOTFS_DIR/include/private/android_filesystem_config.h" <<'HEADER'
+#pragma once
+HEADER
+cat > "$MKBOOTFS_DIR/include/private/fs_config.h" <<'HEADER'
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+void fs_config(const char *path, bool dir, const char *target_out_path,
+               unsigned *uid, unsigned *gid, unsigned *mode,
+               uint64_t *capabilities);
+HEADER
+cat > "$MKBOOTFS_DIR/include/android-base/file.h" <<'HEADER'
+#pragma once
+#include <fstream>
+#include <iterator>
+#include <string>
+
+namespace android {
+namespace base {
+inline bool ReadFileToString(const std::string& path, std::string* content) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input) return false;
+    content->assign(std::istreambuf_iterator<char>(input),
+                    std::istreambuf_iterator<char>());
+    return input.good() || input.eof();
+}
+}  // namespace base
+}  // namespace android
+HEADER
+cat > "$MKBOOTFS_DIR/fs_config_stub.cpp" <<'CPP'
+#include <stdint.h>
+
+// Host-side fallback: preserve the source file mode/ownership supplied by stat,
+// use root ownership (the rootfs builder runs as root), and do not add Linux caps.
+void fs_config(const char *, bool, const char *, unsigned *, unsigned *,
+               unsigned *, uint64_t *capabilities) {
+    if (capabilities) *capabilities = 0;
+}
+CPP
+g++ -std=gnu++17 -O2 -Wall -Wextra \
+  -I"$MKBOOTFS_DIR/include" \
+  "$MKBOOTFS_DIR/mkbootfs.cpp" "$MKBOOTFS_DIR/fs_config_stub.cpp" \
+  -o /usr/local/bin/mkbootfs
+chmod 0755 /usr/local/bin/mkbootfs
+rm -rf "$MKBOOTFS_DIR"
 
 chmod 0755 /usr/local/bin/cnai-disk-tools-smoke-test
 cnai-disk-tools-smoke-test

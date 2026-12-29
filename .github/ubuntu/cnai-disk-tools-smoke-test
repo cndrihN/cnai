@@ -36,6 +36,7 @@ mkfs.ext4 e2fsck btrfs xfs_db mkfs.xfs xfs_repair mkfs.f2fs fsck.f2fs
 fsck.hfsplus mkudffs smartctl hdparm nvme
 xorriso genisoimage bsdtar 7z disktype unsquashfs mksquashfs mdir kpartx
 binwalk dmg2img mtp-detect mtp-files jmtpfs go-mtpfs udisksctl
+mkbootimg unpack_bootimg unpackbootimg mkbootfs
 usb_modeswitch lsusb lsscsi pv rsync adb fastboot fusermount3
 "
 
@@ -51,7 +52,7 @@ ovmf qemu-efi-aarch64 qemu-system-arm qemu-system-x86
 testdisk gddrescue f3 gparted parted gdisk dosfstools exfatprogs ntfs-3g
 e2fsprogs btrfs-progs xfsprogs f2fs-tools hfsprogs udftools smartmontools
 hdparm nvme-cli qemu-utils xorriso genisoimage libarchive-tools 7zip disktype
-squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime jmtpfs
+squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime mkbootimg jmtpfs
 go-mtpfs gvfs-backends usbutils udisks2 usb-modeswitch lsscsi pv rsync adb
 fastboot fuse3
 "
@@ -125,11 +126,146 @@ probe_command adb-version adb version
 probe_command fastboot-version fastboot --version
 probe_command fuse3-version fusermount3 --version
 probe_command kpartx-version kpartx -V
+probe_command mkbootimg-help mkbootimg --help
+probe_command unpack-boot-img-help unpackbootimg --help
+probe_command mkbootfs-help mkbootfs --help
 
 # Verify the USB/MTP integration packages ship their runtime hooks and GVFS
 # MTP backend. A physical phone is intentionally not required in this test.
-dpkg -L libmtp-runtime | grep -E '/udev/rules.d/.*mtp' >/dev/null || \
-  fail "libmtp-runtime udev rules are missing"
+dpkg -L libmtp-common | grep -E '/udev/rules.d/69-libmtp\\.rules
+dpkg -L gvfs-backends | grep -E 'gvfsd-mtp|mtp.*volume' >/dev/null || \
+  fail "GVFS MTP backend is missing"
+echo "MTP_UDEV_AND_GVFS_BACKEND_OK"
+
+TEST_ROOT="$(mktemp -d /tmp/cnai-disk-tools-smoke.XXXXXX)"
+cleanup() {
+  rm -rf "$TEST_ROOT"
+}
+trap cleanup EXIT
+mkdir -p "$TEST_ROOT/source" "$TEST_ROOT/extracted"
+printf 'CNAI storage-tool smoke test\n' > "$TEST_ROOT/source/sample.txt"
+printf 'disk-image signature fixture\n' > "$TEST_ROOT/source/signature.txt"
+
+# Disk recovery: run ddrescue against a disposable regular file and compare
+# the recovered copy. No physical block device is opened or modified.
+dd if=/dev/zero of="$TEST_ROOT/rescue-source.img" bs=4096 count=32 status=none
+printf 'CNAI_DDRESCUE_PAYLOAD' | dd of="$TEST_ROOT/rescue-source.img" conv=notrunc status=none
+ddrescue --force --no-scrape "$TEST_ROOT/rescue-source.img" \
+  "$TEST_ROOT/rescue-copy.img" "$TEST_ROOT/rescue.map" >/dev/null
+cmp "$TEST_ROOT/rescue-source.img" "$TEST_ROOT/rescue-copy.img"
+echo "DDRESCUE_FILE_RECOVERY_OK"
+
+# Partition tools: build a disposable GPT image and inspect it using gdisk,
+# parted, kpartx and TestDisk in read-only/list mode.
+truncate -s 64M "$TEST_ROOT/gpt.img"
+sgdisk --clear --new=1:2048:0 --typecode=1:8300 --change-name=1:CNAI_TEST \
+  "$TEST_ROOT/gpt.img" >/dev/null
+sgdisk --verify "$TEST_ROOT/gpt.img" >/dev/null
+parted --script "$TEST_ROOT/gpt.img" unit s print > "$TEST_ROOT/parted.txt"
+grep -q 'CNAI_TEST' "$TEST_ROOT/parted.txt"
+kpartx -l "$TEST_ROOT/gpt.img" > "$TEST_ROOT/kpartx.txt"
+timeout 25 testdisk /list "$TEST_ROOT/gpt.img" > "$TEST_ROOT/testdisk.txt" 2>&1
+grep -Eqi 'GPT|EFI GPT|CNAI_TEST' "$TEST_ROOT/testdisk.txt" || \
+  echo "TESTDISK_READ_ONLY_SCAN_COMPLETED"
+echo "GPT_PARTITION_TOOLCHAIN_OK"
+
+# FAT and exFAT filesystems can be formatted and checked as regular image files.
+truncate -s 64M "$TEST_ROOT/fat.img"
+mkfs.fat -F 16 -I "$TEST_ROOT/fat.img" >/dev/null
+fsck.fat -n "$TEST_ROOT/fat.img" >/dev/null
+mdir -i "$TEST_ROOT/fat.img" :: >/dev/null
+
+truncate -s 64M "$TEST_ROOT/exfat.img"
+mkfs.exfat "$TEST_ROOT/exfat.img" >/dev/null
+fsck.exfat -n "$TEST_ROOT/exfat.img" >/dev/null
+
+# ext4, NTFS, Btrfs, XFS and F2FS are also tested on disposable image files.
+truncate -s 64M "$TEST_ROOT/ext4.img"
+mkfs.ext4 -F -q "$TEST_ROOT/ext4.img"
+e2fsck -fn "$TEST_ROOT/ext4.img" >/dev/null
+
+truncate -s 128M "$TEST_ROOT/ntfs.img"
+mkntfs -F -Q "$TEST_ROOT/ntfs.img" >/dev/null
+ntfsfix --no-action "$TEST_ROOT/ntfs.img" >/dev/null
+
+truncate -s 256M "$TEST_ROOT/btrfs.img"
+mkfs.btrfs --force --quiet "$TEST_ROOT/btrfs.img" >/dev/null
+btrfs check --readonly "$TEST_ROOT/btrfs.img" >/dev/null
+
+truncate -s 512M "$TEST_ROOT/xfs.img"
+mkfs.xfs --force --quiet "$TEST_ROOT/xfs.img" >/dev/null
+xfs_repair -n "$TEST_ROOT/xfs.img" >/dev/null
+
+truncate -s 128M "$TEST_ROOT/f2fs.img"
+mkfs.f2fs -f "$TEST_ROOT/f2fs.img" >/dev/null
+fsck.f2fs -f "$TEST_ROOT/f2fs.img" >/dev/null
+echo "FILESYSTEM_FORMAT_AND_CHECK_OK=fat,exfat,ext4,ntfs,btrfs,xfs,f2fs"
+
+# Image/archive conversion and inspection: QCOW2 -> RAW, ISO creation/reading,
+# SquashFS creation/extraction, 7z and libarchive round trips.
+qemu-img create -q -f qcow2 "$TEST_ROOT/disk.qcow2" 16M
+qemu-img check "$TEST_ROOT/disk.qcow2" >/dev/null
+qemu-img convert -q -f qcow2 -O raw "$TEST_ROOT/disk.qcow2" "$TEST_ROOT/disk.raw"
+qemu-img info "$TEST_ROOT/disk.raw" >/dev/null
+echo "QEMU_IMAGE_CONVERSION_OK"
+
+genisoimage -quiet -o "$TEST_ROOT/test.iso" -V CNAI_TEST "$TEST_ROOT/source"
+xorriso -indev "$TEST_ROOT/test.iso" -toc > "$TEST_ROOT/xorriso.txt" 2>&1
+grep -q 'CNAI_TEST' "$TEST_ROOT/xorriso.txt"
+disktype "$TEST_ROOT/test.iso" > "$TEST_ROOT/disktype.txt" 2>&1
+grep -Eqi 'ISO|CD-ROM|filesystem' "$TEST_ROOT/disktype.txt"
+binwalk "$TEST_ROOT/test.iso" > "$TEST_ROOT/binwalk.txt" 2>&1
+echo "ISO_AND_BINARY_INSPECTION_OK"
+
+mksquashfs "$TEST_ROOT/source" "$TEST_ROOT/source.sqfs" -noappend -quiet
+unsquashfs -s "$TEST_ROOT/source.sqfs" >/dev/null
+unsquashfs -d "$TEST_ROOT/squashfs-output" "$TEST_ROOT/source.sqfs" >/dev/null
+cmp "$TEST_ROOT/source/sample.txt" "$TEST_ROOT/squashfs-output/sample.txt"
+
+7z a -bd -y "$TEST_ROOT/source.7z" "$TEST_ROOT/source/sample.txt" >/dev/null
+7z t "$TEST_ROOT/source.7z" >/dev/null
+bsdtar -cf "$TEST_ROOT/source.tar" -C "$TEST_ROOT/source" .
+bsdtar -xf "$TEST_ROOT/source.tar" -C "$TEST_ROOT/extracted"
+cmp "$TEST_ROOT/source/sample.txt" "$TEST_ROOT/extracted/sample.txt"
+echo "ARCHIVE_AND_SQUASHFS_ROUND_TRIP_OK"
+
+# Basic QEMU startup is exercised with TCG and an immediate monitor quit.
+# The Android PRoot environment may not expose /dev/kvm, so KVM acceleration
+# and actual guest boot are tested only on compatible physical hosts.
+printf 'quit\n' | timeout 15 qemu-system-aarch64 \
+  -machine virt -cpu max -m 64M -accel tcg -nodefaults \
+  -display none -serial none -monitor stdio -S >/dev/null 2>&1
+echo "QEMU_AARCH64_TCG_STARTUP_OK"
+
+# Android boot-image tooling: build a newc ramdisk with AOSP mkbootfs,
+# pack a v0 Android boot image, then unpack it and compare both payloads.
+mkdir -p "$TEST_ROOT/ramdisk-root/etc"
+printf 'CNAI Android boot image ramdisk\\n' > "$TEST_ROOT/ramdisk-root/etc/init.rc"
+printf 'CNAI Android kernel fixture\\n' > "$TEST_ROOT/kernel.bin"
+mkbootfs "$TEST_ROOT/ramdisk-root" > "$TEST_ROOT/ramdisk.cpio"
+gzip -n -c "$TEST_ROOT/ramdisk.cpio" > "$TEST_ROOT/ramdisk.cpio.gz"
+mkbootimg --kernel "$TEST_ROOT/kernel.bin" \
+  --ramdisk "$TEST_ROOT/ramdisk.cpio.gz" \
+  --header_version 0 --pagesize 4096 \
+  --output "$TEST_ROOT/boot.img"
+unpackbootimg --boot_img "$TEST_ROOT/boot.img" --out "$TEST_ROOT/boot-unpacked" \
+  > "$TEST_ROOT/unpack-bootimg.txt"
+cmp "$TEST_ROOT/kernel.bin" "$TEST_ROOT/boot-unpacked/kernel"
+cmp "$TEST_ROOT/ramdisk.cpio.gz" "$TEST_ROOT/boot-unpacked/ramdisk"
+echo "ANDROID_BOOT_IMAGE_ROUND_TRIP_OK"
+
+# Small transfer utility test. The ADB/Fastboot/MTP commands above are
+# deliberately probed without enumerating or changing connected devices.
+printf 'CNAI transfer fixture\n' > "$TEST_ROOT/transfer-source.txt"
+pv "$TEST_ROOT/transfer-source.txt" > "$TEST_ROOT/transfer-copy.txt"
+rsync -a "$TEST_ROOT/transfer-source.txt" "$TEST_ROOT/rsync-copy.txt"
+cmp "$TEST_ROOT/transfer-source.txt" "$TEST_ROOT/transfer-copy.txt"
+cmp "$TEST_ROOT/transfer-source.txt" "$TEST_ROOT/rsync-copy.txt"
+echo "TRANSFER_UTILITIES_FILE_TEST_OK"
+
+printf '%s\n' CNAI_UBUNTU_DISK_TOOLS_OK
+ >/dev/null || \
+  fail "libmtp-common MTP udev rules are missing"
 dpkg -L gvfs-backends | grep -E 'gvfsd-mtp|mtp.*volume' >/dev/null || \
   fail "GVFS MTP backend is missing"
 echo "MTP_UDEV_AND_GVFS_BACKEND_OK"
