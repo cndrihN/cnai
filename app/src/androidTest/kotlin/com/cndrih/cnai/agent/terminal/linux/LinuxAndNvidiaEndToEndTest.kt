@@ -429,6 +429,36 @@ class LinuxAndNvidiaEndToEndTest {
     }
 
     @Test
+    fun test09_ubuntuStorageVirtualizationAndUsbTools() {
+        val rootfs = UbuntuEnvironmentPaths.rootfsDir(context)
+        val smokeTest = File(rootfs, "usr/local/bin/cnai-disk-tools-smoke-test")
+        assertTrue(
+            "Embedded Ubuntu disk/virtualization/USB smoke test is missing",
+            smokeTest.isFile && smokeTest.canExecute(),
+        )
+
+        val result = runBlocking(Dispatchers.IO) {
+            InstallerShellRunner.run(
+                command = "cnai-disk-tools-smoke-test",
+                timeoutSeconds = 900,
+                environment = TerminalEnvironment.UBUNTU,
+                linuxRootfsPath = rootfs.absolutePath,
+            )
+        }
+        assertEquals(
+            "Ubuntu storage/virtualization/USB tools failed: exit=" + result.exitCode +
+                " output=" + result.output.takeLast(16_000),
+            0,
+            result.exitCode,
+        )
+        assertTrue(
+            "Ubuntu storage/virtualization/USB smoke-test completion marker is missing",
+            result.output.contains("CNAI_UBUNTU_DISK_TOOLS_OK"),
+        )
+        Log.i(TAG, "Ubuntu disk recovery, filesystem, image conversion, virtualization and MTP tool E2E passed")
+    }
+
+    @Test
     fun test02_debianDownloadExtractionToolsAndShell() {
         selectProotDistribution(LinuxDistribution.DEBIAN)
         val installer = DebianEnvironmentInstaller(context)

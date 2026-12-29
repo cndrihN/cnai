@@ -16,11 +16,12 @@ ENV PATH=/usr/local/bin:/opt/kotlin-compiler-2.4.21/kotlinc/bin:/opt/android-sdk
 
 COPY cn-pdf-export.py /usr/local/lib/cnai/cn-pdf-export.py
 COPY cnai-tool-smoke-test /usr/local/bin/cnai-tool-smoke-test
+COPY cnai-disk-tools-smoke-test /usr/local/bin/cnai-disk-tools-smoke-test
 COPY cn-security-tools.py /usr/local/lib/cnai/cn-security-tools.py
 COPY SECURITY_TOOLS.md /usr/share/doc/cnai/SECURITY_TOOLS.md
 COPY metasploit-framework.asc /usr/share/keyrings/metasploit-framework.asc
 RUN mkdir -p /usr/share/doc/cnai \
-    && chmod 0755 /usr/local/lib/cnai/cn-pdf-export.py /usr/local/bin/cnai-tool-smoke-test /usr/local/lib/cnai/cn-security-tools.py \
+    && chmod 0755 /usr/local/lib/cnai/cn-pdf-export.py /usr/local/bin/cnai-tool-smoke-test /usr/local/bin/cnai-disk-tools-smoke-test /usr/local/lib/cnai/cn-security-tools.py \
     && ln -sfn /usr/local/lib/cnai/cn-pdf-export.py /usr/local/bin/cn-pdf-export \
     && ln -sfn /usr/local/lib/cnai/cn-security-tools.py /usr/local/bin/cn-security-tools
 
@@ -90,6 +91,29 @@ RUN test "$(dpkg --print-architecture)" = "arm64" \
     && rm -f /etc/machine-id /var/lib/dbus/machine-id \
     && touch /etc/machine-id \
     && ln -sf /etc/machine-id /var/lib/dbus/machine-id
+
+
+# Storage recovery, filesystem, image conversion, USB/MTP and virtualization stack.
+# Install after refreshing APT metadata; service auto-start stays disabled by policy-rc.d.
+RUN <<'CNAI_DISK_TOOLS_SETUP'
+set -eu
+apt-get update
+apt-get install -y --no-install-recommends \
+  libguestfs-tools virt-v2v virt-manager libvirt-daemon-system virtinst virt-install ovmf \
+  qemu-system-arm qemu-system-x86 qemu-efi-aarch64 \
+  testdisk gddrescue f3 gparted parted gdisk dosfstools exfatprogs ntfs-3g \
+  e2fsprogs btrfs-progs xfsprogs f2fs-tools hfsprogs udftools smartmontools \
+  hdparm nvme-cli qemu-utils xorriso genisoimage libarchive-tools 7zip disktype \
+  squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime jmtpfs \
+  go-mtpfs gvfs-backends usbutils udisks2 usb-modeswitch lsscsi pv rsync adb \
+  fastboot fuse3
+
+chmod 0755 /usr/local/bin/cnai-disk-tools-smoke-test
+cnai-disk-tools-smoke-test
+
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/* /var/tmp/*
+CNAI_DISK_TOOLS_SETUP
 
 
 # ARM64 web-development toolchain. PHP comes from DEB.SURY.ORG's signed
