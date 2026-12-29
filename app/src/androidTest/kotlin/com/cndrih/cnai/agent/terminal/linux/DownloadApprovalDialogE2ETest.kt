@@ -53,6 +53,76 @@ class DownloadApprovalDialogE2ETest {
     }
 
     @Test
+    fun longOperationKeepsActionsVisibleAndOutsideTapDoesNotDismiss() {
+        val previous = setApprovalRequired(true)
+        try {
+            launchMainActivity()
+            val device = UiDevice.getInstance(instrumentation)
+            val operation = buildString {
+                repeat(80) { index ->
+                    append("line-")
+                    append(index.toString().padStart(2, '0'))
+                    append(": python3 -c 'print(")
+                    append("approval-scroll-preview-")
+                    append(index)
+                    append(")'\\n")
+                }
+            }
+            val result = CompletableFuture.supplyAsync {
+                runBlocking {
+                    DownloadApprovalCoordinator.requestApproval(
+                        source = "terminal",
+                        environment = "linux",
+                        operation = operation,
+                    )
+                }
+            }
+
+            val approve = device.wait(Until.findObject(By.text("Approve & continue")), 20_000L)
+            assertNotNull("Approve button must remain visible for long operations", approve)
+            assertNotNull(
+                "Disapprove button must remain visible for long operations",
+                device.findObject(By.text("Disapprove")),
+            )
+
+            // A tap in the dimmed area must not resolve or dismiss a security approval request.
+            device.click(1, device.displayHeight / 2)
+            Thread.sleep(350L)
+            assertFalse("Outside tap must not resolve the pending request", result.isDone)
+            assertNotNull(
+                "Approval prompt must remain visible after an outside tap",
+                device.findObject(By.text("Approve & continue")),
+            )
+
+            // Scroll the operation preview; the fixed action row must remain available.
+            val centerX = device.displayWidth / 2
+            device.swipe(
+                centerX,
+                (device.displayHeight * 0.62f).toInt(),
+                centerX,
+                (device.displayHeight * 0.38f).toInt(),
+                12,
+            )
+            assertNotNull(
+                "Approve button must remain available after scrolling the operation",
+                device.findObject(By.text("Approve & continue")),
+            )
+            assertNotNull(
+                "Disapprove button must remain available after scrolling the operation",
+                device.findObject(By.text("Disapprove")),
+            )
+
+            device.findObject(By.text("Approve & continue"))!!.click()
+            assertTrue("Explicit approval did not release the request", result.get(10, TimeUnit.SECONDS))
+        } finally {
+            DownloadApprovalCoordinator.pending.value?.let {
+                DownloadApprovalCoordinator.respond(it.id, approved = false)
+            }
+            setApprovalRequired(previous)
+        }
+    }
+
+    @Test
     fun mcpDownloadToolUsesTheSameApprovalDialog() {
         val previous = setApprovalRequired(true)
         try {
