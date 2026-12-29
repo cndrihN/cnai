@@ -180,4 +180,3 @@ test -s "$SMOKE_DIR/sbom.json"
 test -r /proc/self/status
 grep -q '^Name:' /proc/self/status
 printf '%s\n' CNAI_UBUNTU_SECURITY_TOOLS_OK
-
