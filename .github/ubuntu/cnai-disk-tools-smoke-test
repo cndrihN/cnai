@@ -196,8 +196,9 @@ mkfs.btrfs --force --quiet "$TEST_ROOT/btrfs.img" >/dev/null
 btrfs check --readonly "$TEST_ROOT/btrfs.img" >/dev/null
 
 truncate -s 512M "$TEST_ROOT/xfs.img"
-mkfs.xfs --force --quiet "$TEST_ROOT/xfs.img" >/dev/null
+mkfs.xfs -f -q "$TEST_ROOT/xfs.img" >/dev/null
 xfs_repair -n "$TEST_ROOT/xfs.img" >/dev/null
+echo "XFS_FORMAT_AND_CHECK_OK"
 
 truncate -s 128M "$TEST_ROOT/f2fs.img"
 mkfs.f2fs -f "$TEST_ROOT/f2fs.img" >/dev/null
