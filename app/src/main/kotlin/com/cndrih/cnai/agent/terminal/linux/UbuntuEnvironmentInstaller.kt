@@ -539,7 +539,7 @@ internal class UbuntuEnvironmentInstaller(
                     mavenCentral()
                 }
             }
-        """.trimIndent() + "\\n"
+        """.trimIndent() + "\n"
 
         private const val TOOLSET_REVISION = "8"
         private const val DESKTOP_REVISION = "2"
