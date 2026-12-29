@@ -35,7 +35,7 @@ mkfs.fat fsck.fat mkfs.exfat fsck.exfat ntfs-3g ntfsfix mkntfs
 mkfs.ext4 e2fsck btrfs xfs_db mkfs.xfs xfs_repair mkfs.f2fs fsck.f2fs
 fsck.hfsplus mkudffs smartctl hdparm nvme
 xorriso genisoimage bsdtar 7z disktype unsquashfs mksquashfs mdir kpartx
-binwalk dmg2img mtp-detect mtp-files jmtpfs go-mtpfs gvfsd udisksctl
+binwalk dmg2img mtp-detect mtp-files jmtpfs go-mtpfs udisksctl
 usb_modeswitch lsusb lsscsi pv rsync adb fastboot fusermount3
 "
 
