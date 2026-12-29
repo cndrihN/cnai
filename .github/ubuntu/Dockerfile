@@ -445,13 +445,15 @@ CNAI_SECURITY_TOOLS_SETUP
 # runs aapt/aapt2/aidl/zipalign on ARM64 via the wrappers installed below.
 RUN <<'CNAI_SDK_SETUP'
 set -eu
+# Pin command-line tools 22.0: command-line tools 23+ make sdkmanager --licenses
+# a deprecated no-op, but CNAI needs the accepted licence files for headless Gradle builds.
 mkdir -p /opt/android-sdk/cmdline-tools /opt/android-sdk/build-tools \
   /opt/android-sdk/platforms /root/.gradle /tmp/cnai-sdk
 
 curl -fL --retry 3 --retry-delay 2 \
-  https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip \
+  https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip \
   -o /tmp/cnai-sdk/cmdline-tools.zip
-echo 'c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3  /tmp/cnai-sdk/cmdline-tools.zip' | sha256sum -c -
+echo '4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  /tmp/cnai-sdk/cmdline-tools.zip' | sha256sum -c -
 unzip -q /tmp/cnai-sdk/cmdline-tools.zip -d /tmp/cnai-sdk/cmdline-tools
 mv /tmp/cnai-sdk/cmdline-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest
 
