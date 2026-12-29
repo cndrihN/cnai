@@ -104,9 +104,20 @@ apt-get install -y --no-install-recommends \
   testdisk gddrescue f3 gparted parted gdisk dosfstools exfatprogs ntfs-3g \
   e2fsprogs btrfs-progs xfsprogs f2fs-tools hfsprogs udftools smartmontools \
   hdparm nvme-cli qemu-utils xorriso genisoimage libarchive-tools 7zip disktype \
-  squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime jmtpfs \
+  squashfs-tools mtools kpartx binwalk dmg2img mtp-tools libmtp-runtime \
   go-mtpfs gvfs-backends usbutils udisks2 usb-modeswitch lsscsi pv rsync adb \
   fastboot fuse3
+
+# jmtpfs was dropped from Ubuntu Resolute's ARM64 archive. Install the final
+# Noble ARM64 build (same SONAME dependencies, newer glibc/runtime in Resolute)
+# and verify the immutable archive checksum before handing dependency resolution to APT.
+JMTPFS_DEB=/tmp/jmtpfs_0.5-4build2_arm64.deb
+curl -fL --retry 3 --retry-delay 2 \
+  https://ports.ubuntu.com/ubuntu-ports/pool/universe/j/jmtpfs/jmtpfs_0.5-4build2_arm64.deb \
+  -o "$JMTPFS_DEB"
+echo 'cbf7936e8b4ab932886d3aff9a6e540ddfb51dd9273d51e177fec4b5dea2f949  '"$JMTPFS_DEB" | sha256sum -c -
+apt-get install -y --no-install-recommends "$JMTPFS_DEB"
+rm -f "$JMTPFS_DEB"
 
 chmod 0755 /usr/local/bin/cnai-disk-tools-smoke-test
 cnai-disk-tools-smoke-test
