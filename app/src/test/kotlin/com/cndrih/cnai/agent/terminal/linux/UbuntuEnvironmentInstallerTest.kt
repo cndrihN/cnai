@@ -40,7 +40,7 @@ class UbuntuEnvironmentInstallerTest {
     fun androidSdkLicenseHelperAcceptsHeadlessLicencesAndVerifiesTheSdkRoot() {
         val script = UbuntuEnvironmentInstaller.ANDROID_SDK_LICENSE_ACCEPTANCE_SCRIPT
 
-        assertTrue(script.startsWith("#!/usr/bin/env bash\\n"))
+        assertTrue(script.startsWith("#!/usr/bin/env bash\n"))
         assertTrue(script.contains("SDKMANAGER"))
         assertTrue(script.contains("yes |"))
         assertTrue(script.contains("--sdk_root="))
