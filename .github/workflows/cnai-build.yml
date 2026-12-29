@@ -88,6 +88,9 @@ jobs:
             git commit -m "Rename remaining project identifiers to CN"
             git push origin HEAD:main
           fi
+          # Record the exact source revision after the migration step. If this step
+          # created a migration commit, that is the revision the APK contains.
+          echo "CNAI_IMPORT_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Verify CN naming migration on pull requests
         if: github.event_name == 'pull_request'
@@ -578,10 +581,61 @@ jobs:
           echo "Prepared GitHub-release-safe APK/XAPK parts and SHA-256 manifests:"
           find "$RUNNER_TEMP/cnai-release-assets" -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
 
+      - name: Resolve a release-safe target commit
+        id: release-target
+        if: steps.prepare.outputs.skip_build != 'true' && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SOURCE_COMMIT="${CNAI_IMPORT_COMMIT:-$GITHUB_SHA}"
+          echo "Build source commit: $SOURCE_COMMIT"
+
+          # GitHub rejects release creation with GITHUB_TOKEN when the target
+          # commit contains workflow-file changes that are not already on the
+          # default branch. The build can finish after a workflow-only commit
+          # has advanced main, so inspect the exact delta before choosing the
+          # release tag target.
+          if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+            git fetch --no-tags --unshallow origin main:refs/remotes/origin/main
+          else
+            git fetch --no-tags origin main:refs/remotes/origin/main
+          fi
+
+          MAIN_COMMIT="$(git rev-parse refs/remotes/origin/main)"
+          if ! git merge-base --is-ancestor "$SOURCE_COMMIT" "$MAIN_COMMIT"; then
+            echo "::error::The build source commit is not an ancestor of current main; refusing to publish a potentially stale release."
+            exit 1
+          fi
+
+          RELEASE_TARGET_COMMIT="$SOURCE_COMMIT"
+          if [[ "$SOURCE_COMMIT" != "$MAIN_COMMIT" ]]; then
+            NON_WORKFLOW_FILES=()
+            while IFS= read -r changed_path; do
+              [[ -z "$changed_path" ]] && continue
+              if [[ "$changed_path" != .github/workflows/* ]]; then
+                NON_WORKFLOW_FILES+=("$changed_path")
+              fi
+            done < <(git diff --name-only "$SOURCE_COMMIT" "$MAIN_COMMIT")
+
+            if (( ${#NON_WORKFLOW_FILES[@]} > 0 )); then
+              echo "::error::main advanced with application/source changes while this APK was building. A new build is required; refusing to tag an older APK as the latest source."
+              printf 'Changed non-workflow files:\\n'
+              printf '  %s\\n' "${NON_WORKFLOW_FILES[@]}"
+              exit 1
+            fi
+
+            echo "main advanced only through workflow-file maintenance; the APK source is unchanged."
+            RELEASE_TARGET_COMMIT="$MAIN_COMMIT"
+          fi
+
+          echo "Selected release target commit: $RELEASE_TARGET_COMMIT"
+          echo "commit=$RELEASE_TARGET_COMMIT" >> "$GITHUB_OUTPUT"
       - name: Publish CNAI APK and XAPK release assets
         if: steps.prepare.outputs.skip_build != 'true' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TARGET_COMMIT: ${{ steps.release-target.outputs.commit }}
         run: |
           set -euo pipefail
           VERSION_NAME="1.0"
@@ -593,7 +647,8 @@ jobs:
 
           - Version: $VERSION_NAME
           - Version code: $VERSION_CODE
-          - Source commit: $CNAI_IMPORT_COMMIT
+          - Build source commit: $CNAI_IMPORT_COMMIT
+          - Release tag target commit: $RELEASE_TARGET_COMMIT
           - APK and universal ARM64 XAPK files are published as ordered parts below 2 GiB per GitHub asset.
           - Download every part, its matching .parts.json manifest, and assemble_cnai_release.py into the same directory, then run: python3 assemble_cnai_release.py
           - The assembler verifies each part and the reconstructed file with SHA-256.
@@ -616,7 +671,7 @@ jobs:
           else
             gh release create "$RELEASE_TAG" "$RELEASE_UPLOAD_DIR"/* \
               --repo "$GITHUB_REPOSITORY" \
-              --target "$CNAI_IMPORT_COMMIT" \
+              --target "$RELEASE_TARGET_COMMIT" \
               --title "$RELEASE_TITLE" \
               --notes "$NOTES"
           fi
