@@ -214,8 +214,8 @@ jobs:
         run: |
           set -euo pipefail
           INPUT_DIR="$RUNNER_TEMP/cnai-oracle-input"
-          OUTPUT_DIR"="$RUNNER_TEMP/cnai-oracle-single-output"
-          ORACLE_DEST="${ORACLE_USERNAME}@{ORACLE_IP}"
+          OUTPUT_DIR="$RUNNER_TEMP/cnai-oracle-single-output"
+          ORACLE_DEST="${ORACLE_USERNAME}@${ORACLE_IP}"
           mkdir -p "$OUTPUT_DIR"
 
           SSH_OPTS=(-i "$SSH_KEY" -p "$ORACLE_PORT" -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
@@ -281,7 +281,7 @@ jobs:
             echo "- Source release: [${RELEASE_TAG}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG})"
             echo "- File: \`${ASSET_NAME}\`"
             echo "- SHA-256: \`${SHA256}\`"
-            echo "- [Download the single-file package artifact](${ARTIFACT_URL=}"
+            echo "- [Download the single-file package artifact](${ARTIFACT_URL})"
             echo
             echo "The downloaded artifact is a ZIP containing exactly one ready-to-install APK/XAPK. Extract it and install the package. No Python, terminal commands, or manual part assembly are required."
           } >> "$GITHUB_STEP_SUMMARY"
