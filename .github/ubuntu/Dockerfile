@@ -370,6 +370,12 @@ unzip -q /tmp/cnai-sdk/platform.zip -d /tmp/cnai-sdk/platform
 mv /tmp/cnai-sdk/platform/android-37.2 /opt/android-sdk/platforms/android-37.2
 rm -rf /opt/android-sdk/platforms/android-37.2/data/res \
   /opt/android-sdk/platforms/android-37.2/android-stubs-src.jar
+# Accept every licence required by the SDK packages already embedded in this image.
+# This is the headless equivalent of accepting licences in Android Studio.
+yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager \
+  --sdk_root=/opt/android-sdk --licenses
+test -s /opt/android-sdk/licenses/android-sdk-license
+
 
 printf 'android.aapt2FromMavenOverride=/usr/local/bin/aapt2\n' > /root/.gradle/gradle.properties
 rm -rf /tmp/cnai-sdk
