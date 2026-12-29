@@ -194,6 +194,7 @@ def package_release_assets(
     if oversized:
         shutil.copy2(Path(__file__).with_name("assemble_cnai_release.py"),
                      output_dir / "assemble_cnai_release.py")
+        shutil.copy2(Path(__file__), output_dir / "package_release_assets.py")
         readme = [
             "CNAI large release assets",
             "",

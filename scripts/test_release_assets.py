@@ -54,6 +54,7 @@ class ReleaseAssetPackagingTests(unittest.TestCase):
             self.assertLessEqual(part["size_bytes"], 700)
         self.assertTrue((self.output / "large.xapk.sha256").is_file())
         self.assertTrue((self.output / "assemble_cnai_release.py").is_file())
+        self.assertTrue((self.output / "package_release_assets.py").is_file())
         self.assertTrue((self.output / "README-ASSEMBLE-LARGE-ASSETS.txt").is_file())
         assembled = ASSEMBLER.assemble_release_assets(self.output)
         self.assertEqual([self.output / "large.xapk"], assembled)
