@@ -624,3 +624,318 @@ jobs:
       - name: Report release location
         if: steps.prepare.outputs.skip_build != 'true' && github.event_name != 'pull_request'
         run: echo "CNAI APKs published at https://github.com/$GITHUB_REPOSITORY/releases/tag/v1.0.$GITHUB_RUN_NUMBER"
+
+  oracle-single-file-apk:
+    name: Reassemble and publish one full APK on Oracle
+    needs: build-and-release
+    if: ${{ github.event_name != 'pull_request' && needs.build-and-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Resolve this run's Release APK and prepare Oracle SSH
+        id: resolve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORACLE_PRIVATE_KEY: ${{ secrets.CN_ORACLE_PRIVATE_KEY }}
+          ORACLE_USERNAME_INPUT: ${{ secrets.CN_ORACLE_USERNAME }}
+          ORACLE_PORT_INPUT: ${{ secrets.CN_ORACLE_PORT }}
+          ORACLE_IP_INPUT: ${{ secrets.CN_ORACLE_IP }}
+        run: |
+          set -euo pipefail
+          set +x
+
+          RELEASE_TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          [[ -n "$ORACLE_PRIVATE_KEY" && -n "$ORACLE_USERNAME_INPUT" && -n "$ORACLE_PORT_INPUT" && -n "$ORACLE_IP_INPUT" ]]
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null
+
+          ASSET_NAMES="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          ASSET_NAME="$(printf '%s\n' "$ASSET_NAMES" | python3 -c '
+          import sys
+          names = [line.strip() for line in sys.stdin if line.strip()]
+          # Prefer a signed release APK. Fall back to the verified Debug APK
+          # only when this build has no signed Release APK.
+          candidates = []
+          for kind in ("release", "debug"):
+              suffix = f"-{kind}.apk.parts.json"
+              matches = [name for name in names if name.endswith(suffix)]
+              if matches:
+                  candidates = matches
+                  break
+          if len(candidates) != 1:
+              print("Could not identify exactly one APK manifest.", file=sys.stderr)
+              print("APK manifests found:", file=sys.stderr)
+              for name in names:
+                  if name.endswith(".apk.parts.json"):
+                      print("  " + name, file=sys.stderr)
+              raise SystemExit(1)
+          print(candidates[0][:-len(".parts.json")])
+          ')"
+
+          if [[ ! "$ASSET_NAME" =~ ^CNAI-[A-Za-z0-9._+-]+-(release|debug)\.apk$ ]]; then
+            echo "::error::Unexpected APK asset name: $ASSET_NAME"
+            exit 1
+          fi
+
+          ORACLE_USERNAME="$(printf '%s' "$ORACLE_USERNAME_INPUT" | tr -d '\r\n')"
+          ORACLE_PORT="$(printf '%s' "$ORACLE_PORT_INPUT" | tr -d '\r\n ')"
+          ORACLE_IP="$(printf '%s' "$ORACLE_IP_INPUT" | tr -d '\r\n ')"
+          [[ "$ORACLE_USERNAME" =~ ^[A-Za-z0-9._-]+$ ]]
+          [[ "$ORACLE_IP" =~ ^[A-Za-z0-9.-]+$ ]]
+          [[ "$ORACLE_PORT" =~ ^[0-9]{1,5}$ ]] && (( ORACLE_PORT > 0 && ORACLE_PORT <= 65535 ))
+
+          SSH_DIR="$RUNNER_TEMP/cnai-oracle-postbuild"
+          mkdir -p "$SSH_DIR"
+          RAW_KEY="$SSH_DIR/key.raw"
+          NORMALIZED_KEY="$SSH_DIR/key.normalized"
+          DECODED_KEY="$SSH_DIR/key.base64"
+          printf '%s' "$ORACLE_PRIVATE_KEY" > "$RAW_KEY"
+          chmod 600 "$RAW_KEY"
+
+          if ! ssh-keygen -y -f "$RAW_KEY" >/dev/null 2>&1; then
+            python3 - "$RAW_KEY" "$NORMALIZED_KEY" <<'PY'
+          import pathlib
+          import sys
+          raw = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          raw = raw.strip().strip('"').replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "")
+          pathlib.Path(sys.argv[2]).write_text(raw + "\n", encoding="utf-8")
+          PY
+            if ssh-keygen -y -f "$NORMALIZED_KEY" >/dev/null 2>&1; then
+              cp "$NORMALIZED_KEY" "$RAW_KEY"
+            elif base64 --decode "$RAW_KEY" > "$DECODED_KEY" 2>/dev/null && ssh-keygen -y -f "$DECODED_KEY" >/dev/null 2>&1; then
+              cp "$DECODED_KEY" "$RAW_KEY"
+            else
+              echo "::error::CN_ORACLE_PRIVATE_KEY is not a supported unencrypted OpenSSH/PEM key."
+              exit 1
+            fi
+          fi
+
+          SSH_KEY="$SSH_DIR/key"
+          install -m 0600 "$RAW_KEY" "$SSH_KEY"
+          REMOTE_DIR="/tmp/cnai-postbuild-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          ORACLE_DEST="${ORACLE_USERNAME}@${ORACLE_IP}"
+          {
+            echo "SSH_KEY=$SSH_KEY"
+            echo "ORACLE_USERNAME=$ORACLE_USERNAME"
+            echo "ORACLE_PORT=$ORACLE_PORT"
+            echo "ORACLE_IP=$ORACLE_IP"
+            echo "REMOTE_DIR=$REMOTE_DIR"
+            echo "RELEASE_TAG=$RELEASE_TAG"
+          } >> "$GITHUB_ENV"
+
+          SSH_OPTS=(-i "$SSH_KEY" -p "$ORACLE_PORT" -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+          echo "Checking Oracle SSH and available disk space..."
+          REMOTE_DF="$(ssh "${SSH_OPTS[@]}" "$ORACLE_DEST" "mkdir -p '$REMOTE_DIR' && command -v python3 >/dev/null && df -Pk '$REMOTE_DIR'")"
+          FREE_KB="$(printf '%s\n' "$REMOTE_DF" | awk 'NR==2 {print $4}')"
+          if [[ ! "$FREE_KB" =~ ^[0-9]+$ ]] || (( FREE_KB < 8388608 )); then
+            echo "::error::Oracle needs at least 8 GiB free for the parts and reconstructed APK."
+            printf '%s\n' "$REMOTE_DF"
+            exit 1
+          fi
+
+          {
+            echo "release_tag=$RELEASE_TAG"
+            echo "asset_name=$ASSET_NAME"
+          } >> "$GITHUB_OUTPUT"
+          echo "Selected $ASSET_NAME from $RELEASE_TAG for post-build Oracle reassembly."
+
+      - name: Download and validate only the selected APK parts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
+          ASSET_NAME: ${{ steps.resolve.outputs.asset_name }}
+        run: |
+          set -euo pipefail
+          INPUT_DIR="$RUNNER_TEMP/cnai-oracle-postbuild-input"
+          mkdir -p "$INPUT_DIR"
+
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "${ASSET_NAME}.part-*" \
+            --pattern "${ASSET_NAME}.parts.json" \
+            --pattern "${ASSET_NAME}.sha256" \
+            --pattern "assemble_cnai_release.py" \
+            --pattern "package_release_assets.py" \
+            --dir "$INPUT_DIR"
+
+          python3 - "$INPUT_DIR" "$ASSET_NAME" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          folder = pathlib.Path(sys.argv[1])
+          asset_name = sys.argv[2]
+          manifest_path = folder / f"{asset_name}.parts.json"
+          checksum_path = folder / f"{asset_name}.sha256"
+          required = [
+              manifest_path,
+              checksum_path,
+              folder / "assemble_cnai_release.py",
+              folder / "package_release_assets.py",
+          ]
+          missing = [path.name for path in required if not path.is_file() or path.stat().st_size == 0]
+          if missing:
+              raise SystemExit(f"Release is missing required packaging files: {missing}")
+
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          if manifest.get("format") != "cnai-release-parts-v1":
+              raise SystemExit("Unsupported release parts manifest format")
+          parts = manifest.get("parts")
+          if not isinstance(parts, list) or not parts:
+              raise SystemExit("Release parts manifest has no parts")
+
+          total = 0
+          seen = set()
+          for record in parts:
+              if not isinstance(record, dict):
+                  raise SystemExit("Invalid release part record")
+              name = record.get("name")
+              if (not isinstance(name, str) or pathlib.Path(name).name != name
+                      or "/" in name or "\\" in name
+                      or not name.startswith(asset_name + ".part-")):
+                  raise SystemExit(f"Unsafe or unexpected release part name: {name!r}")
+              if name in seen:
+                  raise SystemExit(f"Duplicate release part: {name}")
+              seen.add(name)
+              part = folder / name
+              if not part.is_file() or part.stat().st_size != record.get("size_bytes"):
+                  raise SystemExit(f"Missing or incorrectly sized release part: {name}")
+              total += part.stat().st_size
+
+          if total != manifest.get("size_bytes"):
+              raise SystemExit("Release part sizes do not match the declared APK size")
+          print(f"Validated {len(parts)} parts for {asset_name} ({total} bytes)")
+          PY
+
+      - name: Transfer APK parts to Oracle, reassemble and verify
+        id: assemble
+        shell: bash
+        env:
+          ASSET_NAME: ${{ steps.resolve.outputs.asset_name }}
+        run: |
+          set -euo pipefail
+          INPUT_DIR="$RUNNER_TEMP/cnai-oracle-postbuild-input"
+          OUTPUT_DIR="$RUNNER_TEMP/cnai-oracle-postbuild-output"
+          ORACLE_DEST="${ORACLE_USERNAME}@${ORACLE_IP}"
+          mkdir -p "$OUTPUT_DIR"
+
+          SSH_OPTS=(-i "$SSH_KEY" -p "$ORACLE_PORT" -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+          SCP_OPTS=(-i "$SSH_KEY" -P "$ORACLE_PORT" -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+
+          shopt -s nullglob
+          PART_FILES=("$INPUT_DIR/${ASSET_NAME}.part-"*)
+          if (( ${#PART_FILES[@]} == 0 )); then
+            echo "::error::No split parts were downloaded for $ASSET_NAME"
+            exit 1
+          fi
+
+          scp "${SCP_OPTS[@]}" \
+            "${PART_FILES[@]}" \
+            "$INPUT_DIR/${ASSET_NAME}.parts.json" \
+            "$INPUT_DIR/${ASSET_NAME}.sha256" \
+            "$INPUT_DIR/assemble_cnai_release.py" \
+            "$INPUT_DIR/package_release_assets.py" \
+            "$ORACLE_DEST:$REMOTE_DIR/"
+
+          echo "Reassembling the full APK on Oracle and checking SHA-256..."
+          ssh "${SSH_OPTS[@]}" "$ORACLE_DEST" \
+            "cd '$REMOTE_DIR' && python3 assemble_cnai_release.py --directory . && sha256sum --check '$ASSET_NAME.sha256' && test -s '$ASSET_NAME'"
+
+          echo "Returning the single reconstructed APK to the GitHub runner..."
+          scp "${SCP_OPTS[@]}" "$ORACLE_DEST:$REMOTE_DIR/$ASSET_NAME" "$OUTPUT_DIR/$ASSET_NAME"
+          scp "${SCP_OPTS[@]}" "$ORACLE_DEST:$REMOTE_DIR/$ASSET_NAME.sha256" "$OUTPUT_DIR/$ASSET_NAME.sha256"
+
+          (cd "$OUTPUT_DIR" && sha256sum --check "$ASSET_NAME.sha256")
+          SIZE_BYTES="$(stat -c '%s' "$OUTPUT_DIR/$ASSET_NAME")"
+          SHA256="$(awk '{print $1}' "$OUTPUT_DIR/$ASSET_NAME.sha256")"
+          [[ "$SIZE_BYTES" =~ ^[0-9]+$ && "$SIZE_BYTES" -gt 0 ]]
+          [[ "$SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+
+          echo "asset_name=$ASSET_NAME" >> "$GITHUB_OUTPUT"
+          echo "size_bytes=$SIZE_BYTES" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "output_file=$OUTPUT_DIR/$ASSET_NAME" >> "$GITHUB_OUTPUT"
+          if (( SIZE_BYTES >= 2147483648 )); then
+            echo "publish_as_artifact=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish_as_artifact=false" >> "$GITHUB_OUTPUT"
+          fi
+          rm -rf "$INPUT_DIR"
+
+      - name: Upload one-file APK artifact when the APK exceeds GitHub Release limit
+        id: artifact
+        if: steps.assemble.outputs.publish_as_artifact == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: CNAI-Full-APK-${{ steps.resolve.outputs.release_tag }}
+          path: ${{ steps.assemble.outputs.output_file }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish the full APK or link the one-file artifact from the Release
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
+          ASSET_NAME: ${{ steps.assemble.outputs.asset_name }}
+          APK_PATH: ${{ steps.assemble.outputs.output_file }}
+          SIZE_BYTES: ${{ steps.assemble.outputs.size_bytes }}
+          SHA256: ${{ steps.assemble.outputs.sha256 }}
+          PUBLISH_AS_ARTIFACT: ${{ steps.assemble.outputs.publish_as_artifact }}
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          set -euo pipefail
+          RELEASE_PAGE="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
+
+          if [[ "$PUBLISH_AS_ARTIFACT" == "true" ]]; then
+            [[ -n "$ARTIFACT_URL" ]]
+            DOWNLOAD_LINK="$ARTIFACT_URL"
+            DELIVERY="GitHub Actions artifact (90-day retention). Download the ZIP and extract the single APK."
+            echo "The APK is >= 2 GiB, so GitHub will not accept it as one Release asset. Publishing the one-file artifact instead."
+          else
+            gh release upload "$RELEASE_TAG" "$APK_PATH" --clobber --repo "$GITHUB_REPOSITORY"
+            DOWNLOAD_LINK="$RELEASE_PAGE"
+            DELIVERY="Attached directly to this GitHub Release as a single APK."
+          fi
+
+          NOTES_FILE="$RUNNER_TEMP/cnai-release-notes-${RELEASE_TAG}.md"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body' > "$NOTES_FILE"
+          if ! grep -Fq '<!-- cnai-single-file-apk -->' "$NOTES_FILE"; then
+            cat >> "$NOTES_FILE" <<EOF
+
+          <!-- cnai-single-file-apk -->
+          ## Single-file APK
+          - [Download the complete APK]($DOWNLOAD_LINK)
+          - File: `$ASSET_NAME`
+          - Size: $SIZE_BYTES bytes
+          - SHA-256: `$SHA256`
+          - Delivery: $DELIVERY
+          EOF
+          fi
+
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$NOTES_FILE"
+
+          {
+            echo "# CNAI single-file APK is ready"
+            echo
+            echo "- Release: [$RELEASE_TAG]($RELEASE_PAGE)"
+            echo "- File: `$ASSET_NAME`"
+            echo "- Size: $SIZE_BYTES bytes"
+            echo "- SHA-256: `$SHA256`"
+            echo "- Download: $DOWNLOAD_LINK"
+            echo "- Delivery: $DELIVERY"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove temporary files from Oracle
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${REMOTE_DIR:-}" && -n "${SSH_KEY:-}" && -n "${ORACLE_USERNAME:-}" && -n "${ORACLE_IP:-}" && -n "${ORACLE_PORT:-}" ]]; then
+            ORACLE_DEST="${ORACLE_USERNAME}@${ORACLE_IP}"
+            SSH_OPTS=(-i "$SSH_KEY" -p "$ORACLE_PORT" -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+            ssh "${SSH_OPTS[@]}" "$ORACLE_DEST" "rm -rf -- '$REMOTE_DIR'" || true
+          fi
