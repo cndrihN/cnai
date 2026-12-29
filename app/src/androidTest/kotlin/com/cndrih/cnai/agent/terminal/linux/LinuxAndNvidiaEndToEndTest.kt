@@ -262,7 +262,7 @@ class LinuxAndNvidiaEndToEndTest {
         val sdkManager = File(rootfs, "opt/android-sdk/cmdline-tools/latest/bin/sdkmanager")
         val acceptedLicense = File(rootfs, "opt/android-sdk/licenses/android-sdk-license")
         val acceptanceHelper = File(rootfs, "usr/local/bin/cnai-android-sdk-accept-licenses")
-        val gradleInit = File(rootfs, "root/.gradle/init.d/cnai-android-google-maven.gradle")
+        val gradleInit = File(rootfs, "root/.gradle/init.d/cnai-android-google-maven.init.gradle")
 
         assertTrue("Embedded Android SDK manager is missing", sdkManager.isFile && sdkManager.canExecute())
         assertTrue(
