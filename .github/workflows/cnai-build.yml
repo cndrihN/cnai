@@ -3,8 +3,15 @@ name: CNAI - Build and Release
 on:
   push:
     branches: [main]
+    # Workflow-only maintenance must not trigger the full Android build/test job.
+    paths-ignore:
+      - ".github/workflows/cnai-build.yml"
+      - ".github/workflows/cnai-oracle-single-file.yml"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - ".github/workflows/cnai-build.yml"
+      - ".github/workflows/cnai-oracle-single-file.yml"
   workflow_dispatch:
 
 permissions:
