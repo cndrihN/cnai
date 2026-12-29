@@ -1,7 +1,13 @@
 name: CNAI - Oracle Single-file Release Package
-run-name: "CNAI Oracle single-file ${{ inputs.package_type }} · ${{ inputs.release_tag }}"
+run-name: "CNAI Oracle single-file ${{ inputs.package_type || 'apk' }} · ${{ inputs.release_tag || 'latest' }}"
 
 on:
+  # Temporary config-only trigger to validate this isolated workflow after changes.
+  # The normal Android build workflow ignores this path.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cnai-oracle-single-file.yml"
   workflow_dispatch:
     inputs:
       release_tag:
@@ -36,8 +42,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_RELEASE: ${{ inputs.release_tag }}
-          PACKAGE_TYPE: ${{ inputs.package_type }}
+          REQUESTED_RELEASE: ${{ inputs.release_tag || 'latest' }}
+          PACKAGE_TYPE: ${{ inputs.package_type || 'apk' }}
           ORACLE_PRIVATE_KEY: ${{ secrets.CN_ORACLE_PRIVATE_KEY }}
           ORACLE_USERNAME_INPUT: ${{ secrets.CN_ORACLE_USERNAME }}
           ORACLE_PORT_INPUT: ${{ secrets.CN_ORACLE_PORT }}
