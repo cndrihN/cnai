@@ -12,6 +12,8 @@ class UbuntuEnvironmentInstallerTest {
         assertTrue(notice.startsWith("#!/bin/sh\n"))
         assertTrue(notice.contains("ANDROID_HOME=/opt/android-sdk"))
         assertTrue(notice.contains("sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8"))
+        assertTrue(notice.contains("cnai-android-sdk-accept-licenses"))
+        assertTrue(notice.contains("Google Maven for AndroidX, Compose Material 3 and Material Components"))
         assertTrue(notice.contains("qemu-user on ARM64"))
         assertTrue(notice.contains("GitHub CLI (gh)"))
         assertTrue(notice.contains("SSH/SCP/SFTP"))
@@ -35,6 +37,32 @@ class UbuntuEnvironmentInstallerTest {
         assertFalse(notice.contains("not provisioned"))
     }
     @Test
+    fun androidSdkLicenseHelperAcceptsHeadlessLicencesAndVerifiesTheSdkRoot() {
+        val script = UbuntuEnvironmentInstaller.ANDROID_SDK_LICENSE_ACCEPTANCE_SCRIPT
+
+        assertTrue(script.startsWith("#!/usr/bin/env bash\\n"))
+        assertTrue(script.contains("SDKMANAGER"))
+        assertTrue(script.contains("yes |"))
+        assertTrue(script.contains("--sdk_root="))
+        assertTrue(script.contains("--licenses"))
+        assertTrue(script.contains("android-sdk-license"))
+        // Keep sdkmanager's exit code as the pipeline result when it closes stdin after acceptance.
+        assertFalse(script.contains("set -o pipefail"))
+    }
+
+    @Test
+    fun gradleDefaultsAddGoogleMavenForPluginsAndAndroidXDependencies() {
+        val initScript = UbuntuEnvironmentInstaller.ANDROID_GOOGLE_MAVEN_INIT_SCRIPT
+
+        assertTrue(initScript.contains("gradle.beforeSettings"))
+        assertTrue(initScript.contains("settings.pluginManagement.repositories"))
+        assertTrue(initScript.contains("settings.dependencyResolutionManagement.repositories"))
+        assertTrue(initScript.contains("google()"))
+        assertTrue(initScript.contains("mavenCentral()"))
+        assertTrue(initScript.contains("gradlePluginPortal()"))
+    }
+
+    @Test
     fun completeBundledRootfsMakesBaseToolsAndDesktopReadyInOneStep() {
         val notInstalled = UbuntuEnvironmentInstaller.statusForEmbeddedBundle(baseReady = false)
         assertFalse(notInstalled.baseReady)
@@ -45,6 +73,14 @@ class UbuntuEnvironmentInstallerTest {
         assertTrue(unpacked.baseReady)
         assertTrue(unpacked.toolsReady)
         assertTrue(unpacked.desktopReady)
+
+        val requiresAndroidBuildMigration = UbuntuEnvironmentInstaller.statusForEmbeddedBundle(
+            baseReady = true,
+            androidBuildSupportReady = false,
+        )
+        assertTrue(requiresAndroidBuildMigration.baseReady)
+        assertFalse("Old rootfs installs must expose the tools migration action", requiresAndroidBuildMigration.toolsReady)
+        assertTrue(requiresAndroidBuildMigration.desktopReady)
     }
 
     @Test
