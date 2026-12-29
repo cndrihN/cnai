@@ -35,9 +35,18 @@ internal class UbuntuEnvironmentInstaller(
 
     fun lastErrorMessage(): String? = installationError
 
-    fun status(): UbuntuEnvironmentStatus = statusForEmbeddedBundle(
-        baseReady = LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath),
-    )
+    fun status(): UbuntuEnvironmentStatus {
+        val baseReady = LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath)
+        return statusForEmbeddedBundle(
+            baseReady = baseReady,
+            androidBuildSupportReady = baseReady && androidBuildSupportReady(rootfs),
+        )
+    }
+
+    private fun androidBuildSupportReady(targetRoot: File): Boolean =
+        File(targetRoot, "usr/local/bin/cnai-android-sdk-accept-licenses").canExecute() &&
+            File(targetRoot, "root/.gradle/init.d/cnai-android-google-maven.gradle").isFile &&
+            File(targetRoot, "opt/android-sdk/licenses/android-sdk-license").isFile
 
     private fun writeRuntimeHelpers(targetRoot: File) {
         writeExecutable(targetRoot, "usr/local/bin/cn-apt", aptHelperScript())
@@ -78,6 +87,15 @@ internal class UbuntuEnvironmentInstaller(
         writeExecutable(targetRoot, "usr/local/bin/cnai-install-kotlin", OFFLINE_KOTLIN_INSTALLER_SCRIPT)
 
         writeExecutable(targetRoot, "usr/local/bin/cn-android-build", ANDROID_BUILD_NOTICE)
+        writeExecutable(
+            targetRoot,
+            "usr/local/bin/cnai-android-sdk-accept-licenses",
+            ANDROID_SDK_LICENSE_ACCEPTANCE_SCRIPT,
+        )
+        File(targetRoot, "root/.gradle/init.d/cnai-android-google-maven.gradle").apply {
+            parentFile?.mkdirs()
+            writeText(ANDROID_GOOGLE_MAVEN_INIT_SCRIPT)
+        }
     }
 
     private fun writeExecutable(targetRoot: File, relativePath: String, script: String) {
@@ -326,9 +344,30 @@ internal class UbuntuEnvironmentInstaller(
             return@withLockIo false
         }
         installationError = null
-        // Kept for compatibility with existing UI routes. The complete CLI and
-        // development toolchain is already included in the verified rootfs asset.
-        onProgress(UbuntuInstallProgress("Ubuntu developer tools are already bundled; no separate install is needed"))
+        onProgress(UbuntuInstallProgress("Preparing Android SDK licences and Google Maven defaults"))
+        // Also migrates existing Ubuntu rootfs installations created by older CNAI releases.
+        writeRuntimeHelpers(rootfs)
+
+        val sdkLicense = File(rootfs, "opt/android-sdk/licenses/android-sdk-license")
+        if (!sdkLicense.isFile) {
+            val acceptance = InstallerShellRunner.run(
+                command = "/usr/local/bin/cnai-android-sdk-accept-licenses",
+                timeoutSeconds = 180,
+                environment = TerminalEnvironment.UBUNTU,
+                linuxRootfsPath = rootfs.absolutePath,
+            )
+            if (acceptance.exitCode != 0 || !sdkLicense.isFile) {
+                installationError = "Android SDK licence acceptance failed. Check the Ubuntu network connection and run cnai-android-sdk-accept-licenses again. Output: ${acceptance.output.takeLast(2_000)}"
+                return@withLockIo false
+            }
+        }
+
+        if (!androidBuildSupportReady(rootfs)) {
+            installationError = "Android SDK build support is incomplete. Run the Ubuntu tools setup again."
+            return@withLockIo false
+        }
+
+        onProgress(UbuntuInstallProgress("Android SDK licences and Google Maven repositories are ready"))
         File(rootfs, UbuntuEnvironmentPaths.TOOLS_MARKER).writeText(
             "distribution=ubuntu\\nversion=${UbuntuEnvironmentPaths.VERSION}\\ntoolset=$TOOLSET_REVISION\\n",
         )
@@ -418,10 +457,13 @@ internal class UbuntuEnvironmentInstaller(
             "arm64-v8a" in supportedAbis ||
                 (apiLevel >= 35 && "x86_64" in supportedAbis)
 
-        internal fun statusForEmbeddedBundle(baseReady: Boolean): UbuntuEnvironmentStatus =
+        internal fun statusForEmbeddedBundle(
+            baseReady: Boolean,
+            androidBuildSupportReady: Boolean = baseReady,
+        ): UbuntuEnvironmentStatus =
             UbuntuEnvironmentStatus(
                 baseReady = baseReady,
-                toolsReady = baseReady,
+                toolsReady = baseReady && androidBuildSupportReady,
                 desktopReady = baseReady,
             )
 
@@ -432,6 +474,8 @@ internal class UbuntuEnvironmentInstaller(
             CNAI's embedded Ubuntu includes the Android SDK command-line build chain:
               ANDROID_HOME=/opt/android-sdk
               sdkmanager, aapt, aapt2, aidl, zipalign, apksigner, d8, android.jar (API 37.2)
+              cnai-android-sdk-accept-licenses accepts headless SDK licences for newly installed components
+              Global Gradle defaults include Google Maven for AndroidX, Compose Material 3 and Material Components
               GitHub CLI (gh) from GitHub's official APT repository
               OpenJDK 21 (ARM64), Gradle 9.9.4 and Kotlin CLI 2.4.21 (kotlinc/kotlin/kapt)
               Office files: DOC/DOCX/ODT/RTF, XLS/XLSX/XLSM/ODS/CSV and PPT/PPTX/ODP
@@ -450,12 +494,54 @@ internal class UbuntuEnvironmentInstaller(
               apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
 
             Install additional SDK components (for example an NDK or another platform):
+              cnai-android-sdk-accept-licenses
               sdkmanager "ndk;27.2.12479018"
 
             Source checkout helper: run cnai-checkout for the CNAI repository.
             NOTICE
         """.trimIndent() + "\n"
-        private const val TOOLSET_REVISION = "7"
+        internal val ANDROID_SDK_LICENSE_ACCEPTANCE_SCRIPT = """
+            #!/usr/bin/env bash
+            set -eu
+
+            SDK_ROOT="§{ANDROID_SDK_ROOT:-§{ANDROID_HOME:-/opt/android-sdk}}"
+            SDKMANAGER="§{ANDROID_SDKMANAGER:-§SDK_ROOT/cmdline-tools/latest/bin/sdkmanager}"
+
+            if [ ! -x "§SDKMANAGER" ]; then
+              echo "Android SDK manager not found or not executable: §SDKMANAGER" >&2
+              exit 127
+            fi
+
+            mkdir -p "§SDK_ROOT/licenses"
+            echo "Accepting Android SDK component licences in §SDK_ROOT..."
+            # Do not enable pipefail here: sdkmanager may close stdin once all prompts are answered.
+            yes | "§SDKMANAGER" --sdk_root="§SDK_ROOT" --licenses
+
+            if [ ! -s "§SDK_ROOT/licenses/android-sdk-license" ]; then
+              echo "sdkmanager completed without creating android-sdk-license." >&2
+              exit 1
+            fi
+
+            echo "Android SDK licences accepted."
+        """.trimIndent().replace('§', 36.toChar()) + "\\n"
+
+        internal val ANDROID_GOOGLE_MAVEN_INIT_SCRIPT = """
+            // CNAI Android development defaults: keep AndroidX and Material artifacts resolvable
+            // for projects that omit Google's Maven repository in their settings file.
+            gradle.beforeSettings { settings ->
+                settings.pluginManagement.repositories {
+                    google()
+                    mavenCentral()
+                    gradlePluginPortal()
+                }
+                settings.dependencyResolutionManagement.repositories {
+                    google()
+                    mavenCentral()
+                }
+            }
+        """.trimIndent() + "\\n"
+
+        private const val TOOLSET_REVISION = "8"
         private const val DESKTOP_REVISION = "2"
         internal val OFFLINE_GRADLE_INSTALLER_SCRIPT = """
             #!/bin/sh
