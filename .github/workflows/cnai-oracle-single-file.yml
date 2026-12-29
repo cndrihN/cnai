@@ -61,17 +61,29 @@ jobs:
           ASSET_NAMES="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
           ASSET_NAME="$(printf '%s\n' "$ASSET_NAMES" | python3 -c '
           import sys
-          package_type = sys.argv[1]
-          suffix = f".release.{package_type}.parts.json"
+          package_type = sys.argv[1].lower()
+          asset_names = [line.strip() for line in sys.stdin if line.strip()]
+          # Release assets are named CNAI-vX.Y.Z-release.apk.parts.json
+          # (or .xapk.parts.json): the separator before "release" is a hyphen.
+          suffix = f"-release.{package_type}.parts.json"
+          matching_manifests = [
+              name for name in asset_names if name.endswith(suffix)
+          ]
           candidates = [
-              name.strip()[:-len(".parts.json")]
-              for name in sys.stdin
-              if name.strip().endswith(suffix)
+              name[:-len(".parts.json")] for name in matching_manifests
           ]
           if len(candidates) != 1:
-              raise SystemExit(
-                  f"Expected exactly one signed release {package_type.upper()} manifest; found {len(candidates)}"
+              print(
+                  f"Expected exactly one signed release {package_type.upper()} manifest; "
+                  f"found {len(candidates)}.",
+                  file=sys.stderr,
               )
+              print("Matching manifests: " + repr(matching_manifests), file=sys.stderr)
+              print("Available APK/XAPK manifests:", file=sys.stderr)
+              for name in asset_names:
+                  if name.endswith((".apk.parts.json", ".xapk.parts.json")):
+                      print("  " + name, file=sys.stderr)
+              raise SystemExit(1)
           print(candidates[0])
           ' "$PACKAGE_TYPE")"
 
