@@ -560,6 +560,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Split APK and XAPK assets for GitHub Releases
+        if: steps.prepare.outputs.skip_build != 'true' && github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          python3 scripts/package_release_assets.py split \
+            --input-dir "$RUNNER_TEMP/cnai-release" \
+            --output-dir "$RUNNER_TEMP/cnai-release-assets" \
+            --chunk-bytes 1887436800
+          echo "Prepared GitHub-release-safe APK/XAPK parts and SHA-256 manifests:"
+          find "$RUNNER_TEMP/cnai-release-assets" -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
+
       - name: Publish CNAI APK and XAPK release assets
         if: steps.prepare.outputs.skip_build != 'true' && github.event_name != 'pull_request'
         env:
@@ -576,8 +587,9 @@ jobs:
           - Version: $VERSION_NAME
           - Version code: $VERSION_CODE
           - Source commit: $CNAI_IMPORT_COMMIT
-          - APK and universal ARM64 XAPK files include SHA-256 checksum sidecars.
-          - XAPK bundles contain the verified base APK and installer manifest.
+          - APK and universal ARM64 XAPK files are published as ordered parts below 2 GiB per GitHub asset.
+          - Download every part and its .parts.json manifest, then run: python3 assemble_release_asset.py assemble --manifest '<asset-name>.parts.json'
+          - The assembler verifies each part and the reconstructed file with SHA-256.
           - A signed release APK/XAPK is attached only when persistent release-signing secrets are configured; otherwise use the debug build.
 
           CNAI Android app · maintained by cndrihN: https://github.com/cndrihN/cnai
@@ -585,10 +597,10 @@ jobs:
           )"
 
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$RUNNER_TEMP"/cnai-release/* \
+            gh release upload "$RELEASE_TAG" "$RUNNER_TEMP"/cnai-release-assets/* \
               --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$RELEASE_TAG" "$RUNNER_TEMP"/cnai-release/* \
+            gh release create "$RELEASE_TAG" "$RUNNER_TEMP"/cnai-release-assets/* \
               --repo "$GITHUB_REPOSITORY" \
               --target "$CNAI_IMPORT_COMMIT" \
               --title "$RELEASE_TITLE" \
