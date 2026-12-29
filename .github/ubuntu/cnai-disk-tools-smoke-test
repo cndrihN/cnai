@@ -241,8 +241,8 @@ echo "QEMU_AARCH64_TCG_STARTUP_OK"
 # Android boot-image tooling: build a newc ramdisk with AOSP mkbootfs,
 # pack a v0 Android boot image, then unpack it and compare both payloads.
 mkdir -p "$TEST_ROOT/ramdisk-root/etc"
-printf 'CNAI Android boot image ramdisk\\n' > "$TEST_ROOT/ramdisk-root/etc/init.rc"
-printf 'CNAI Android kernel fixture\\n' > "$TEST_ROOT/kernel.bin"
+printf 'CNAI Android boot image ramdisk\n' > "$TEST_ROOT/ramdisk-root/etc/init.rc"
+printf 'CNAI Android kernel fixture\n' > "$TEST_ROOT/kernel.bin"
 mkbootfs "$TEST_ROOT/ramdisk-root" > "$TEST_ROOT/ramdisk.cpio"
 gzip -n -c "$TEST_ROOT/ramdisk.cpio" > "$TEST_ROOT/ramdisk.cpio.gz"
 mkbootimg --kernel "$TEST_ROOT/kernel.bin" \
