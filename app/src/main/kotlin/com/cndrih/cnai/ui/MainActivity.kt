@@ -14,6 +14,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -152,13 +155,17 @@ class MainActivity : ComponentActivity() {
                                 show = true,
                                 backdrop = currentGlassOverlayBackdrop(),
                                 title = "Approve download or installation?",
-                                onDismissRequest = {
-                                    DownloadApprovalCoordinator.respond(request.id, approved = false)
-                                },
+                                // This is a security decision: outside taps and Back must not silently deny it.
+                                // Only the explicit Disapprove / Approve buttons resolve the pending request.
+                                onDismissRequest = {},
                             ) {
                                 Text(
                                     text = request.summary,
-                                    modifier = Modifier.padding(16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 280.dp)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(16.dp),
                                 )
                                 DialogActions(
                                     cancelText = "Disapprove",
