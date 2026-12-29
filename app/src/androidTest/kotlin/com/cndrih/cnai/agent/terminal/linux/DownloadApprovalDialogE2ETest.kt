@@ -65,7 +65,7 @@ class DownloadApprovalDialogE2ETest {
                     append(": python3 -c 'print(")
                     append("approval-scroll-preview-")
                     append(index)
-                    append(")'\\n")
+                    append(")'\n")
                 }
             }
             val result = CompletableFuture.supplyAsync {
