@@ -37,16 +37,8 @@ CNAI can work as a regular AI assistant without Root. Optional Root, Accessibili
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/Screenshots/chat_breeno_analysis.jpg" alt="CNAI chat and model reasoning" width="32%" />
-  <img src="docs/Screenshots/terminal_tui.jpg" alt="CNAI terminal" width="32%" />
-  <img src="docs/Screenshots/settings.jpg" alt="CNAI settings" width="32%" />
-</p>
-<p align="center">
-  <img src="docs/Screenshots/assistant_wake.jpg" alt="CNAI voice assistant" width="32%" />
-  <img src="docs/Screenshots/vibe_coding.jpg" alt="CNAI coding workflow" width="32%" />
-  <img src="docs/Screenshots/characters.jpg" alt="CNAI character library" width="32%" />
-</p>
+**Pending.** Screenshots will be added when the production UI captures are ready.
+
 
 ## Download and installation
 
