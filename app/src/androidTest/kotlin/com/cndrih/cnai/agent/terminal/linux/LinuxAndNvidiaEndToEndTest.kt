@@ -306,7 +306,7 @@ class LinuxAndNvidiaEndToEndTest {
             test "$(cat ${fixturePath}/answer.txt)" = "y"
             test -s ${fixturePath}/sdk/licenses/android-sdk-license
             printf '%s\n' CNAI_ANDROID_SDK_LICENSE_ACCEPTANCE_OK
-        """.trimIndent().replace('${fixturePath}', "${fixturePath}")
+        """.trimIndent()
         val licenseResult = runBlocking(Dispatchers.IO) {
             InstallerShellRunner.run(
                 command = licenseCommand,
