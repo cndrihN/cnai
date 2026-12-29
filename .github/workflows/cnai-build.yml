@@ -596,11 +596,18 @@ jobs:
           EOF
           )"
 
+          RELEASE_UPLOAD_DIR="$RUNNER_TEMP/cnai-release-upload"
+          python3 scripts/package_release_assets.py \
+            --source "$RUNNER_TEMP/cnai-release" \
+            --output "$RELEASE_UPLOAD_DIR"
+          echo "Release upload files (maximum 1.8 GB per file):"
+          ls -lh "$RELEASE_UPLOAD_DIR"
+
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$RUNNER_TEMP"/cnai-release-assets/* \
+            gh release upload "$RELEASE_TAG" "$RELEASE_UPLOAD_DIR"/* \
               --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$RELEASE_TAG" "$RUNNER_TEMP"/cnai-release-assets/* \
+            gh release create "$RELEASE_TAG" "$RELEASE_UPLOAD_DIR"/* \
               --repo "$GITHUB_REPOSITORY" \
               --target "$CNAI_IMPORT_COMMIT" \
               --title "$RELEASE_TITLE" \
