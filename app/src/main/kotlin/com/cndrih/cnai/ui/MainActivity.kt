@@ -43,6 +43,7 @@ import com.cndrih.cnai.ui.app.AgentAppTheme
 import com.cndrih.cnai.ui.app.PredictiveBackController
 import com.cndrih.cnai.ui.app.StartupSplashAnimation
 import com.cndrih.cnai.ui.app.installStartupSplash
+import com.cndrih.cnai.ui.app.shouldShowComposeStartupSplash
 import com.cndrih.cnai.ui.components.DialogActions
 import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
 import top.yukonga.miuix.kmp.basic.Text
