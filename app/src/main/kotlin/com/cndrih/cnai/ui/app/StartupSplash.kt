@@ -28,6 +28,13 @@ internal fun ComponentActivity.installStartupSplash(
     }
 }
 
+/**
+ * Android 12+ always displays the platform splash configured in the activity theme.
+ * The Compose/Lottie splash is only needed as a fallback on Android 11 (API 30).
+ */
+internal fun shouldShowComposeStartupSplash(isRestoring: Boolean, sdkInt: Int): Boolean =
+    !isRestoring && sdkInt < Build.VERSION_CODES.S
+
 internal fun computeRemainingIconAnimationMs(
     animationStart: Instant?,
     animationDuration: Duration?,
