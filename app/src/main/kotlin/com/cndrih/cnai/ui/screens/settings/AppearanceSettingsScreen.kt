@@ -156,7 +156,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     )
                     ThemeModePreview(
                         title = stringResource(R.string.appearance_theme_dark),
-                        appearance = appearance,
                         dark = true,
                         wide = isWideContainer,
                         isSelected = isDark,
