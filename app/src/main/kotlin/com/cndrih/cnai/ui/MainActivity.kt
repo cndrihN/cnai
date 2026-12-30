@@ -1,6 +1,7 @@
 package com.cndrih.cnai.ui
 
 import android.app.UiModeManager
+import android.os.Build
 import android.content.Intent
 import android.os.Bundle
 import android.view.MotionEvent
@@ -76,7 +77,9 @@ class MainActivity : ComponentActivity() {
             val initialAppearance = AppearanceSettingsRepository.settings()
             appliedPredictiveBackEnabled = initialAppearance.predictiveBackEnabled
             setContent {
-                var showStartupSplash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
+                var showStartupSplash by rememberSaveable {
+                    mutableStateOf(shouldShowComposeStartupSplash(savedInstanceState != null, Build.VERSION.SDK_INT))
+                }
                 val appearance by AppearanceSettingsRepository.settingsFlow()
                     .collectAsStateWithLifecycle(initialValue = initialAppearance)
                 val pendingDownloadApproval by DownloadApprovalCoordinator.pending
