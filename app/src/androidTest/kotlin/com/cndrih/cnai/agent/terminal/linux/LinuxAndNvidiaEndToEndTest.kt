@@ -1367,14 +1367,18 @@ class LinuxAndNvidiaEndToEndTest {
         val response = try {
             AgentModelClient.complete(
                 config = config,
-                prompt = "Call terminal exactly once with action=exec, environment=linux and command printf '$marker'. Then reply only OK.",
+                prompt = "Call terminal exactly once with action=exec, environment=linux and command `git --version >/dev/null 2>&1 && printf '$marker'`. Do not supply session_id. Then reply only OK.",
                 toolExecutor = AgentModelClient.ToolExecutor { call ->
                     calls.incrementAndGet()
-                    val args = runCatching { JSONObject(call.argumentsJson.ifBlank { "{}" }) }.getOrNull()
+                    val normalizedArguments = TerminalToolArgumentNormalizer.normalizeArguments(call.name, call.argumentsJson)
+                    val args = runCatching { JSONObject(normalizedArguments.ifBlank { "{}" }) }.getOrNull()
                     val command = args?.optString("command").orEmpty()
+                    val suppliedSessionId = args?.optString("session_id").orEmpty().trim()
+                    // Match RootShellTerminalController: a stale term_... ID is ignored for one-shot exec.
+                    val sessionIsRecoverable = suppliedSessionId.isBlank() || suppliedSessionId.startsWith("term_")
                     val valid = call.name == "terminal" && args != null &&
                         args.optString("action").ifBlank { "exec" } == "exec" &&
-                        args.optString("environment") == "linux" && command.contains(marker)
+                        args.optString("environment") == "linux" && sessionIsRecoverable && command.contains(marker)
                     if (!valid) {
                         rejectedCall.compareAndSet(
                             null,
