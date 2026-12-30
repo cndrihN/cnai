@@ -348,11 +348,13 @@ internal class AlpineEnvironmentInstaller(
             linuxRootfsPath = rootfs.absolutePath,
         )
         val launchFailure = LinuxLaunchDiagnostics.extractFailureTag(result.exitCode, result.output)
+        val outputTail = result.output.takeLast(1_500).replace('\n', ' ').replace('\r', ' ')
         AndroidAgentLogger.info(
             "Alpine environment action=install_tools " +
                 "outcome=${if (result.exitCode == 0) "succeeded" else "failed"} " +
                 "exitCode=${result.exitCode} outputChars=${result.output.length}" +
-                (launchFailure?.let { " failure=$it" }.orEmpty()),
+                (launchFailure?.let { " failure=$it" }.orEmpty()) +
+                (outputTail.takeIf { it.isNotBlank() }?.let { " outputTail=$it" }.orEmpty()),
         )
         return result
     }
@@ -446,11 +448,11 @@ internal class AlpineEnvironmentInstaller(
 
         /** 真机链路只保留一个国内镜像，避免可访问但过慢的源阻塞后续尝试。 */
         internal val APK_MIRROR_BASE_URLS = listOf(
-            "https://mirrors.aliyun.com/alpine",
             "https://dl-cdn.alpinelinux.org/alpine",
+            "https://mirrors.aliyun.com/alpine",
         )
 
-        /** 逐个尝试镜像并把成功者写回 repositories，后续 profile 安装会复用它。 */
+        /** Prefer the official CDN, then try the regional mirror; APK requests have bounded idle timeouts. */
         internal fun apkMirrorScript(): String = "#!/bin/sh\n${apkMirrorScriptBody()}"
 
         private fun apkMirrorScriptBody(): String = buildString {
@@ -459,11 +461,118 @@ internal class AlpineEnvironmentInstaller(
             append("install) shift; [ \"${'$'}#\" -gt 0 ] || exit 64; ")
             append("for cn_apk_mirror in ${APK_MIRROR_BASE_URLS.joinToString(" ")}; do ")
             append("printf '%s\\n' \"${'$'}cn_apk_mirror/v3.24/main\" \"${'$'}cn_apk_mirror/v3.24/community\" > /etc/apk/repositories || exit 65; ")
-            append("if apk update && apk add --no-cache \"${'$'}@\"; then exit 0; fi; ")
+            append("if apk --timeout 30 update && apk --timeout 30 add --no-cache \"${'
             append("done; exit 1;; ")
             append("update) for cn_apk_mirror in ${APK_MIRROR_BASE_URLS.joinToString(" ")}; do ")
             append("printf '%s\\n' \"${'$'}cn_apk_mirror/v3.24/main\" \"${'$'}cn_apk_mirror/v3.24/community\" > /etc/apk/repositories || exit 65; ")
-            append("apk update && exit 0; done; exit 1;; ")
+            append("apk --timeout 30 update && exit 0; done; exit 1;; ")
+            append("*) echo \"usage: cn-apk install PACKAGE... | update\" >&2; exit 64;; esac")
+        }
+
+        internal fun artifactForAbis(abis: List<String>): VerifiedArtifact? =
+            abis.firstNotNullOfOrNull { abi ->
+                when (abi) {
+                    "arm64-v8a" -> VerifiedArtifact(
+                        id = "alpine-minirootfs-aarch64",
+                        version = ALPINE_VERSION,
+                        fileName = "alpine-minirootfs-$ALPINE_VERSION-aarch64.tar.gz",
+                        url = "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/" +
+                            "alpine-minirootfs-$ALPINE_VERSION-aarch64.tar.gz",
+                        sha256 = "f55a90f69052c5bd6f92cb09a8f47065970830b194c917a006fb94028e721259",
+                        sizeBytes = 4_023_732L,
+                        preferredUrls = listOf(
+                            "https://mirrors.aliyun.com/alpine/v3.24/releases/aarch64/" +
+                                "alpine-minirootfs-$ALPINE_VERSION-aarch64.tar.gz",
+                        ),
+                    )
+                    "x86_64" -> VerifiedArtifact(
+                        id = "alpine-minirootfs-x86_64",
+                        version = ALPINE_VERSION,
+                        fileName = "alpine-minirootfs-$ALPINE_VERSION-x86_64.tar.gz",
+                        url = "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/" +
+                            "alpine-minirootfs-$ALPINE_VERSION-x86_64.tar.gz",
+                        sha256 = "41f73e3cf5fa919b8aa5ca6b30dc48f0da2720776d7423e2a7748211456fe081",
+                        sizeBytes = 3_698_422L,
+                        preferredUrls = listOf(
+                            "https://mirrors.aliyun.com/alpine/v3.24/releases/x86_64/" +
+                                "alpine-minirootfs-$ALPINE_VERSION-x86_64.tar.gz",
+                        ),
+                    )
+                    else -> null
+                }
+            }
+
+    }
+}
+
+internal data class InstallerCommandResult(
+    val exitCode: Int,
+    val output: String,
+)
+
+internal object InstallerShellRunner {
+    private const val MAX_OUTPUT_BYTES = 64 * 1024
+
+    suspend fun run(
+        command: String,
+        timeoutSeconds: Long,
+        environment: TerminalEnvironment,
+        linuxRootfsPath: String? = null,
+        identity: String? = null,
+    ): InstallerCommandResult = runInterruptible(Dispatchers.IO) {
+        val supervisor = ShellProcessSupervisor()
+        val process = supervisor.startShellProcess(
+            identity = identity ?: TerminalRuntime.defaultIdentity(environment, linuxRootfsPath),
+            command = command,
+            mergeStderr = true,
+            environment = environment,
+            linuxRootfsPath = linuxRootfsPath,
+        ) ?: return@runInterruptible InstallerCommandResult(exitCode = -1, output = "")
+        val output = ByteArrayOutputStream()
+        val reader = thread(name = "cn-alpine-installer-output", isDaemon = true) {
+            runCatching {
+                process.inputStream.use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        synchronized(output) {
+                            val remaining = (MAX_OUTPUT_BYTES - output.size()).coerceAtLeast(0)
+                            if (remaining > 0) output.write(buffer, 0, count.coerceAtMost(remaining))
+                        }
+                    }
+                }
+            }.logFailure("AlpineEnvironmentInstaller", "process.inputStream.use { input ->")
+        }
+        runCatching { process.outputStream.close() }.logFailure("AlpineEnvironmentInstaller", "process.outputStream.close()")
+        try {
+            val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+            if (!finished) {
+                supervisor.terminateProcessTree(process)
+                reader.join(1_000)
+                InstallerCommandResult(exitCode = -2, output = output.text())
+            } else {
+                reader.join(1_000)
+                InstallerCommandResult(exitCode = process.exitValue(), output = output.text())
+            }
+        } finally {
+            if (process.isAlive) {
+                supervisor.terminateAndReap(process)
+            } else {
+                supervisor.reapProcess(process)
+            }
+            supervisor.unregisterProcess(process)
+        }
+    }
+
+    private fun ByteArrayOutputStream.text(): String =
+        synchronized(this) { toByteArray().decodeToString().trimEnd() }
+}
+}@\"; then exit 0; fi; ")
+            append("done; exit 1;; ")
+            append("update) for cn_apk_mirror in ${APK_MIRROR_BASE_URLS.joinToString(" ")}; do ")
+            append("printf '%s\\n' \"${'$'}cn_apk_mirror/v3.24/main\" \"${'$'}cn_apk_mirror/v3.24/community\" > /etc/apk/repositories || exit 65; ")
+            append("apk --timeout 30 update && exit 0; done; exit 1;; ")
             append("*) echo \"usage: cn-apk install PACKAGE... | update\" >&2; exit 64;; esac")
         }
 
