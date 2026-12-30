@@ -88,16 +88,16 @@ class AlpineEnvironmentInstallerTest {
     fun apkMirrorsKeepDomesticCandidatesBeforeOfficialFallback() {
         assertEquals(
             listOf(
-                "https://mirrors.aliyun.com/alpine",
                 "https://dl-cdn.alpinelinux.org/alpine",
+                "https://mirrors.aliyun.com/alpine",
             ),
             AlpineEnvironmentInstaller.APK_MIRROR_BASE_URLS,
         )
         val script = AlpineEnvironmentInstaller.apkMirrorScript()
-        assertTrue(script.indexOf("mirrors.aliyun.com") < script.indexOf("dl-cdn.alpinelinux.org"))
+        assertTrue(script.indexOf("dl-cdn.alpinelinux.org") < script.indexOf("mirrors.aliyun.com"))
         assertFalse(script.contains("mirrors.ustc.edu.cn"))
         assertFalse(script.contains("mirrors.tuna.tsinghua.edu.cn"))
-        assertTrue(script.contains("apk update && apk add --no-cache"))
+        assertTrue(script.contains("apk --timeout 30 update && apk --timeout 30 add --no-cache"))
     }
 
     @Test
