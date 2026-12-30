@@ -29,10 +29,11 @@ private const val SPLASH_ANIMATION_LOAD_FALLBACK_MS = 4_000L
 private const val SPLASH_ANIMATION_END_HOLD_MS = 120L
 
 /**
- * Full-screen in-app splash shown over the first composition after the Android system splash.
+ * Android 11 fallback splash. Android 12+ uses the native animated splash configured in the
+ * activity theme, so this Compose layer is deliberately not shown there.
  *
- * Android's platform splash icon accepts drawable resources, not Bodymovin JSON. The local Lottie
- * asset therefore plays in Compose once the app's initial appearance settings are ready.
+ * The Android 11 platform has no SplashScreen API; the local Lottie asset supplies the branded
+ * startup animation on that version.
  */
 @Composable
 internal fun StartupSplashAnimation(
