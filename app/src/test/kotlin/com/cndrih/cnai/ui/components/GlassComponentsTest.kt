@@ -320,7 +320,7 @@ class GlassComponentsTest {
 
     @Test
     @Config(application = CnApp::class, sdk = [36])
-    fun appearanceSettingsScreen_exposesCmfPaletteAndSwitchesThemeMode() {
+    fun appearanceSettingsScreen_showsThemeControlsWithoutLegacyPaletteOptions() {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
         val activity = controller.get()
         val frameClock = BroadcastFrameClock()
@@ -330,7 +330,6 @@ class GlassComponentsTest {
         var appearance by mutableStateOf(
             AppearanceSettings(
                 themeMode = AppearanceThemeMode.LIGHT,
-                monetEnabled = true,
             ),
         )
 
@@ -359,16 +358,6 @@ class GlassComponentsTest {
             }
             pumpFrames(activity, frameClock)
 
-            // 打开配色风格菜单验证 CMF 选项可用
-            clickByText(activity, activity.getString(R.string.appearance_palette_style))
-            pumpFrames(activity, frameClock)
-            assertTrue(
-                "Expected CMF palette label in dropdown",
-                collectAllTexts(activity).any { it == activity.getString(R.string.appearance_palette_cmf) },
-            )
-            clickByText(activity, activity.getString(R.string.appearance_palette_cmf))
-            repeat(4) { pumpFrames(activity, frameClock) }
-
             // 验证顶部浅色/深色预览卡片与跟随系统开关可见并可点击切换
             val visibleTexts = collectAllTexts(activity)
             assertTrue(
@@ -377,15 +366,22 @@ class GlassComponentsTest {
                     visibleTexts.contains(activity.getString(R.string.appearance_theme_dark)) &&
                     visibleTexts.contains(activity.getString(R.string.appearance_theme_system)),
             )
+            assertFalse(
+                "Legacy Monet, palette, accent, and pure-black controls must not be visible: $visibleTexts",
+                visibleTexts.any { label ->
+                    listOf("Monet", "Palette", "Color Style", "Accent Color", "Pure Black", "CMF", "配色风格")
+                        .any { legacyLabel -> label.contains(legacyLabel, ignoreCase = true) }
+                },
+            )
             clickByText(activity, activity.getString(R.string.appearance_theme_dark))
             repeat(2) { pumpFrames(activity, frameClock) }
-            appearance = appearance.copy(themeMode = AppearanceThemeMode.DARK, monetEnabled = false)
+            appearance = appearance.copy(themeMode = AppearanceThemeMode.DARK)
             repeat(4) { pumpFrames(activity, frameClock) }
             assertTrue(collectAllTexts(activity).any { it == activity.getString(R.string.appearance_title) })
 
-            // 收起 Monet 子项后验证界面缩放入口可点击弹出输入对话框
+            // Verify the retained Interface Scale control opens its input dialog.
             assertTrue(
-                "Expected Interface Scale item after collapsing Monet options",
+                "Expected the retained Interface Scale item",
                 collectAllTexts(activity).any { it == activity.getString(R.string.appearance_density_scale) },
             )
             clickByText(activity, activity.getString(R.string.appearance_density_scale))
