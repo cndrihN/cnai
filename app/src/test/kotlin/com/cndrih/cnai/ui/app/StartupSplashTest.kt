@@ -98,4 +98,21 @@ class StartupSplashTest {
             ),
         )
     }
+    @Test
+    fun `fresh Android 11 launch uses Compose fallback splash`() {
+        assertTrue(shouldShowComposeStartupSplash(isRestoring = false, sdkInt = 30))
+    }
+
+    @Test
+    fun `fresh Android 12 or newer launch uses only platform splash`() {
+        assertFalse(shouldShowComposeStartupSplash(isRestoring = false, sdkInt = 31))
+        assertFalse(shouldShowComposeStartupSplash(isRestoring = false, sdkInt = 34))
+    }
+
+    @Test
+    fun `restored activity does not replay Compose fallback splash`() {
+        assertFalse(shouldShowComposeStartupSplash(isRestoring = true, sdkInt = 30))
+        assertFalse(shouldShowComposeStartupSplash(isRestoring = true, sdkInt = 34))
+    }
+
 }
