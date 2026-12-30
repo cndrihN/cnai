@@ -1,93 +1,10 @@
 package com.cndrih.cnai.ui.screens.settings
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.maxLengthReject
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import com.cndrih.cnai.R
-import com.cndrih.cnai.data.model.AppearanceAccentColor
-import com.cndrih.cnai.data.model.AppearancePaletteStyle
-import com.cndrih.cnai.data.model.AppearanceSettings
-import com.cndrih.cnai.data.model.AppearanceThemeMode
-import com.cndrih.cnai.data.model.MAX_APPEARANCE_DENSITY_SCALE
-import com.cndrih.cnai.data.model.MIN_APPEARANCE_DENSITY_SCALE
-import com.cndrih.cnai.data.model.normalizeAppearanceDensityScale
-import com.cndrih.cnai.data.repository.AppearanceSettingsRepository
-import com.cndrih.cnai.ui.app.LocalAppearanceSettings
-import com.cndrih.cnai.ui.app.LocalResolvedDarkMode
-import com.cndrih.cnai.ui.app.rememberAppearanceThemeColors
-import com.cndrih.cnai.ui.components.DialogActions
-import com.cndrih.cnai.ui.components.ScaffoldPage
-import com.cndrih.cnai.ui.components.currentGlassOverlayBackdrop
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.SliderDefaults
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.squircle.squircleBorder
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.theme.Colors
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val MIN_DENSITY_PERCENT = (MIN_APPEARANCE_DENSITY_SCALE * 100f)
 private const val MAX_DENSITY_PERCENT = (MAX_APPEARANCE_DENSITY_SCALE * 100f)
 private val DENSITY_KEY_POINTS = listOf(80f, 90f, 100f, 110f)
-private val DEFAULT_ILLUSTRATION_GRADIENT = listOf(Color(0xFF406EFF), Color(0xFF55B9FA))
+private val DEFAULT_ILLUSTRATION_GRADIENT = listOf(Color(0xFF13C995), Color(0xFF68D9B0))
 private val PREVIEW_WIDE_MIN_WIDTH = 560.dp
 
 @Composable
@@ -128,32 +45,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
         showDensityScaleDialog = true
     }
 
-    val paletteStyles = AppearancePaletteStyle.entries
-    val paletteLabels = listOf(
-        stringResource(R.string.appearance_palette_tonal_spot),
-        stringResource(R.string.appearance_palette_neutral),
-        stringResource(R.string.appearance_palette_vibrant),
-        stringResource(R.string.appearance_palette_expressive),
-        stringResource(R.string.appearance_palette_rainbow),
-        stringResource(R.string.appearance_palette_fruit_salad),
-        stringResource(R.string.appearance_palette_monochrome),
-        stringResource(R.string.appearance_palette_fidelity),
-        stringResource(R.string.appearance_palette_content),
-        stringResource(R.string.appearance_palette_cmf),
-    )
-    val accentColors = AppearanceAccentColor.entries
-    val accentLabels = listOf(
-        stringResource(R.string.appearance_accent_system),
-        stringResource(R.string.appearance_accent_blue),
-        stringResource(R.string.appearance_accent_purple),
-        stringResource(R.string.appearance_accent_pink),
-        stringResource(R.string.appearance_accent_red),
-        stringResource(R.string.appearance_accent_orange),
-        stringResource(R.string.appearance_accent_yellow),
-        stringResource(R.string.appearance_accent_green),
-        stringResource(R.string.appearance_accent_teal),
-    )
-
     ScaffoldPage(
         title = stringResource(R.string.appearance_title),
         onBack = onBack,
@@ -183,7 +74,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                 ) {
                     ThemeModePreview(
                         title = stringResource(R.string.appearance_theme_light),
-                        appearance = appearance,
                         dark = false,
                         wide = isWideContainer,
                         isSelected = !isDark,
@@ -204,7 +94,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
         }
 
         item(key = "appearance_color") {
-            val backdrop = currentGlassOverlayBackdrop()
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
@@ -222,51 +111,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                         update { current -> current.copy(themeMode = nextMode) }
                     },
                 )
-                SwitchPreference(
-                    title = stringResource(R.string.appearance_monet),
-                    checked = appearance.monetEnabled,
-                    onCheckedChange = { enabled ->
-                        update { current -> current.copy(monetEnabled = enabled) }
-                    },
-                )
-                AnimatedVisibility(
-                    visible = appearance.monetEnabled,
-                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
-                ) {
-                    Column {
-                        GlassDropdownPreference(
-                            title = stringResource(R.string.appearance_palette_style),
-                            items = paletteLabels,
-                            selectedIndex = appearance.paletteStyle.ordinal,
-                            backdrop = backdrop,
-                            onSelectedIndexChange = { index ->
-                                paletteStyles.getOrNull(index)?.let { style ->
-                                    update { current -> current.copy(paletteStyle = style) }
-                                }
-                            },
-                        )
-                        GlassDropdownPreference(
-                            title = stringResource(R.string.appearance_accent_color),
-                            items = accentLabels,
-                            selectedIndex = appearance.accentColor.ordinal,
-                            backdrop = backdrop,
-                            onSelectedIndexChange = { index ->
-                                accentColors.getOrNull(index)?.let { accent ->
-                                    update { current -> current.copy(accentColor = accent) }
-                                }
-                            },
-                        )
-                        SwitchPreference(
-                            title = stringResource(R.string.appearance_pure_black),
-                            summary = stringResource(R.string.appearance_pure_black_summary),
-                            checked = appearance.pureBlackEnabled,
-                            onCheckedChange = { enabled ->
-                                update { current -> current.copy(pureBlackEnabled = enabled) }
-                            },
-                        )
-                    }
-                }
             }
         }
 
@@ -387,7 +231,6 @@ private fun DensityScaleDialog(
 @Composable
 private fun ThemeModePreview(
     title: String,
-    appearance: AppearanceSettings,
     dark: Boolean,
     wide: Boolean,
     isSelected: Boolean,
@@ -425,15 +268,9 @@ private fun ThemeModePreview(
                 )
                 .padding(6.dp),
         ) {
-            val monetColors = if (appearance.monetEnabled) {
-                rememberAppearanceThemeColors(appearance = appearance, isDark = dark)
-            } else {
-                null
-            }
             ThemeModeIllustration(
                 dark = dark,
                 wide = wide,
-                monetColors = monetColors,
             )
         }
         Text(
@@ -453,7 +290,6 @@ private fun ThemeModePreview(
 private fun ThemeModeIllustration(
     dark: Boolean,
     wide: Boolean,
-    monetColors: Colors?,
     modifier: Modifier = Modifier,
 ) {
     Canvas(
@@ -462,30 +298,18 @@ private fun ThemeModeIllustration(
             .aspectRatio(if (wide) 2f else 1f)
             .squircleClip(20.dp),
     ) {
-        if (monetColors != null) {
-            drawRect(color = monetColors.background)
-        } else {
-            drawRect(brush = Brush.verticalGradient(DEFAULT_ILLUSTRATION_GRADIENT))
-        }
+        drawRect(brush = Brush.verticalGradient(DEFAULT_ILLUSTRATION_GRADIENT))
         val illustrationWidth = size.width * if (wide) 0.7f else 1f
         val start = (size.width - illustrationWidth) / 2f
         val unitX = illustrationWidth / 680f
         val unitY = size.height / 680f
         val cornerUnit = minOf(unitX, unitY)
         val defaultPanelColor = if (dark) Color.Black.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.2f)
-        val defaultLineColor = if (dark) Color.White.copy(alpha = 0.35f) else Color(0xFF285ABC).copy(alpha = 0.6f)
+        val defaultLineColor = if (dark) Color(0xFF9AF1D4) else Color(0xFF087653)
         for (index in 0..1) {
             val top = 148f + 208f * index
-            val containerColor = when {
-                monetColors == null -> defaultPanelColor
-                index == 0 -> monetColors.secondaryContainerVariant
-                else -> monetColors.surfaceContainer
-            }
-            val contentColor = when {
-                monetColors == null -> defaultLineColor
-                index == 0 -> monetColors.onSecondaryContainerVariant
-                else -> monetColors.onSurfaceContainer
-            }
+            val containerColor = defaultPanelColor
+            val contentColor = defaultLineColor
             drawRoundRect(
                 color = containerColor,
                 topLeft = Offset(start + 48f * unitX, top * unitY),

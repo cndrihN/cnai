@@ -6,22 +6,19 @@ import org.junit.Test
 
 class AppearanceSettingsTest {
     @Test
-    fun defaultsPreserveExistingAppearanceBehavior() {
+    fun defaultsKeepThemeAndNonColorAppearancePreferences() {
         val settings = AppearanceSettings()
 
         assertEquals(AppearanceThemeMode.SYSTEM, settings.themeMode)
-        assertEquals(AppearanceAccentColor.GREEN, settings.accentColor)
-        assertTrue(settings.monetEnabled)
         assertTrue(settings.progressiveBlurEnabled)
         assertTrue(settings.swipeDismissEnabled)
         assertTrue(settings.predictiveBackEnabled)
+        assertEquals(DEFAULT_APPEARANCE_DENSITY_SCALE, settings.densityScale)
     }
 
     @Test
-    fun invalidPersistedEnumsFallBackToStableDefaults() {
+    fun invalidPersistedThemeModeFallsBackToSystem() {
         assertEquals(AppearanceThemeMode.SYSTEM, AppearanceThemeMode.fromPersistedValue("unknown"))
-        assertEquals(AppearancePaletteStyle.TONAL_SPOT, AppearancePaletteStyle.fromPersistedValue(null))
-        assertEquals(AppearancePaletteStyle.CMF, AppearancePaletteStyle.fromPersistedValue("cmf"))
-        assertEquals(AppearanceAccentColor.SYSTEM, AppearanceAccentColor.fromPersistedValue(""))
+        assertEquals(AppearanceThemeMode.DARK, AppearanceThemeMode.fromPersistedValue("dark"))
     }
 }

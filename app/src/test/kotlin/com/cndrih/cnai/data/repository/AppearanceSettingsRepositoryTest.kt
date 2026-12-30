@@ -2,7 +2,6 @@ package com.cndrih.cnai.data.repository
 
 import com.cndrih.cnai.CnApp
 import com.cndrih.cnai.data.datastore.SettingsDataStore
-import com.cndrih.cnai.data.model.AppearanceAccentColor
 import com.cndrih.cnai.data.model.AppearanceSettings
 import com.cndrih.cnai.data.model.AppearanceThemeMode
 import java.util.UUID
@@ -18,14 +17,15 @@ import org.robolectric.annotation.Config
 @Config(application = CnApp::class, sdk = [36])
 class AppearanceSettingsRepositoryTest {
     @Test
-    fun appearanceRoundTripPreservesExistingSettingsFields() = runBlocking {
+    fun appearanceRoundTripPreservesRemainingSettingsFields() = runBlocking {
         val before = SettingsDataStore.settings()
         val providerId = "provider-${UUID.randomUUID()}"
         val modelId = "model-${UUID.randomUUID()}"
         val appearance = AppearanceSettings(
             themeMode = AppearanceThemeMode.DARK,
-            monetEnabled = true,
-            accentColor = AppearanceAccentColor.TEAL,
+            progressiveBlurEnabled = false,
+            swipeDismissEnabled = false,
+            densityScale = 0.9f,
         )
 
         try {
@@ -52,13 +52,13 @@ class AppearanceSettingsRepositoryTest {
     fun transformUpdatesDoNotOverwriteEarlierAppearanceChanges() = runBlocking {
         val before = AppearanceSettingsRepository.settings()
         try {
-            AppearanceSettingsRepository.update { it.copy(monetEnabled = true) }
-            AppearanceSettingsRepository.update { it.copy(pureBlackEnabled = true) }
+            AppearanceSettingsRepository.update { it.copy(themeMode = AppearanceThemeMode.LIGHT) }
+            AppearanceSettingsRepository.update { it.copy(swipeDismissEnabled = false) }
             AppearanceSettingsRepository.update { it.copy(progressiveBlurEnabled = false) }
 
             val actual = AppearanceSettingsRepository.settings()
-            assertEquals(true, actual.monetEnabled)
-            assertEquals(true, actual.pureBlackEnabled)
+            assertEquals(AppearanceThemeMode.LIGHT, actual.themeMode)
+            assertEquals(false, actual.swipeDismissEnabled)
             assertEquals(false, actual.progressiveBlurEnabled)
         } finally {
             AppearanceSettingsRepository.update(before)

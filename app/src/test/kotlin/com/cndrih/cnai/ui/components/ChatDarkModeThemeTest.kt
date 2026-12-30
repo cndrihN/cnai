@@ -119,17 +119,18 @@ class ChatDarkModeThemeTest {
     }
 
     @Test
-    fun darkModeSeparatesChatCanvasFromSidePaneAndAvoidsPureBlackByDefault() {
+    fun builtInGreenPaletteAppliesWithoutDynamicColorPreferences() {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
         val activity = controller.get()
         val frameClock = BroadcastFrameClock()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + frameClock)
         val recomposer = Recomposer(scope.coroutineContext)
 
-        var appearance by mutableStateOf(
-            AppearanceSettings(themeMode = AppearanceThemeMode.DARK, monetEnabled = false),
-        )
+        val brandGreen = Color(0xFF13C995)
+        var appearance by mutableStateOf(AppearanceSettings(themeMode = AppearanceThemeMode.DARK))
         var settingsSurface = Color.Unspecified
+        var settingsPrimary = Color.Unspecified
+        var homePrimary = Color.Unspecified
         var homeBackground = Color.Unspecified
         var homeCanvas = Color.Unspecified
         var homePane = Color.Unspecified
@@ -141,8 +142,10 @@ class ChatDarkModeThemeTest {
             mount(activity, scope, recomposer) {
                 AgentAppTheme(appearance = appearance) {
                     settingsSurface = MiuixTheme.colorScheme.surface
+                    settingsPrimary = MiuixTheme.colorScheme.primary
                     HomeChatTheme {
                         val homeColors = MiuixTheme.colorScheme
+                        homePrimary = homeColors.primary
                         homeBackground = homeColors.background
                         homeCanvas = homeColors.surface
                         homePane = homeColors.surfaceVariant
@@ -154,8 +157,9 @@ class ChatDarkModeThemeTest {
             }
             pumpFrames(frameClock)
 
-            // 经典深色：设置页保留 Miuix 原生纯黑 surface；聊天主页形成四层中性灰阶梯
             assertEquals(Color.Black, settingsSurface)
+            assertEquals(brandGreen, settingsPrimary)
+            assertEquals(brandGreen, homePrimary)
             assertNotEquals("Default dark chat canvas must not be pure black", Color.Black, homeCanvas)
             assertTrue("Default dark canvas should be neutral charcoal", homeCanvas.red == homeCanvas.green && homeCanvas.green == homeCanvas.blue)
             assertTrue("Default dark canvas luminance=${homeCanvas.luminance()}", homeCanvas.luminance() in 0.005f..0.02f)
@@ -165,42 +169,16 @@ class ChatDarkModeThemeTest {
                     homePane.luminance() < homeContainer.luminance() &&
                     homeContainer.luminance() < homeContainerHigh.luminance(),
             )
-            assertTrue("Summary ink alpha should align with Monet dark readability", homeSummary.alpha >= 0.64f)
+            assertTrue("Summary ink alpha should remain readable", homeSummary.alpha >= 0.64f)
 
-            // Monet 深色（关闭纯黑）：沿用 Monet surface，侧栏位于 surface 与 surfaceContainer 之间
-            appearance = AppearanceSettings(
-                themeMode = AppearanceThemeMode.DARK,
-                monetEnabled = true,
-                pureBlackEnabled = false,
-            )
+            appearance = AppearanceSettings(themeMode = AppearanceThemeMode.LIGHT)
             pumpFrames(frameClock)
-            assertEquals("Monet dark chat canvas should preserve Miuix Monet surface", settingsSurface, homeCanvas)
-            assertNotEquals(Color.Black, homeCanvas)
-            assertTrue(
-                "Monet dark pane must sit cleanly between canvas and container",
-                homeCanvas.luminance() < homePane.luminance() && homePane.luminance() < homeContainer.luminance(),
-            )
-
-            // Monet 纯黑：尊重纯黑画布设置，同时侧栏仍保持抬升区分
-            appearance = AppearanceSettings(
-                themeMode = AppearanceThemeMode.DARK,
-                monetEnabled = true,
-                pureBlackEnabled = true,
-            )
-            pumpFrames(frameClock)
-            assertEquals(Color.Black, homeCanvas)
-            assertNotEquals("Pure black side pane should stay distinct from chat canvas", Color.Black, homePane)
-            assertTrue(homePane.luminance() > 0.004f && homePane.luminance() < homeContainer.luminance())
-
-            // 经典浅色：侧栏为柔和 Miuix 浅灰，低于纯白卡片/玻璃控件与主画布，确保灰底白卡与玻璃按钮通透
-            appearance = AppearanceSettings(
-                themeMode = AppearanceThemeMode.LIGHT,
-                monetEnabled = false,
-            )
-            pumpFrames(frameClock)
+            assertEquals(brandGreen, settingsPrimary)
+            assertEquals(brandGreen, homePrimary)
             assertTrue(
                 "Light side pane (${homePane.luminance()}) must sit below chat canvas (${homeCanvas.luminance()}) and card white (${homeBackground.luminance()})",
-                homePane.luminance() < homeCanvas.luminance() && homePane.luminance() < homeBackground.luminance(),
+                homePane.luminance() < homeCanvas.luminance() &&
+                    homePane.luminance() < homeBackground.luminance(),
             )
         } finally {
             recomposer.cancel()

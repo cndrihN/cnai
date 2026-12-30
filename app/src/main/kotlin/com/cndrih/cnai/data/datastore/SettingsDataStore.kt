@@ -11,8 +11,6 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.cndrih.cnai.data.model.AppearanceAccentColor
-import com.cndrih.cnai.data.model.AppearancePaletteStyle
 import com.cndrih.cnai.data.model.AppearanceSettings
 import com.cndrih.cnai.data.model.AppearanceThemeMode
 import com.cndrih.cnai.data.model.AssistantOverlaySettings
@@ -171,11 +169,6 @@ internal object SettingsDataStore {
     private val STARTUP_CONVERSATION_MODE = stringPreferencesKey("startup_conversation_mode")
     private val LINUX_DISTRIBUTION = stringPreferencesKey("linux_distribution")
     private val APPEARANCE_THEME_MODE = stringPreferencesKey("appearance_theme_mode")
-    private val APPEARANCE_MONET_ENABLED = booleanPreferencesKey("appearance_monet_enabled")
-    private val APPEARANCE_PALETTE_STYLE = stringPreferencesKey("appearance_palette_style")
-    private val APPEARANCE_ACCENT_COLOR = stringPreferencesKey("appearance_accent_color")
-    private val APPEARANCE_BRAND_MIGRATED = booleanPreferencesKey("appearance_brand_migrated_v1")
-    private val APPEARANCE_PURE_BLACK_ENABLED = booleanPreferencesKey("appearance_pure_black_enabled")
     private val APPEARANCE_PROGRESSIVE_BLUR_ENABLED =
         booleanPreferencesKey("appearance_progressive_blur_enabled")
     private val APPEARANCE_SWIPE_DISMISS_ENABLED =
@@ -212,7 +205,7 @@ internal object SettingsDataStore {
                     throw cause
                 }
             }
-            .onStart { migrateCNAIBrandAppearanceDefaults() }
+            .onStart { clearLegacyAppearancePreferences() }
             .map { preferences -> preferences.toSettings().also { cachedSettings = it } }
     }
 
@@ -232,7 +225,6 @@ internal object SettingsDataStore {
 
     suspend fun updateSettings(transform: (Settings) -> Settings) {
         ensureInitialized()
-        migrateCNAIBrandAppearanceDefaults()
         dataStore.edit { prefs ->
             val current = prefs.toSettings()
             val updated = transform(current)
@@ -359,14 +351,14 @@ internal object SettingsDataStore {
         }
     }
 
-    private suspend fun migrateCNAIBrandAppearanceDefaults() {
+    private suspend fun clearLegacyAppearancePreferences() {
         ensureInitialized()
         dataStore.edit { preferences ->
-            if (preferences[APPEARANCE_BRAND_MIGRATED] != true) {
-                preferences[APPEARANCE_MONET_ENABLED] = true
-                preferences[APPEARANCE_ACCENT_COLOR] = AppearanceAccentColor.GREEN.persistedValue
-                preferences[APPEARANCE_BRAND_MIGRATED] = true
-            }
+            preferences.remove(booleanPreferencesKey("appearance_monet_enabled"))
+            preferences.remove(stringPreferencesKey("appearance_palette_style"))
+            preferences.remove(stringPreferencesKey("appearance_accent_color"))
+            preferences.remove(booleanPreferencesKey("appearance_brand_migrated_v1"))
+            preferences.remove(booleanPreferencesKey("appearance_pure_black_enabled"))
         }
     }
     private fun selectedModelByProviderKey(providerId: String): Preferences.Key<String> =
@@ -390,10 +382,6 @@ internal object SettingsDataStore {
         ),
         appearance = AppearanceSettings(
             themeMode = AppearanceThemeMode.fromPersistedValue(this[APPEARANCE_THEME_MODE]),
-            monetEnabled = this[APPEARANCE_MONET_ENABLED] ?: true,
-            paletteStyle = AppearancePaletteStyle.fromPersistedValue(this[APPEARANCE_PALETTE_STYLE]),
-            accentColor = AppearanceAccentColor.fromPersistedValue(this[APPEARANCE_ACCENT_COLOR]),
-            pureBlackEnabled = this[APPEARANCE_PURE_BLACK_ENABLED] ?: false,
             progressiveBlurEnabled = this[APPEARANCE_PROGRESSIVE_BLUR_ENABLED] ?: true,
             swipeDismissEnabled = this[APPEARANCE_SWIPE_DISMISS_ENABLED] ?: true,
             predictiveBackEnabled = this[APPEARANCE_PREDICTIVE_BACK_ENABLED] ?: true,
@@ -405,10 +393,6 @@ internal object SettingsDataStore {
 
     private fun MutablePreferences.putAppearance(settings: AppearanceSettings) {
         this[APPEARANCE_THEME_MODE] = settings.themeMode.persistedValue
-        this[APPEARANCE_MONET_ENABLED] = settings.monetEnabled
-        this[APPEARANCE_PALETTE_STYLE] = settings.paletteStyle.persistedValue
-        this[APPEARANCE_ACCENT_COLOR] = settings.accentColor.persistedValue
-        this[APPEARANCE_PURE_BLACK_ENABLED] = settings.pureBlackEnabled
         this[APPEARANCE_PROGRESSIVE_BLUR_ENABLED] = settings.progressiveBlurEnabled
         this[APPEARANCE_SWIPE_DISMISS_ENABLED] = settings.swipeDismissEnabled
         this[APPEARANCE_PREDICTIVE_BACK_ENABLED] = settings.predictiveBackEnabled
