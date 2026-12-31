@@ -509,24 +509,15 @@ private fun NewConversationModelPill(
     showChevron: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val pillShape = remember { GlassShape(20.dp) }
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val pillFill = if (isDark) Color(0xFF171717) else Color.White
     Row(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .heightIn(min = 40.dp)
-            .glassPanel(
-                backdrop = backdrop,
-                shape = pillShape,
-                style = GlassDefaults.Style,
-                material = GlassTopAppBarDefaults.buttonMaterial(),
-                stroke = GlassTopAppBarDefaults.buttonStroke(),
-                shadow = GlassShadows.Float,
-                shading = false,
-                fallback = Modifier
-                    .clip(CircleShape)
-                    .background(GlassTopAppBarDefaults.buttonFill()),
-            )
+            .clip(CircleShape)
+            .background(pillFill)
             .padding(start = 13.dp, end = if (showChevron) 10.dp else 14.dp, top = 8.dp, bottom = 8.dp),
     ) {
         ModelBrandMark(

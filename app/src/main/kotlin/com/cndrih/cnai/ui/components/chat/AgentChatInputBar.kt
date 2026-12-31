@@ -326,12 +326,8 @@ internal fun AgentChatInputBar(
         }
 
         val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-        val inputBg = if (!isDark && MiuixTheme.colorScheme.surfaceContainer == MiuixTheme.colorScheme.surface) {
-            Color(0xFFF5F6F8)
-        } else {
-            MiuixTheme.colorScheme.surfaceContainer
-        }
-        val defaultInputBorderColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f)
+        val inputBg = if (isDark) Color(0xFF171717) else Color.White
+        val defaultInputBorderColor = if (isDark) Color(0xFF292929) else Color(0xFFECEEF0)
         val inputBorderColor by animateColorAsState(
             targetValue = when {
                 isHoldingSpeech && holdCancelling -> StatusError.copy(alpha = 0.45f)
@@ -346,7 +342,7 @@ internal fun AgentChatInputBar(
             animationSpec = tween(durationMillis = 160),
             label = "input_container_border_width",
         )
-        val inputShape = remember { GlassShape(24.dp) }
+        val inputShape = remember { GlassShape(26.dp) }
         var inputContainerTopPx by remember { mutableFloatStateOf(0f) }
         Box(
             modifier = Modifier
@@ -358,36 +354,9 @@ internal fun AgentChatInputBar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .glassPanel(
-                        backdrop = glassBackdrop,
-                        shape = inputShape,
-                        style = GlassDefaults.style(isDark),
-                        material = GlassMaterials.puredThinGlass(isDark),
-                        stroke = GlassEdgeStrokes.forTheme(
-                            isDark = isDark,
-                            light = GlassEdgeStrokes.SmallLight,
-                            dark = GlassEdgeStrokes.SmallDark,
-                        ),
-                        shadow = GlassShadows.Regular,
-                        shading = false,
-                        fallback = Modifier
-                            .squircleSurface(
-                                color = inputBg,
-                                cornerRadius = 24.dp,
-                            )
-                            .squircleBorder(
-                                width = inputBorderWidth,
-                                color = inputBorderColor,
-                                cornerRadius = 24.dp,
-                            ),
-                    )
-                    .then(
-                        if (isHoldingSpeech && glassBackdrop != null && isRuntimeShaderSupported()) {
-                            Modifier.border(inputBorderWidth, inputBorderColor, inputShape)
-                        } else {
-                            Modifier
-                        },
-                    )
+                    .clip(inputShape)
+                    .background(inputBg)
+                    .border(inputBorderWidth, inputBorderColor, inputShape)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 Box(
@@ -670,7 +639,7 @@ private fun ThinkingEffortChip(
     val ink = colors.onSurface.copy(alpha = 1f)
     val contentColor by animateColorAsState(
         targetValue = if (active) {
-            colors.primary
+            if (isDark) Color(0xFF39D9AE) else Color(0xFF0B8765)
         } else {
             ink.copy(alpha = if (isDark) 0.58f else 0.54f)
         },
@@ -679,7 +648,7 @@ private fun ThinkingEffortChip(
     )
     val bgColor by animateColorAsState(
         targetValue = if (active) {
-            colors.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
+            if (isDark) Color(0xFF0D3328) else Color(0xFFE2F5EF)
         } else {
             ink.copy(alpha = if (isDark) 0.06f else 0.038f)
         },
@@ -688,7 +657,7 @@ private fun ThinkingEffortChip(
     )
     val borderColor by animateColorAsState(
         targetValue = if (active) {
-            colors.primary.copy(alpha = if (isDark) 0.30f else 0.22f)
+            if (isDark) Color(0xFF205C49) else Color(0xFFD2EFE4)
         } else {
             ink.copy(alpha = if (isDark) 0.10f else 0.065f)
         },

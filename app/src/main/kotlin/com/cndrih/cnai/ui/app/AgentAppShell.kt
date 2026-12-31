@@ -2,11 +2,13 @@ package com.cndrih.cnai.ui.app
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -324,6 +328,7 @@ private fun HomeTopBar(
     centerContent: @Composable (Backdrop?) -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
+    val homeTopBarButtonFill = if (surfaceColor.luminance() < 0.5f) Color(0xFF171717) else Color.White
     val horizontalCutoutSides = LocalHorizontalCutoutSides.current
     val sidebarIconTint by animateColorAsState(
         targetValue = if (isDockedSidebarExpanded) {
@@ -378,6 +383,7 @@ private fun HomeTopBar(
             GlassIconButton(
                 onClick = onOpenConversationPane,
                 backdrop = buttonBackdrop,
+                modifier = Modifier.background(homeTopBarButtonFill, CircleShape),
             ) {
                 Icon(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Sidebar),
@@ -431,15 +437,19 @@ private fun TopBarOverflowMenu(
         if (autoReadEnabled) R.string.speech_disable_auto_read else R.string.speech_enable_auto_read,
     )
     val overlayBackdrop = currentGlassOverlayBackdrop() ?: backdrop
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val overflowButtonFill = if (isDark) Color(0xFF171717) else Color.White
 
     GlassIconButton(
         onClick = { showMenu = true },
         backdrop = backdrop,
-        modifier = Modifier.glassPopupAnchor(
-            anchor = moreAnchor,
-            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-            floating = true,
-        ),
+        modifier = Modifier
+            .background(overflowButtonFill, CircleShape)
+            .glassPopupAnchor(
+                anchor = moreAnchor,
+                cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                floating = true,
+            ),
     ) {
         Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.More),

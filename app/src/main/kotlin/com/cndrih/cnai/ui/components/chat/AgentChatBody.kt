@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,6 +74,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -357,7 +359,7 @@ internal fun AgentChatBody(
                 inputSyncVersion = inputSyncVersion,
                 focusInputOnSync = focusInputOnSync,
                 messageEdit = messageEdit,
-                showEmptySuggestions = !isKeyboardVisible,
+                showEmptySuggestions = false,
                 keepBottomAnchored = keepBottomAnchored,
                 onBottomAnchorChanged = { keepBottomAnchored = it },
                 onSubmit = { text ->
@@ -1594,15 +1596,25 @@ private fun EmptyChatState(
                             )
                         }
                     } else {
-                        Text(
-                            text = stringResource(R.string.ui_how_can_i_help_you_e75391),
-                            style = MiuixTheme.textStyles.title2.copy(
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = (-0.2).sp,
-                            ),
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_cnai_logo),
+                                contentDescription = null,
+                                modifier = Modifier.size(if (isCompactHeight) 76.dp else 104.dp),
+                            )
+                            Spacer(
+                                modifier = Modifier.height(if (isCompactHeight) 16.dp else 24.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.ui_how_can_i_help_you_e75391),
+                                style = MiuixTheme.textStyles.title2.copy(
+                                    fontSize = if (isCompactHeight) 21.sp else 24.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = (-0.2).sp,
+                                ),
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 },
                 suggestions = {

@@ -160,9 +160,8 @@ class ChatDarkModeThemeTest {
             assertEquals(Color.Black, settingsSurface)
             assertEquals(brandGreen, settingsPrimary)
             assertEquals(brandGreen, homePrimary)
-            assertNotEquals("Default dark chat canvas must not be pure black", Color.Black, homeCanvas)
-            assertTrue("Default dark canvas should be neutral charcoal", homeCanvas.red == homeCanvas.green && homeCanvas.green == homeCanvas.blue)
-            assertTrue("Default dark canvas luminance=${homeCanvas.luminance()}", homeCanvas.luminance() in 0.005f..0.02f)
+            assertEquals("Default dark chat canvas must be pure black", Color.Black, homeCanvas)
+            assertEquals("Default dark pane must use charcoal", Color(0xFF171717), homePane)
             assertTrue(
                 "Four-tier elevation ladder must be strictly ascending: canvas(${homeCanvas.luminance()}) < pane(${homePane.luminance()}) < container(${homeContainer.luminance()}) < containerHigh(${homeContainerHigh.luminance()})",
                 homeCanvas.luminance() < homePane.luminance() &&

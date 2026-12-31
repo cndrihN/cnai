@@ -166,9 +166,10 @@ fun AgentAppTheme(
     }
 }
 
-private val DefaultLightHomePaneColor = Color(0xFFF3F3F3)
-private val DefaultDarkHomeCanvasColor = Color(0xFF141414)
-private val DefaultDarkHomePaneColor = Color(0xFF1C1C1C)
+private val DefaultLightHomeCanvasColor = Color(0xFFF7F8FA)
+private val DefaultLightHomePaneColor = Color(0xFFF1F2F4)
+private val DefaultDarkHomeCanvasColor = Color(0xFF000000)
+private val DefaultDarkHomePaneColor = Color(0xFF171717)
 
 /**
  * Keep the chat canvas neutral while preserving the app-wide green accent.
@@ -194,32 +195,21 @@ internal fun resolveHomeChatColors(
     isDark: Boolean,
 ): Colors {
     if (!isDark) {
-        return baseColors.copy(surfaceVariant = DefaultLightHomePaneColor)
-    }
-
-    val isClassicDark = baseColors.surface.luminance() <= 0.004f
-    val canvas = if (isClassicDark) DefaultDarkHomeCanvasColor else baseColors.surface
-    val paneSurface = if (isClassicDark) {
-        DefaultDarkHomePaneColor
-    } else {
-        lerp(canvas, baseColors.surfaceContainer, 0.50f)
-    }
-
-    return if (isClassicDark) {
-        val ink = baseColors.onSurface.copy(alpha = 1f)
-        baseColors.copy(
-            background = canvas,
-            surface = canvas,
-            surfaceVariant = paneSurface,
-            onSurfaceVariantSummary = ink.copy(alpha = 0.65f),
-            onSurfaceVariantActions = ink.copy(alpha = 0.48f),
-        )
-    } else {
-        baseColors.copy(
-            surface = canvas,
-            surfaceVariant = paneSurface,
+        return baseColors.copy(
+            background = Color.White,
+            surface = DefaultLightHomeCanvasColor,
+            surfaceVariant = DefaultLightHomePaneColor,
         )
     }
+
+    val ink = baseColors.onSurface.copy(alpha = 1f)
+    return baseColors.copy(
+        background = DefaultDarkHomeCanvasColor,
+        surface = DefaultDarkHomeCanvasColor,
+        surfaceVariant = DefaultDarkHomePaneColor,
+        onSurfaceVariantSummary = ink.copy(alpha = 0.65f),
+        onSurfaceVariantActions = ink.copy(alpha = 0.48f),
+    )
 }
 
 private val CnaiAccentGreen = Color(0xFF13C995)
