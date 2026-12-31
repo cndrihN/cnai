@@ -96,7 +96,11 @@ class ChatDarkModeThemeTest {
 
             val darkStyle = requireNotNull(capturedStyle)
             assertTrue("MarkdownStyle must switch to dark on live uiMode change", darkStyle.isDark)
-            assertNotEquals("Home dark surface must avoid pure black", Color.Black, capturedHomeSurface)
+            assertEquals("Home dark surface must use pure black", Color.Black, capturedHomeSurface)
+            assertTrue(
+                "Home dark pane must lift above the black canvas",
+                capturedHomePane.luminance() > capturedHomeSurface.luminance(),
+            )
             assertTrue(
                 "Home dark pane (${capturedHomePane.luminance()}) must lift above canvas (${capturedHomeSurface.luminance()})",
                 capturedHomePane.luminance() > capturedHomeSurface.luminance(),
